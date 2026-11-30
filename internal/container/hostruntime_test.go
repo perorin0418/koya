@@ -109,9 +109,9 @@ func TestRunArgsHostRuntime(t *testing.T) {
 	}
 }
 
-func TestDetectHostRuntimeNerdctl(t *testing.T) {
-	_, _, err := DetectHostRuntime(&runtime.Runtime{Kind: "nerdctl"}, User{}, "base")
-	if err == nil || !strings.Contains(err.Error(), "nerdctl") {
-		t.Errorf("nerdctl must be rejected: %v", err)
+func TestDetectHostRuntimeNerdctlRootless(t *testing.T) {
+	_, _, err := DetectHostRuntime(&runtime.Runtime{Kind: "nerdctl", Rootless: true}, User{}, "base")
+	if err == nil || !strings.Contains(err.Error(), "rootless") {
+		t.Errorf("rootless nerdctl must be rejected: %v", err)
 	}
 }

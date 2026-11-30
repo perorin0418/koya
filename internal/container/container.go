@@ -556,6 +556,11 @@ func Create(rt *runtime.Runtime, name string, s Spec, labels ...string) error {
 		_ = rt.Quiet("rm", "-f", name)
 		return err
 	}
+	if s.Opts.HostRT {
+		if err := setupNerdctl(rt, name, s.HostRT); err != nil {
+			fmt.Fprintf(os.Stderr, "koya: 警告: %v\n", err)
+		}
+	}
 	// dnf のキャッシュは無くても困らないので、失敗しても警告だけにする
 	if s.Opts.PkgCache != "" {
 		if err := setupDNFCache(rt, name); err != nil {

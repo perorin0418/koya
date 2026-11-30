@@ -83,10 +83,11 @@ const runUsage = `使い方: koya run [プロファイル] [オプション] [--
   --gpu            GPU を必ず使う（見つからなければエラー）
   --no-gpu         GPU を使わない
                    どちらもなければ、GPU（/dev/kfd、/dev/dri）があれば自動で使う（Linux のみ）
-  --dood           ホストのランタイム（docker / podman）をコンテナ内から使えるようにする
+  --dood           ホストのランタイム（docker / podman / nerdctl）をコンテナ内から使えるようにする
                    （DooD: Docker-outside-of-Docker。中から作ったコンテナはホストの上で動く）。
-                   どちらかを自動で判断し、API のソケットのマウントと DOCKER_HOST などの設定をする。
-                   ホストのコンテナをすべて操作できるようになるので、隔離は弱まる（Linux コンテナのみ。nerdctl では使えない）
+                   どれかを自動で判断し、API のソケットのマウントと DOCKER_HOST などの設定をする。
+                   nerdctl では、コンテナを特権で動かし、ランタイムが動くマシンの nerdctl をコンテナ内に置く。
+                   ホストのコンテナをすべて操作できるようになるので、隔離は弱まる（Linux コンテナのみ。rootless の nerdctl では使えない）
   --pkg-cache      パッケージのキャッシュを使う（既定。Linux コンテナのみ）
   --no-pkg-cache   パッケージのキャッシュを使わない
                    uv・pip・npm・Go・dnf などのパッケージのキャッシュを、プロファイルごとに全プロジェクトで共有する
@@ -648,8 +649,17 @@ func runOneshot(rt *runtime.Runtime, spec container.Spec, tty bool, command []st
 }
 
 // hostRuntimeHint は、--dood で作ったコンテナにクライアント（docker / podman）がなければ、入れ方を知らせる。
+// nerdctl では、ポートの公開に要る iptables がなければ知らせる。
 func hostRuntimeHint(rt *runtime.Runtime, name string, spec container.Spec) {
 	if spec.HostRT == nil {
+		return
+	}
+	if spec.HostRT.Kind == "nerdctl" {
+		// nerdctl はランタイムが動くマシンのものをマウントしてある。-p のポートの公開には、クライアントの側に iptables が要る
+		if rt.Quiet("exec", name, "sh", "-c", "command -v iptables") != nil {
+			fmt.Fprintln(os.Stderr, "koya: コンテナ内の nerdctl で -p（ポートの公開）を使うには iptables が要ります。sudo dnf install -y iptables-nft などで入れてください"+
+				"（プロファイルの Dockerfile に書いておくと、作り直しても残ります）")
+		}
 		return
 	}
 	if rt.Quiet("exec", name, "sh", "-c", "command -v docker || command -v podman || command -v podman-remote") == nil {
