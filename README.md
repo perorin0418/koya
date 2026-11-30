@@ -85,7 +85,7 @@ koya help [コマンド]
 | `--home` / `--no-home` | 永続ホームを使う / 使わない（下記） |
 | `--home-scope shared\|project` | 永続ホームをプロファイルごとに共有するか、プロジェクトごとに分けるか |
 | `--gpu` / `--no-gpu` | GPU を必ず使う / 使わない（省略時は GPU があれば自動で使う。Linux のみ、下記） |
-| `--dood` | ホストの docker / podman をコンテナ内から使えるようにする（DooD: Docker-outside-of-Docker。Linux コンテナのみ、下記） |
+| `--dood` | ホストの docker / podman / nerdctl をコンテナ内から使えるようにする（DooD: Docker-outside-of-Docker。Linux コンテナのみ、下記） |
 | `--pkg-cache` / `--no-pkg-cache` | パッケージのキャッシュを使う（既定）/ 使わない（Linux コンテナのみ、下記） |
 
 ### 既定のプロファイル
@@ -265,7 +265,7 @@ gpu = auto   # auto: あれば使う（既定）/ on: 必ず使う / off: 使わ
 ## コンテナの中からコンテナを起動する（`--dood`）
 
 `--dood`（DooD: Docker-outside-of-Docker の略）を付けると、ホストのランタイムの API のソケットをコンテナに渡し、コンテナの中の `docker` / `podman` から
-ホストのランタイムを使えるようにします。docker か podman か、rootful か rootless かは koya が自動で判断します。
+ホストのランタイムを使えるようにします。docker・podman・nerdctl のどれか、rootful か rootless かは koya が自動で判断します。
 
 ```bash
 koya run python --dood                              # ソケットを渡してコンテナを作る
@@ -277,6 +277,7 @@ koya run python -- podman-remote run --rm hello-world       # ホストのラン
 |---|---|---|---|
 | podman | `podman info` の API ソケット | `/run/podman/podman.sock` | `CONTAINER_HOST`・`DOCKER_HOST` |
 | docker | `DOCKER_HOST` か今のコンテキストのソケット（Docker Desktop などは `/var/run/docker.sock`） | `/var/run/docker.sock` | `DOCKER_HOST` |
+| nerdctl | containerd のソケットのほか、nerdctl 本体などをランタイムが動くマシンと同じパスで（[下記](#nerdctl-の-dood)） | 同じパス | `CONTAINERD_ADDRESS` など |
 
 - **隔離は弱まります。** ソケットを使うとホストのコンテナをすべて操作でき、rootful のランタイムならホストの root と同じことができます。
   信用しないコードを動かすコンテナには付けないでください。
@@ -289,7 +290,33 @@ koya run python -- podman-remote run --rm hello-world       # ホストのラン
   毎回使うなら、ユーザー定義プロファイルの Dockerfile で `RUN dnf install -y podman-remote` などとしておきます。
 - 判定はコンテナを作るときだけ行います。既存のコンテナで使うには、`koya rm -f <プロファイル>` してから作り直します。
 - `--win`（Windows コンテナ）では使えません。Windows で Linux コンテナを使う場合（Docker Desktop・Podman Desktop）は使えます。
-- nerdctl では使えません（containerd には docker 互換の API のソケットがないため）。
+- rootless の nerdctl では使えません（containerd のソケットが rootlesskit の名前空間の中にあり、外のコンテナからは入れないため）。
+
+### nerdctl の DooD
+
+containerd のソケットは docker 互換の API を話さないので、コンテナの中でも nerdctl を使います。
+nerdctl は API のほかに、クライアントの側でもネットワークの準備（自分自身を OCI のフックとして呼ぶ）やスナップショットのマウントをするため、
+koya は次のものをランタイムが動くマシン（Rancher Desktop なら VM）と同じパスでマウントし、コンテナを**特権（`--privileged`）**で動かします。
+
+- containerd のソケットのディレクトリと、`/run/containerd`（入出力の FIFO の置き場所）
+- スナップショッターのデータの置き場所、nerdctl のデータ（`/var/lib/nerdctl` など）
+- CNI（コンテナのネットワークのプラグイン）の設定とプラグイン
+- nerdctl 本体（読み取り専用。コンテナのイメージに nerdctl を入れる必要はありません）
+
+置き場所は、作成時に `nerdctl --help` の既定値、`nerdctl info --mode native`、使い捨てのコンテナ（作るだけで起動しない）から調べます。
+
+```bash
+koya run python --dood
+koya run python -- nerdctl run --rm hello-world     # root でなければ、自動で sudo を使います
+```
+
+- コンテナの中の `nerdctl`（`/usr/local/bin/nerdctl`）は、アドレス・名前空間などを設定して本体を呼ぶスクリプトです。
+  ソケットとデータは root のものなので、root でなければ sudo で root になって動きます。
+- `-p`（ポートの公開）には、コンテナの中に iptables が要ります（`sudo dnf install -y iptables-nft`）。ないときは作成時にそう表示します。
+- `nerdctl build` は使えません（BuildKit を渡していないため）。
+- 特権のコンテナは、ランタイムが動くマシンのデバイスなどにも触れられます。ソケットを渡す時点で root と同じことができるので隔離の強さは docker と同じですが、
+  信用しないコードを動かすコンテナには付けないでください。
+- 確かめた環境: Windows の Rancher Desktop。Linux の rootful の nerdctl・macOS の Rancher Desktop では確かめていません。
 
 ## nerdctl
 
@@ -303,7 +330,7 @@ podman も docker もないときに自動で使います。両方あるとき�
 - コンテナの PID 1 には `--init`（tini）を使います。tini がランタイムの動くマシンにないときは、警告を出して `--init` なしで作ります
   （止めるのに 2 秒ほどかかり、終わったプロセスが片づけられずに残ります）。
 - rootless の nerdctl では、rootless の docker と同じくコンテナ内で UID 0 として動かします（作ったファイルはホストのユーザーの持ち物になります）。
-- `--dood` は使えません。
+- `--dood` は rootless の nerdctl では使えません（rootful なら使えます。[上記](#nerdctl-の-dood)）。
 
 ## Windows
 

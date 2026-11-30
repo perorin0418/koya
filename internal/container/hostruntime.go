@@ -19,9 +19,30 @@ import (
 // コンテナの中から作ったコンテナはホストのランタイムの上で動く（入れ子ではなく兄弟）。
 // ソケットに触れるとホストのコンテナをすべて操作できる（rootful ならホストの root 相当）ので、隔離は弱まる。
 type HostRuntime struct {
-	Kind   string // podman / docker（ソケットの種類）
-	Socket string // マウント元のソケットのパス（ランタイムが動いているマシンから見たパス）
-	GID    int    // ソケットを開くために付け足す補助グループ。-1 なら付けない
+	Kind    string       // podman / docker / nerdctl（ソケットの種類）
+	Socket  string       // マウント元のソケットのパス（ランタイムが動いているマシンから見たパス）
+	GID     int          // ソケットを開くために付け足す補助グループ。-1 なら付けない
+	Nerdctl *NerdctlHost // Kind が nerdctl のときの、ソケットのほかに渡すもの
+}
+
+// NerdctlHost は、コンテナの中の nerdctl でホストの containerd を使うために渡すもの。
+//
+// nerdctl は containerd の API のほかに、クライアントの側でも次のものを使う。どれもランタイムが動くマシン（VM のこともある）と
+// 同じパスでコンテナに見せる必要がある。
+//   - コンテナのネットワークは、nerdctl 自身を OCI のフック（createRuntime など）として呼んで作る。フックはランタイムが動くマシンで
+//     コンテナ内の nerdctl のパス（os.Executable）のまま実行されるので、そのマシンの nerdctl 本体を同じパスにマウントする
+//   - フックが使う CNI の設定・プラグインと、nerdctl のデータ（名前・/etc/hosts など。置き場所はアドレスのハッシュで分かれる）
+//   - イメージのユーザーを調べるときなどに、スナップショットをクライアントの側でマウントする（特権とスナップショットの置き場所が要る）
+//   - 入出力は /run/containerd/fifo の FIFO で受け渡す（containerd のクライアントの既定の場所）
+type NerdctlHost struct {
+	Namespace    string // containerd の名前空間
+	Snapshotter  string // スナップショッター（overlayfs など）
+	SnapshotRoot string // スナップショッターのデータの置き場所
+	DataRoot     string // nerdctl のデータの置き場所（--data-root）
+	CNIPath      string // CNI のプラグインの置き場所
+	CNINetconf   string // CNI の設定の置き場所
+	Binary       string // ランタイムが動くマシンの nerdctl 本体（フックのパス）
+	PathPrefix   string // マウント元のパスの前に付けるもの。Windows の nerdctl（Rancher Desktop）は "/" で始まるパスを C:\ のパスとみなすので、"//" にして VM のパスとして渡す
 }
 
 // コンテナ内のソケットの置き場所（各クライアントの既定の場所）
@@ -32,7 +53,10 @@ const (
 
 // Target はコンテナ内のソケットのパス。
 func (h *HostRuntime) Target() string {
-	if h.Kind == "podman" {
+	switch h.Kind {
+	case "nerdctl":
+		return h.Socket
+	case "podman":
 		return podmanSocketTarget
 	}
 	return dockerSocketTarget
@@ -44,6 +68,9 @@ func (h *HostRuntime) Target() string {
 func hostRuntimeArgs(h *HostRuntime) []string {
 	if h == nil {
 		return nil
+	}
+	if h.Kind == "nerdctl" {
+		return nerdctlArgs(h)
 	}
 	target := h.Target()
 	args := []string{"-v", h.Socket + ":" + target, "-e", "DOCKER_HOST=unix://" + target}
@@ -75,9 +102,8 @@ func DetectHostRuntime(rt *runtime.Runtime, u User, prof string) (h *HostRuntime
 		return nil, "", errors.New("--dood は --win（Windows コンテナ）では使えません")
 	}
 	if rt.Kind == "nerdctl" {
-		// containerd のソケットは docker の API を話さない。nerdctl をコンテナ内で動かすには
-		// ソケットのほかに CNI やホストの /var/lib/nerdctl なども要り、rootless ではソケットに外から入れない
-		return nil, "", errors.New("--dood は nerdctl では使えません（containerd には docker 互換の API のソケットがないため）")
+		h, err = detectNerdctl(rt, prof)
+		return h, "", err
 	}
 	h = &HostRuntime{Kind: rt.Kind, GID: -1}
 	if rt.Kind == "podman" {

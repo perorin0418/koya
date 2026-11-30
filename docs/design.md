@@ -177,8 +177,35 @@ Linux のホストで GPU があれば、Linux コンテナの作成時に自動
 - SELinux が有効なホストでもソケットを開けるように `--security-opt label=disable` を付ける。
 - クライアント（docker-cli・podman-remote）はイメージに入れない。作成後になければ入れ方を表示する。
 - `--win` では使えない（名前付きパイプのマウントは未対応）。
-- nerdctl では使えない。containerd のソケットは docker 互換の API を話さず、コンテナ内で nerdctl を動かすには
-  ソケットのほかに CNI やホストの `/var/lib/nerdctl` なども要る。rootless ではソケットが rootlesskit の名前空間の中にあり、外から入れない。
+- rootless の nerdctl では使えない。ソケットが rootlesskit の名前空間の中にあり、外から入れない。
+
+### nerdctl
+
+containerd のソケットは docker 互換の API を話さないので、コンテナの中でもランタイムが動くマシンの nerdctl を使う。
+nerdctl はクライアントの側でも次のことをするので、ソケットだけでは足りない（2026-11-30、Windows の Rancher Desktop で実験して確かめた）。
+
+| nerdctl がクライアントの側ですること | 渡すもの（ランタイムが動くマシンと同じパス） |
+|---|---|
+| ネットワークの準備などを、自分自身を OCI のフック（createRuntime・postStop）として登録して行う。フックはランタイムが動くマシンで、コンテナ内の nerdctl のパス（`os.Executable`）のまま実行される | nerdctl 本体（読み取り専用）。Rancher Desktop の `/usr/local/bin/nerdctl` は名前空間に入るためのスクリプトで、本体は `/usr/local/libexec/nerdctl/nerdctl`。スクリプトをマウントすると本体が見つからない |
+| フックが CNI でネットワークを作り、名前・`/etc/hosts` を nerdctl のデータに置く（置き場所はアドレスのハッシュで分かれる） | CNI の設定・プラグイン、nerdctl のデータの置き場所。アドレスは同じ文字列にする |
+| イメージのユーザーを調べるときなどに、スナップショットを一時的にマウントする（`operation not permitted` になる） | スナップショッターのデータの置き場所と、特権（`--privileged`） |
+| 入出力を FIFO で受け渡す（containerd のクライアントの既定は `/run/containerd/fifo`） | `/run/containerd` |
+| `-p` の検査に iptables を使う（実際の転送は CNI の portmap がフックの中で行う） | なし（コンテナに iptables を入れてもらう。ないときは作成時に案内する） |
+
+- 置き場所の調べ方:
+  - アドレス・名前空間・スナップショッター・データ・CNI は `nerdctl --help` の既定値から取る。環境変数・`nerdctl.toml` を反映した値が出る
+    （Rancher Desktop はスクリプトの中の環境変数でアドレスを決めているので、Windows 側からはこれでしか分からない）。
+  - スナップショッターのデータの置き場所は `nerdctl info --mode native` のプラグインの `exports.root`。
+  - nerdctl 本体のパスは、使い捨てのコンテナを `create`（起動しない）して、`inspect --mode native` のフックのパスを見る。
+- Windows の Rancher Desktop の `nerdctl.exe` は、`-v` の `/var/lib/...` を Windows のパス（`C:\var\lib\...`）とみなし、無ければ空のディレクトリを作る。
+  `//var/lib/...` と書くと VM のパスとしてそのまま渡るので、Windows ではマウント元の前に `/` を付ける。
+- コンテナの中の nerdctl の設定は環境変数（`CONTAINERD_ADDRESS`・`CONTAINERD_NAMESPACE`・`CONTAINERD_SNAPSHOTTER`・`CNI_PATH`・`NETCONFPATH`）で渡す。
+  フックはクライアントの環境変数を受け継ぐので、フックも同じ設定で動く。データの置き場所には環境変数がないので `--data-root` で渡す（フックの引数にも引き継がれる）。
+- ソケットとデータは root のもの（データは 0700）で、補助グループでは開けない。そこで `/usr/local/bin/nerdctl` に、root でなければ sudo で
+  root になってから、環境変数を設定し直して本体を呼ぶスクリプトを置く（sudo は環境変数を消すため）。
+  本体がちょうど `/usr/local/bin/nerdctl` にあるとき（Linux の rootful の nerdctl など）はスクリプトを置かず、本体をそのまま使う
+  （この場合はホストの koya を root で動かしているので、コンテナ内も root で動き、sudo は要らない）。
+- `nerdctl build` は渡さない（BuildKit のソケットと buildctl が要る）。
 
 ## プロファイル（同梱イメージ）
 
