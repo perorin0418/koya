@@ -61,3 +61,12 @@ func TestKindOf(t *testing.T) {
 		}
 	}
 }
+
+func TestCommandLineHidesPassword(t *testing.T) {
+	r := &Runtime{Bin: "docker"}
+	got := r.commandLine([]string{"volume", "create", "--opt", "o=addr=1.2.3.4,username=me,password=s3cr,,et x"})
+	want := `docker volume create --opt o=addr=1.2.3.4,username=me,password=***`
+	if got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+}
