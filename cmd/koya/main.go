@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -103,6 +104,8 @@ const runUsage = `使い方: koya run [プロファイル] [オプション] [--
   --win            Windows コンテナで動かす（Windows のみ。koya help win）
 
 コンテナ内では koya を実行したユーザー（同じ名前・UID・ホームのパス）で動きます。
+Windows でネットワーク上のパス（\\server\share\...）にいるときは、コンテナを作るときにパスワードをたずね、
+CIFS でつないで /unc/<サーバー>/<共有>/... にマウントします（docker の Linux コンテナのみ）。
 永続ホームの置き場所などは ~/.config/koya/config で設定します（koya help config）。
 `
 
@@ -392,7 +395,7 @@ func cmdRun(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := checkWorkdir(wd); err != nil {
+	if err := checkWorkdir(wd, win); err != nil {
 		return err
 	}
 	if err := checkTarget(win, linux); err != nil {
@@ -538,7 +541,21 @@ func cmdRun(args []string) error {
 		}
 	}
 
-	spec := container.Spec{Profile: prof, Workdir: wd, Hash: hash, Opts: opts, User: user, GPU: gpuDev, HostRT: hostRT, Isolation: isolation}
+	// ネットワーク上のパス: コンテナを作るときだけ、CIFS のボリュームを作るためにパスワードをたずねる。
+	// 既存のコンテナは、作ったときのボリューム（パスワードを含む）をそのまま使う
+	var unc *container.UNCMount
+	if u, ok := container.ParseUNC(wd); ok && goruntime.GOOS == "windows" {
+		if err := container.CheckUNCRuntime(rt); err != nil {
+			return err
+		}
+		if !exists || rm {
+			if unc, err = uncMount(u); err != nil {
+				return err
+			}
+		}
+	}
+
+	spec := container.Spec{Profile: prof, Workdir: wd, Hash: hash, Opts: opts, User: user, GPU: gpuDev, HostRT: hostRT, Isolation: isolation, UNC: unc}
 	tty := isTTY(os.Stdin) && isTTY(os.Stdout)
 	// セッション: --session / --no-session → プロファイルの LABEL koya.session の順に決める。
 	// ラベルで有効になる場合は、使えない状況（--rm・端末なし）では黙ってセッションなしで動かす。
@@ -580,6 +597,11 @@ func cmdRun(args []string) error {
 		if opts.PkgCache != "" {
 			fmt.Fprintf(os.Stderr, "koya: パッケージのキャッシュ %s を %s にマウントします\n", opts.PkgCache, container.PkgCacheMount)
 		}
+		if unc != nil {
+			fmt.Fprintf(os.Stderr, "koya: ネットワーク上のパスを CIFS（%s）でつなぎ、%s にマウントします。\n"+
+				"      パスワードはボリューム %s の設定に残ります（koya rm で消えます）\n",
+				unc.Addr, container.ContainerPath(wd), container.UNCVolume(name))
+		}
 		if err := container.Create(rt, name, spec); err != nil {
 			return err
 		}
@@ -599,6 +621,10 @@ func cmdRun(args []string) error {
 		}
 		if !info.Running() {
 			if err := rt.Quiet("start", name); err != nil {
+				if _, ok := container.ParseUNC(wd); ok {
+					return fmt.Errorf("%w\nネットワーク上のパスにつなげない可能性があります（パスワードを変えた場合など）。"+
+						"koya rm -f %s で削除してから作り直してください", err, prof)
+				}
 				return err
 			}
 		}
@@ -632,7 +658,7 @@ func runOneshot(rt *runtime.Runtime, spec container.Spec, tty bool, command []st
 	if err := container.Create(rt, name, spec, container.LabelOneshot+"=true"); err != nil {
 		return err
 	}
-	defer func() { _ = rt.Quiet("rm", "-f", name) }()
+	defer func() { _ = container.Remove(rt, name) }()
 	hostRuntimeHint(rt, name, spec)
 	// Ctrl-C はコンテナ内のプロセスに届くので、koya 自身は終了しないようにする
 	signal.Ignore(os.Interrupt)
@@ -702,6 +728,58 @@ func hostUsername() string {
 	return os.Getenv("USERNAME")
 }
 
+// uncMount は、ネットワーク上のパスを CIFS でつなぐための情報（サーバーの IP アドレス・ユーザー・パスワード）を集める。
+// IP アドレスは Windows の名前解決で調べる（ランタイムの VM の DNS は社内のサーバー名を引けないことがあるため）。
+// ユーザーは Windows にログオンしているユーザーで、パスワードは端末でたずねる。
+func uncMount(u container.UNC) (*container.UNCMount, error) {
+	addr, err := lookupIPv4(u.Server)
+	if err != nil {
+		return nil, err
+	}
+	m := &container.UNCMount{UNC: u, Addr: addr, User: os.Getenv("USERNAME"), Domain: os.Getenv("USERDOMAIN")}
+	if strings.EqualFold(m.Domain, os.Getenv("COMPUTERNAME")) {
+		m.Domain = "" // ローカルのアカウント
+	}
+	if m.User == "" {
+		return nil, errors.New("ユーザー名が分かりません（環境変数 USERNAME がありません）")
+	}
+	if !isTTY(os.Stdin) {
+		return nil, errors.New("ネットワーク上のパスでは、コンテナを作るときにパスワードをたずねます。端末から実行してください")
+	}
+	who := m.User
+	if m.Domain != "" {
+		who = m.Domain + `\` + m.User
+	}
+	fmt.Fprintf(os.Stderr, "koya: \\\\%s\\%s につなぐ %s のパスワード: ", u.Server, u.Share, who)
+	pw, err := readPassword()
+	fmt.Fprintln(os.Stderr)
+	if err != nil {
+		return nil, fmt.Errorf("パスワードを読めません: %w", err)
+	}
+	if pw == "" {
+		return nil, errors.New("パスワードが空です")
+	}
+	m.Password = pw
+	return m, nil
+}
+
+// lookupIPv4 はホスト名の IPv4 アドレスを1つ返す。
+func lookupIPv4(host string) (string, error) {
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.String(), nil
+	}
+	ips, err := net.LookupIP(host)
+	if err != nil {
+		return "", fmt.Errorf("サーバー %s の IP アドレスが分かりません: %w", host, err)
+	}
+	for _, ip := range ips {
+		if v4 := ip.To4(); v4 != nil {
+			return v4.String(), nil
+		}
+	}
+	return "", fmt.Errorf("サーバー %s の IPv4 アドレスが分かりません", host)
+}
+
 // workdir はカレントディレクトリの絶対パスを返す。
 func workdir() (string, error) {
 	wd, err := os.Getwd()
@@ -711,13 +789,21 @@ func workdir() (string, error) {
 	return filepath.Abs(wd)
 }
 
-// checkWorkdir はマウントすると危ないディレクトリを拒否する。
-func checkWorkdir(wd string) error {
+// checkWorkdir はマウントすると危ないディレクトリ・マウントできないディレクトリを拒否する。
+func checkWorkdir(wd string, win bool) error {
 	if filepath.Dir(wd) == wd {
 		return fmt.Errorf("%s（ドライブやファイルシステムの最上位）はマウントできません。プロジェクトのディレクトリで実行してください", wd)
 	}
 	if goruntime.GOOS == "windows" && strings.HasPrefix(wd, `\\`) {
-		return errors.New("ネットワーク上のパス（\\\\server\\share）はマウントできません。ローカルのドライブで実行してください")
+		u, ok := container.ParseUNC(wd)
+		switch {
+		case !ok:
+			return fmt.Errorf("%s はマウントできません。ローカルのドライブかネットワーク上のパス（\\\\server\\share\\...）で実行してください", wd)
+		case u.IsWSL():
+			return errors.New("WSL のディストリビューションのパス（\\\\wsl$\\... など）はマウントできません。WSL の中で Linux 版の koya を使ってください")
+		case win:
+			return errors.New("ネットワーク上のパス（\\\\server\\share）は --win（Windows コンテナ）では使えません。ローカルのドライブで実行するか、Linux コンテナで使ってください")
+		}
 	}
 	if home, err := os.UserHomeDir(); err == nil && filepath.Clean(home) == wd {
 		return errors.New("ホームディレクトリそのものはマウントできません（隔離にならないため）。プロジェクトのディレクトリで実行してください")
@@ -937,7 +1023,7 @@ func cmdRm(args []string) error {
 		}
 	}
 	for _, t := range ts {
-		if err := rt.Quiet("rm", "-f", t.Name); err != nil {
+		if err := container.Remove(rt, t.Name); err != nil {
 			return err
 		}
 		fmt.Fprintf(os.Stderr, "削除しました: %s (%s)\n", t.Profile, t.Name)

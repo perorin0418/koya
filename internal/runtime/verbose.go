@@ -28,6 +28,10 @@ func logf(format string, a ...any) {
 func (r *Runtime) commandLine(args []string) string {
 	parts := []string{filepath.Base(r.Bin)}
 	for _, a := range r.argv(args) {
+		// CIFS のボリュームのパスワード（o=...,password=... の最後に置いている）は表示しない
+		if i := strings.Index(a, "password="); i >= 0 {
+			a = a[:i] + "password=***"
+		}
 		switch {
 		case strings.Contains(a, "\n") || len(a) > 200:
 			a = fmt.Sprintf("<%d 文字の引数>", len(a))

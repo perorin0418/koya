@@ -179,7 +179,7 @@ func imageRm(rt *runtime.Runtime, profs []string, all, force bool) error {
 		return fmt.Errorf("このイメージのコンテナがあります: %s\nkoya rm で消すか、-f を付けてコンテナごと消してください", strings.Join(names, ", "))
 	}
 	for _, c := range ctrs {
-		if err := rt.Quiet("rm", "-f", c.Name); err != nil {
+		if err := container.Remove(rt, c.Name); err != nil {
 			return err
 		}
 		fmt.Fprintf(os.Stderr, "コンテナを削除しました: %s (%s)\n", c.Profile, c.Workdir)

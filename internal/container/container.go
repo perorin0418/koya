@@ -294,6 +294,10 @@ type Spec struct {
 	HostRT  *HostRuntime // Opts.HostRT のときに渡すソケット（DetectHostRuntime で探す）
 
 	Isolation string // Windows コンテナの分離の方式（process / hyperv）。Linux コンテナでは空
+
+	UNC *UNCMount // 作業ディレクトリがネットワーク上のパスのとき、CIFS のボリュームでマウントする（Linux コンテナのみ）
+
+	uncVolume string // UNC のボリュームの名前（Create で決める）
 }
 
 // RunArgs は run コマンドの共通引数（イメージ名の手前まで）を返す。
@@ -302,7 +306,11 @@ func RunArgs(rt *runtime.Runtime, s Spec) []string {
 		return winRunArgs(s)
 	}
 	ctrWorkdir := ContainerPath(s.Workdir)
-	mount := s.Workdir + ":" + ctrWorkdir + mountSuffix(s.Opts.ReadOnly)
+	src := s.Workdir
+	if s.UNC != nil {
+		src = s.uncVolume
+	}
+	mount := src + ":" + ctrWorkdir + mountSuffix(s.Opts.ReadOnly)
 	args := []string{
 		"--label", LabelManaged + "=true",
 		"--label", LabelProfile + "=" + s.Profile,
@@ -543,6 +551,12 @@ func Create(rt *runtime.Runtime, name string, s Spec, labels ...string) error {
 	if rt.Windows {
 		return createWin(rt, name, s, labels)
 	}
+	if s.UNC != nil {
+		s.uncVolume = UNCVolume(name)
+		if err := createUNCVolume(rt, s.uncVolume, s); err != nil {
+			return err
+		}
+	}
 	args := []string{"run", "-d", "--name", name, "--entrypoint", "sleep"}
 	for _, l := range labels {
 		args = append(args, "--label", l)
@@ -550,10 +564,14 @@ func Create(rt *runtime.Runtime, name string, s Spec, labels ...string) error {
 	args = append(args, RunArgs(rt, s)...)
 	args = append(args, profile.ImageName(s.Profile), "infinity")
 	if err := runInit(rt, name, args); err != nil {
+		if s.UNC != nil {
+			// マウントに失敗（パスワードの誤りなど）すると、起動できないコンテナとボリュームが残るので消す
+			_ = Remove(rt, name)
+		}
 		return err
 	}
 	if err := Setup(rt, name, s.User); err != nil {
-		_ = rt.Quiet("rm", "-f", name)
+		_ = Remove(rt, name)
 		return err
 	}
 	if s.Opts.HostRT {

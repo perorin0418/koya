@@ -352,7 +352,29 @@ Linux・macOS との違い:
 | ユーザー定義プロファイル | `%APPDATA%\koya\profiles-linux\<名前>\Dockerfile`（旧名の `profiles` も読む） |
 | 永続ホームの既定の置き場所 | `%LOCALAPPDATA%\koya\home` |
 
-- ネットワーク上のパス（`\\server\share`）やドライブの最上位（`C:\`）では実行できません。
+- ドライブの最上位（`C:\`）では実行できません。
+- ネットワーク上のパス（`\\server\share\...`）でも、Linux コンテナなら実行できます（下記）。
+
+#### ネットワーク上のパス（共有フォルダー）
+
+PowerShell で `cd \\server\share\...` してから `koya run` すると、ランタイムが動く Linux（WSL の VM）から
+CIFS（SMB）でファイルサーバーにつなぎ、コンテナ内の `/unc/<サーバー>/<共有>/...` にマウントします。
+
+```powershell
+cd '\\fileserver\share\project'
+koya run base            # 初めて作るときに、Windows にログオンしているユーザーのパスワードをたずねる
+```
+
+- パスワードをたずねるのは、コンテナを作るときだけです（`--rm` では毎回）。端末から実行してください。
+- パスワードは docker のボリューム（`<コンテナ名>-unc`）の設定に残ります（`docker volume inspect` で見えます）。
+  `koya rm` でコンテナを消すと、ボリュームも消えます。詳細ログ（`--verbose`）では `***` に伏せます。
+- ユーザーは Windows にログオンしているユーザー（`%USERDOMAIN%\%USERNAME%`）です。サーバーの IP アドレスは Windows で調べて渡します
+  （ランタイムの VM の DNS は社内のサーバー名を引けないことがあるため）。
+- パスワードを変えたなどでつなげなくなったら、`koya rm -f <プロファイル>` で消してから作り直してください。
+- 使えるのは docker（Rancher Desktop・Docker Desktop）の Linux コンテナだけです。`--win`・podman・nerdctl では使えません。
+  WSL のパス（`\\wsl$\...`）は、WSL の中で Linux 版の koya を使ってください。
+- 速さはローカルのドライブの 3〜5 倍ほど遅くなります（約 600 ファイル・15MB の全読み込みで、ローカル 2.3 秒・CIFS 6.7 秒。
+  WSL の drvfs でつなぐ方法は 56 秒だったので使っていません）。
 - Git Bash（mintty）では端末として認識されず、対話シェルに入れないことがあります。
   その場合は Windows Terminal を使うか、`winpty koya run` で起動してください。
 - WSL2 の中で Linux 版を使うこともできます。プロジェクトを WSL2 側（`/home/...`）に置くと、ファイルのアクセスが速くなります。

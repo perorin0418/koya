@@ -18,6 +18,9 @@ func ContainerPath(p string) string {
 }
 
 func windowsToContainer(p string) string {
+	if u, ok := ParseUNC(p); ok {
+		return u.ContainerPath()
+	}
 	if len(p) >= 2 && p[1] == ':' && isASCIILetter(p[0]) {
 		rest := strings.TrimRight(strings.ReplaceAll(p[2:], `\`, "/"), "/")
 		return "/" + strings.ToLower(p[:1]) + rest
