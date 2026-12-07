@@ -296,8 +296,11 @@ type Spec struct {
 	Isolation string // Windows コンテナの分離の方式（process / hyperv）。Linux コンテナでは空
 
 	UNC *UNCMount // 作業ディレクトリがネットワーク上のパスのとき、CIFS のボリュームでマウントする（Linux コンテナのみ）
+	// VolUNC は Opts.Volumes と同じ並びで、SRC がネットワーク上のパスの -v に CIFS のボリュームの情報を入れる（ほかは nil）
+	VolUNC []*UNCMount
 
-	uncVolume string // UNC のボリュームの名前（Create で決める）
+	uncVolume string   // UNC のボリュームの名前（Create で決める）
+	volUNC    []string // VolUNC のボリュームの名前（Create で決める。Opts.Volumes と同じ並び）
 }
 
 // RunArgs は run コマンドの共通引数（イメージ名の手前まで）を返す。
@@ -345,7 +348,14 @@ func RunArgs(rt *runtime.Runtime, s Spec) []string {
 	for _, p := range s.Opts.Ports {
 		args = append(args, "-p", p)
 	}
-	for _, v := range s.Opts.Volumes {
+	for i, v := range s.Opts.Volumes {
+		if i < len(s.volUNC) && s.volUNC[i] != "" {
+			_, dst, mopts, _ := SplitUNCVolume(v)
+			v = s.volUNC[i] + ":" + dst
+			if mopts != "" {
+				v += ":" + mopts
+			}
+		}
 		args = append(args, "-v", v)
 	}
 	if s.Opts.GPU {
@@ -551,11 +561,8 @@ func Create(rt *runtime.Runtime, name string, s Spec, labels ...string) error {
 	if rt.Windows {
 		return createWin(rt, name, s, labels)
 	}
-	if s.UNC != nil {
-		s.uncVolume = UNCVolume(name)
-		if err := createUNCVolume(rt, s.uncVolume, s); err != nil {
-			return err
-		}
+	if err := createUNCVolumes(rt, name, &s); err != nil {
+		return err
 	}
 	args := []string{"run", "-d", "--name", name, "--entrypoint", "sleep"}
 	for _, l := range labels {
@@ -564,7 +571,7 @@ func Create(rt *runtime.Runtime, name string, s Spec, labels ...string) error {
 	args = append(args, RunArgs(rt, s)...)
 	args = append(args, profile.ImageName(s.Profile), "infinity")
 	if err := runInit(rt, name, args); err != nil {
-		if s.UNC != nil {
+		if s.usesUNC() {
 			// マウントに失敗（パスワードの誤りなど）すると、起動できないコンテナとボリュームが残るので消す
 			_ = Remove(rt, name)
 		}

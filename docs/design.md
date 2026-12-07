@@ -368,15 +368,16 @@ Docker Desktop / Podman Desktop（podman machine）を前提に、Windows でも
 
 Windows の Linux コンテナ用のランタイムは、UNC のパスをそのままバインドマウントできない。
 ランタイムが動く Linux（WSL の VM）から CIFS（SMB）でファイルサーバーにつなぐ docker のボリュームを作り、それをマウントする。
+作業ディレクトリのほか、`-v` の SRC がネットワーク上のパスのときも、同じ方式のボリュームに置き換えてマウントする。
 
 | 項目 | 内容 |
 |---|---|
-| ボリューム | `<コンテナ名>-unc`。local ドライバー、`type=cifs`、`device=//<IP>/<共有>/<共有の下のパス>`、`o=addr=…,username=…,domain=…,uid=…,gid=…,vers=3.0[,ro],password=…` |
-| コンテナ内のパス | `/unc/<サーバー>/<共有>/...` |
+| ボリューム | 作業ディレクトリは `<コンテナ名>-unc`、`-v` は `<コンテナ名>-unc-<-v の番号（1 から）>`。local ドライバー、`type=cifs`、`device=//<IP>/<共有>/<共有の下のパス>`、`o=addr=…,username=…,domain=…,uid=…,gid=…,vers=3.0[,ro],password=…` |
+| コンテナ内のパス | `/unc/<サーバー>/<共有>/...`。`-v` は DST（省くと `/unc/...`）。`-v` の `ro` はボリュームの `o` にも付ける |
 | サーバーの IP アドレス | Windows の名前解決で調べて device に書く。docker は `addr=` があっても device のサーバー名を VM の DNS で引き直し、VM の DNS は社内のサーバー名を引けないことがあるため |
-| 資格情報 | Windows にログオンしているユーザー（`USERDOMAIN`・`USERNAME`。ローカルのアカウントならドメインなし）。パスワードはコンテナを作るときに端末でたずねる（入力は表示しない） |
-| パスワードの扱い | ボリュームの設定に残る。`koya rm`・`koya image rm -f`・`--rm` の終了時・作成の失敗時に、コンテナと一緒にボリュームも消す。詳細ログでは `password=***` と伏せる（そのため password は o の最後に置く） |
-| 対象 | docker の Linux コンテナのみ。`--win`・podman・nerdctl、WSL のパス（`\\wsl$\...`）はエラーにする |
+| 資格情報 | Windows にログオンしているユーザー（`USERDOMAIN`・`USERNAME`。ローカルのアカウントならドメインなし）。パスワードはコンテナを作るときに端末で1回だけたずね（入力は表示しない）、つなぐすべての共有に使う |
+| パスワードの扱い | ボリュームの設定に残る。`koya rm`・`koya image rm -f`・`--rm` の終了時・作成の失敗時に、コンテナと一緒にボリューム（`<コンテナ名>-unc` と `<コンテナ名>-unc-<番号>`）も消す。詳細ログでは `password=***` と伏せる（そのため password は o の最後に置く） |
+| 対象 | docker の Linux コンテナのみ。`--win`・podman・nerdctl、作業ディレクトリが WSL のパス（`\\wsl$\...`）のときはエラーにする（`-v` の WSL のパスと `--win` の `-v` は、そのままランタイムに渡す） |
 
 ほかの方式との比較（約 600 ファイル・15MB の全読み込み。2026-12 に Rancher Desktop で実測）:
 
