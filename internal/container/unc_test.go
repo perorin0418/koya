@@ -81,3 +81,56 @@ func TestRunArgsUNC(t *testing.T) {
 		t.Errorf("UNC のボリュームのマウントがありません: %q", args)
 	}
 }
+
+func TestSplitUNCVolume(t *testing.T) {
+	cases := []struct {
+		in         string
+		u          UNC
+		dst, mopts string
+		ok         bool
+	}{
+		{`\\srv\share\a:/data`, UNC{"srv", "share", "a"}, "/data", "", true},
+		{`\\srv\share\a:/data:ro`, UNC{"srv", "share", "a"}, "/data", "ro", true},
+		{`\\srv\共有\a b`, UNC{"srv", "共有", "a b"}, "/unc/srv/共有/a b", "", true},
+		{`//srv/share:/x`, UNC{"srv", "share", ""}, "/x", "", true},
+		{`\\wsl$\Ubuntu\home:/x`, UNC{}, "", "", false},
+		{`\\.\pipe\docker_engine:\\.\pipe\docker_engine`, UNC{}, "", "", false},
+		{`C:\src:/src`, UNC{}, "", "", false},
+		{`/home/me:/x`, UNC{}, "", "", false},
+	}
+	for _, c := range cases {
+		u, dst, mopts, ok := SplitUNCVolume(c.in)
+		if ok != c.ok || u != c.u || dst != c.dst || mopts != c.mopts {
+			t.Errorf("SplitUNCVolume(%q) = %+v, %q, %q, %v", c.in, u, dst, mopts, ok)
+		}
+	}
+}
+
+func TestHasRO(t *testing.T) {
+	for in, want := range map[string]bool{"": false, "ro": true, "z,ro": true, "rw": false, "rox": false} {
+		if hasRO(in) != want {
+			t.Errorf("hasRO(%q) = %v", in, !want)
+		}
+	}
+}
+
+func TestRunArgsVolUNC(t *testing.T) {
+	rt := &runtime.Runtime{Kind: "docker"}
+	s := Spec{Profile: "base", Workdir: "/w", User: User{Name: "me", UID: 1000, GID: 1000, Home: "/home/me"},
+		Opts:   Options{Volumes: []string{"/a:/a", `\\srv\share\x:/data:ro`, `\\srv\share\y`}},
+		volUNC: []string{"", "koya-v-unc-2", "koya-v-unc-3"}}
+	var vs []string
+	args := RunArgs(rt, s)
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == "-v" {
+			vs = append(vs, args[i+1])
+		}
+	}
+	want := []string{"/a:/a", "koya-v-unc-2:/data:ro", "koya-v-unc-3:/unc/srv/share/y"}
+	if got := vs[len(vs)-3:]; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if ExtraUNCVolume("koya-v", 1) != "koya-v-unc-2" {
+		t.Errorf("ExtraUNCVolume = %q", ExtraUNCVolume("koya-v", 1))
+	}
+}
