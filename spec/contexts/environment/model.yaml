@@ -1,0 +1,409 @@
+format: sdh/model@1
+context: environment
+# ID の割り当て：environment は INV-0001〜0099・POL-0001〜0099、profile は INV-0101〜・POL-0101〜。
+value_objects:
+  # 区切りをまたぐ値の規約は、相手の区切りと同じキー・値にする（変換しない）。
+  - name: WorkDir
+    convention: { format: host-absolute-path }
+  - name: ContainerUser
+    convention: { format: linux-name-uid-gid-home-or-windows-name-home }
+  - name: CreationOptions
+    convention: { format: koya-opts }
+  - name: ContainerSpec
+    convention: { format: koya-container-spec }
+  - name: ContainerName
+    convention: { format: koya-container-name }
+  - name: Labels
+    convention: { format: docker-labels }
+  - name: SessionName
+    convention: { format: tmux-session-name }
+  - name: ContentHash
+    convention: { hash: sha256-hex16 }
+  - name: ProfileDefaults
+    convention: { format: image-labels }
+  - name: WindowsBase
+    convention: { format: tag-isolation }
+  - name: UpdateNotice
+    convention: { format: koya-update-notice }
+  - name: ContainerTarget
+    convention: { format: linux-or-windows }
+  - name: EngineTraits
+    convention: { format: koya-engine-traits }
+  - name: ContainerState
+    convention: { format: koya-container-state }
+  - name: Config
+    convention: { format: koya-config }
+aggregates:
+  - name: Environment
+    root: Environment
+    # 状態の読み方：エンジンの container inspect が失敗したら（理由を問わず）コンテナは無い。
+    # .State.Status がちょうど running なら running、running 以外の値（created・restarting・removing・paused・exited・dead のどれでも）はすべて stopped。
+    states: [running, stopped, removed]
+    terminal: [removed]
+    invariants:
+      - id: INV-0001
+        statement: >-
+          隔離環境は、作業ディレクトリの絶対パスとプロファイルの組ごとに 1 つで、名前はコンテナの名前の規則（E2E-0012）で決まる。
+          同じ組で koya run を繰り返すと、同じコンテナに入る
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。入れたパッケージや履歴が次回も残るようにし、毎回作り直す遅さを避けるため
+      - id: INV-0002
+        statement: >-
+          コンテナを作るときは、目印として koya.managed=true・koya.profile=<プロファイル>・koya.workdir=<ホストの作業ディレクトリの絶対パス>・
+          koya.hash=<プロファイルの内容のハッシュ>・koya.opts=<作成時の設定の文字列（E2E-0013。v= の値は、共有フォルダーのボリュームに置き換える前の、利用者が書いたままの -v の値）> を付け、ホスト名を koya-<プロファイル> にする。
+          使い捨ての隔離環境の目印は INV-0012 に書く。エンジンへの渡し方は engine の POL-0303・POL-0305
+        rationale: 人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。koya ls・koya stop・koya rm・koya image rm は目印で koya のコンテナを見分けるため
+      - id: INV-0003
+        statement: >-
+          コンテナにマウントするホストのものは、作業ディレクトリ、永続ホーム（使うとき）、パッケージのキャッシュ（使うとき）、利用者が -v で書いたもの、
+          --dood のときのエンジンのソケットと nerdctl の各置き場所（engine の POL-0307・POL-0308）、GPU を渡すときのデバイス（engine の POL-0306）だけにする。
+          ホーム全体や SSH 鍵は、利用者が -v で書かない限り渡さない
+        rationale: 人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。隔離が目的のため
+      - id: INV-0004
+        statement: >-
+          コンテナは常駐のコマンド（Linux コンテナは sleep infinity を init の下で。ただし nerdctl で tini が無く作成に失敗したときは init なしで作り直す（engine の POL-0304）。
+          Windows コンテナは PowerShell の 3600 秒ごとの Start-Sleep の繰り返し）で動かし続け、
+          中で動かすコマンドやシェルはすべて exec で入れる。koya run で入ったシェルやコマンドが終わっても、コンテナは running のまま残る
+        rationale: 人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。複数の端末から同じ環境に入れるようにするため
+      - id: INV-0005
+        statement: >-
+          コンテナの中の環境変数は、作るときに KOYA_PROFILE=<プロファイル> を入れる。Linux コンテナでは、さらに HOME=<コンテナの中のホーム>・USER=<名前>・LOGNAME=<名前> を入れる。
+          Windows コンテナで永続ホームを使うときは、USERPROFILE・HOME=<ホーム>、APPDATA=<ホーム>\AppData\Roaming、LOCALAPPDATA=<ホーム>\AppData\Local を入れ、USER・LOGNAME は入れない。
+          このほかに入れる環境変数は、パッケージのキャッシュを使うときの 4 つ（E2E-0016）、--dood のときにエンジンが作成の引数に足す環境変数（engine の POL-0303 の (12)・POL-0307・POL-0308。隔離環境は中身を決めない）、利用者が -e で書いたものだけにする
+        rationale: 人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+      - id: INV-0006
+        statement: >-
+          Linux コンテナを作った直後に、root で次のとおりホストのユーザーを登録する（既存のコンテナでは、やり直さない）。
+          ログインシェルは /bin/bash が実行できればそれ、無ければ /bin/sh。
+          /etc/passwd から、名前が同じ行と、UID が同じで名前が root でない行を除き、<名前>:x:<UID>:<GID>:<名前>:<ホーム>:<シェル> を、UID が 0 なら先頭に、0 以外なら末尾に入れる。
+          /etc/group に GID の行が無ければ <名前>:x:<GID>: を足す。/etc/shadow があり名前の行が無ければ <名前>:*:19000:0:99999:7::: を足す。
+          UID が 0 以外で /etc/sudoers.d があれば、/etc/sudoers.d/koya-user に <名前> ALL=(ALL) NOPASSWD:ALL を書いて 0440 にする。
+          ホームを作り、持ち主を <UID>:<GID> にする。
+          エンジンの性質（EngineTraits。REL-0005）の「コンテナの中で UID 0 として動かす」が真のときは、UID・GID を 0 として登録する。
+          真か偽かは隔離環境では判定せず、エンジンが判定した値（engine の POL-0301 の (1)・POL-0317）をそのまま使う。
+          登録は 1 つのシェルのスクリプトとして、sh -c で root（exec -u 0）として動かす。スクリプトは途中の手順の失敗で止まらず（set -e を使わない）、
+          最後の持ち主の変更の失敗も無視するので、スクリプトの終了コードは常に 0 になる（/etc/passwd・/etc/group・/etc/shadow・sudoers・ホームの作成の途中の失敗は、どれも見ない）。
+          登録の失敗になるのは、exec そのものが失敗したとき（コンテナの中に sh が無い、コンテナが動いていない、エンジンがエラーを返した）だけで、そのときはコンテナを消してエラーにする
+        rationale: 人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。イメージには一般ユーザーを作らず、作成の後にホストのユーザーとして動けるようにするため
+      - id: INV-0007
+        statement: >-
+          パッケージのキャッシュを使う Linux コンテナを作った直後に、root で、/etc/dnf/libdnf5.conf.d があれば 90-koya-pkg-cache.conf に
+          [main]・system_cachedir=/var/cache/koya/dnf・keepcache=True の 3 行を書く（無ければ何もしない）。失敗しても警告だけで続ける
+        rationale: 人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。dnf は root で動き、置き場所を環境変数で変えられないため
+      - id: INV-0008
+        statement: >-
+          Windows コンテナで永続ホームを使うときは、作った直後に、コンテナの中の User Shell Folders の AppData を <ホーム>\AppData\Roaming、
+          Local AppData を <ホーム>\AppData\Local、Personal を <ホーム>\Documents に、この順に設定する。1 つでも失敗したら、コンテナを消してエラーにする。
+          Windows コンテナにはホストのユーザーを登録しない。
+          Windows コンテナで永続ホームを使うときは、コンテナを作る前（既存のコンテナに入るときも）に、永続ホームのホストのディレクトリの中に、
+          AppData\Roaming・AppData\Local・Documents と、作業ディレクトリのコンテナの中のパス（FLOW-0001 の E2E-0003）が C:\Users\<名前>\ の下にあるとき（大文字・小文字は区別しない）はその下の相対パスを、
+          無ければ 0700 で作る。作れなければエラーにする
+        rationale: 人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ユーザーは ContainerAdministrator のまま、ホームをイメージにない C:\Users\<名前> に向けるため。Windows コンテナはマウント元が無いと起動せず、マウントの内側に別のマウントを重ねても途中のディレクトリが作られないため
+      - id: INV-0009
+        statement: >-
+          作成に失敗したときに後始末（コンテナと共有フォルダーのボリュームを消す）をするのは、次の 3 つだけにする。
+          (1) ユーザーの登録の失敗。(2) 共有フォルダーを使うときの、コンテナの作成・起動の失敗。(3) Windows コンテナの永続ホームの設定の失敗。
+          (1)〜(3) とは別に、共有フォルダーのボリュームを作るのに失敗したときは、コンテナはまだ無いので、ボリュームだけを次のとおり消す。
+          ボリュームは、作業ディレクトリのもの（使うとき）を先に、続けて -v のものを -v の順に作る。
+          共有フォルダーの -v のボリュームを作るのに失敗したときは、そのコンテナの共有フォルダーのボリュームをすべて消す（INV-0010 と同じ探し方と消し方。engine の INV-0308）。
+          つまり、先に作った作業ディレクトリのボリューム <名前>-unc と、それまでに作った -v のボリュームと、<名前>-unc- で始まる名前のボリュームすべて（前から残っていたものを含む）も消える。
+          作業ディレクトリのボリュームを作るのに失敗したときは、何も消さない（作る前に同じ名前の古いボリュームを消すこと、engine の INV-0307、は除く）
+        rationale: 人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+      - id: INV-0010
+        statement: >-
+          コンテナを消すとき（koya rm・koya image rm -f・使い捨ての終わり・作成の失敗の後始末）は、コンテナを強制的に消し、続けて共有フォルダーのボリューム
+          （<名前>-unc と <名前>-unc-<番号>）があれば消す（探し方と消し方は engine の INV-0308・POL-0310）。
+          永続ホームとパッケージのキャッシュのディレクトリは消さない
+        rationale: 人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ボリュームの設定にパスワードが残るため。キャッシュはコンテナを作り直しても速くするのが目的のため
+      - id: INV-0011
+        statement: >-
+          既存のコンテナには、作成時の設定・ユーザーの登録・GPU・DooD・共有フォルダーの資格情報を、入り直すたびに当て直さない（作成時のまま入る）
+        rationale: 人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。これらはコンテナを作るときにだけ効くため
+      - id: INV-0019
+        statement: >-
+          既存のコンテナに入るときは、次のどれかに当たれば、作り直すよう警告し（作成時の koya.opts を添える。空なら「オプションなし」）、作成時の設定のまま入る（自動では作り直さない）。
+          (1) 作成時の設定のオプション（koya run のオプションのうち --rm・--session・--no-session・--win・--linux 以外）を 1 つでも付けていて、今回の設定から作った koya.opts が、
+          エンジンから読み戻した既存のコンテナの koya.opts と違う。
+          (2) オプションを付けたかどうかによらず、今回の永続ホームのディレクトリが、既存のコンテナの koya.opts の home= の値（無ければ空）と違う。
+          (3) オプションを付けたかどうかによらず、今回 GPU を渡すか（POL-0006）が、既存のコンテナの koya.opts に gpu があるかと違う。
+          また、既存のコンテナの目印 koya.hash が空でなく、プロファイルの今の内容のハッシュと違えば、作り直すよう知らせる（E2E-0009）
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。作成時の設定は作り直さないと効かないが、コンテナの中に利用者が入れたものを黙って消さないため
+      - id: INV-0020
+        statement: >-
+          パッケージのキャッシュは Linux コンテナでだけ使う。--win で --pkg-cache を付けたらエラーにする。
+          --win で設定ファイルの pkg-cache が on でも、エラーにせず使わない
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows コンテナのマウントの上では、uv のファイルの名前の変更が os error 3 で失敗するため
+      - id: INV-0014
+        statement: >-
+          セッションの名前は、--session=<名前> で名前を書いたらそれを元にする。書かなければ、コマンドの最初の語から末尾の / と \ をすべて取り、最後の / か \ より後ろを取り、
+          末尾が .exe（大文字・小文字は区別しない）なら取ったものを元にする。コマンドが無ければ shell を元にする。
+          元の名前（書いた名前にも当てはめる）の . と : と半角の空白を - に変え（半角の空白以外の空白、つまりタブ・改行・全角の空白は変えない）、空なら shell にする。
+          koya attach で名前を書いたときは、置き換えずにそのまま使う
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。tmux のセッションの名前では . と : が使えないため
+      - id: INV-0016
+        statement: >-
+          セッションを始めるときは、同じ名前のセッションがあれば新しく起動せずにつなぎ、ほかのクライアントを切り離す。
+          つなぎ直す（koya attach）ときも、ほかのクライアントを切り離す。そのセッションが無ければ、終了コード 1 で終える。
+          セッションに使うソフトは、Linux コンテナは tmux、Windows コンテナは psmux。ソフトが無ければ、終了コード 127 で終える。
+          設定ファイル（Linux は /etc/koya/tmux.conf、Windows は C:\ProgramData\koya\tmux.conf）があれば使う。
+          Linux コンテナでは、手元の端末の種類（TERM）の定義がコンテナに無ければ xterm-256color として tmux を動かし、コマンドが無ければ tmux の既定のシェルで始める。
+          Windows コンテナでは、コマンドが無ければ pwsh.exe -NoLogo で始める（POL-0004 のシェルの選び方は使わない）。
+          Windows コンテナでは、コマンドの最初の語が、拡張子が .exe のアプリケーションとして見つからなければ、コマンドを pwsh.exe -NoLogo -NoProfile を通して動かす（claude.cmd・claude.ps1 のように .exe でないコマンドを動かすため）。
+          Windows コンテナのセッションを始めるスクリプトとつなぎ直すスクリプトは、pwsh.exe -NoLogo -NoProfile -EncodedCommand <スクリプトを UTF-16LE にして Base64 にしたもの> で動かすので、
+          pwsh.exe が PATH にあることを前提にする（ベースのイメージが置く。profile の INV-0113）。pwsh.exe が無いときは終了コード 127 にはならず、exec が失敗してエラーになる
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。exec は手元の端末が切れてもクライアントが残るため、つなぎ直すたびに古いクライアントを片付ける。psmux はコマンドを .exe として直接起動するため
+      - id: INV-0017
+        statement: >-
+          koya attach のセッションは、名前を書かなければ、起動中のコンテナのセッションが 1 つならそれ、0 個か 2 つ以上ならエラーにする。
+          koya attach は端末から使うとき（POL-0005 の定義）だけ動き、使い捨てのコンテナにはつながない
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    commands:
+      - name: create
+        # koya run で、常駐のコンテナが無いとき。作って起動し、入る（最初の状態は running）
+      - name: enter
+        # koya run で、コンテナがあるとき。stopped なら start してから入る。start に失敗したらエラー
+        from: [running, stopped]
+        to: running
+      - name: attach
+        # koya attach。running のときだけセッションにつなぐ。無い・stopped はエラー。状態を変えない
+        from: [running]
+        to: running
+      - name: stop
+        # koya stop。running を 2 秒の猶予で止める。stopped は何もしない（表示もしない）
+        from: [running]
+        to: stopped
+      - name: stopped_outside_koya
+        # koya の外の出来事（OS の再起動、利用者がエンジンで手で止める）。koya の操作ではないが、次の koya run は stopped として読み戻す
+        from: [running]
+        to: stopped
+      - name: started_outside_koya
+        # koya の外の出来事（利用者がエンジンで手で起動する。例：docker start）。次の koya run は running として読み戻す
+        from: [stopped]
+        to: running
+      - name: removed_outside_koya
+        # koya の外の出来事（利用者がエンジンで手で消す。例：docker rm -f）。次の koya run は無い（inspect が失敗する）として読み戻し、作り直す。
+        # 共有フォルダーのボリュームは消えずに残る（koya が消すのは INV-0010 の経路だけ）
+        from: [running, stopped]
+        to: removed
+      - name: remove
+        # koya rm（-f なし）。対象に running が 1 つでもあれば、何も消さずにエラー
+        from: [stopped]
+        to: removed
+      - name: force_remove
+        # koya rm -f、koya image rm -f。running でも消す
+        from: [running, stopped]
+        to: removed
+  - name: OneShotEnvironment
+    root: OneShotEnvironment
+    # 状態の読み方は Environment と同じ（inspect が失敗したら無い、.State.Status が running なら running、それ以外は stopped）。
+    states: [running, stopped, removed]
+    terminal: [removed]
+    invariants:
+      - id: INV-0012
+        statement: >-
+          koya run --rm は、隔離環境（常駐のコンテナ）には触れず、毎回 <隔離環境のコンテナの名前>-tmp<koya のプロセス ID> の名前の、使い捨ての隔離環境を作る。
+          作り方・目印・環境変数・マウント・ユーザーの登録・後始末・使えない組み合わせは、隔離環境と同じ（INV-0002・INV-0003・INV-0004・INV-0005・INV-0006・INV-0007・INV-0008・INV-0009・INV-0010・INV-0020）で、目印に koya.oneshot=true を足す。
+          毎回新しく作るので、既存のコンテナに当てはまる INV-0011・INV-0019 は当てはまらない。
+          作れたら、koya が終わるときに必ず消す（消すのに失敗しても無視する）。
+          GPU・DooD・共有フォルダーは毎回検出し、永続ホーム・パッケージのキャッシュは隔離環境と同じディレクトリを使う。セッションは使えない。
+          存在する間は、隔離環境と同じ目印を持つので koya ls・koya stop・koya rm・koya image rm の対象になる。koya attach はつながない
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。一時的な検証のため
+      - id: INV-0013
+        statement: >-
+          使い捨てのコマンドは子プロセスとして動かし（Linux・macOS でも koya のプロセスを置き換えない）、koya は Ctrl-C（SIGINT）を無視してコンテナの中のプロセスに任せる。
+          コマンドの終了コードが 0 以外なら、その終了コードで koya を終える（子プロセスの動かし方は engine の POL-0316）
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。終わったあとにコンテナを消すため
+    commands:
+      - name: create_oneshot
+        # koya run --rm。作って起動し、入る（最初の状態は running）
+      - name: stop
+        # 別の端末の koya stop。running を止める
+        from: [running]
+        to: stopped
+      - name: stopped_outside_koya
+        # koya の外の出来事（OS の再起動、利用者がエンジンで手で止める）
+        from: [running]
+        to: stopped
+      - name: started_outside_koya
+        # koya の外の出来事（利用者がエンジンで手で起動する。例：docker start）
+        from: [stopped]
+        to: running
+      - name: removed_outside_koya
+        # koya の外の出来事（利用者がエンジンで手で消す。例：docker rm -f）
+        from: [running, stopped]
+        to: removed
+      - name: remove
+        # 別の端末の koya rm（-f なし）
+        from: [stopped]
+        to: removed
+      - name: force_remove
+        # 別の端末の koya rm -f、koya image rm -f
+        from: [running, stopped]
+        to: removed
+      - name: finish
+        # koya run --rm のコマンドが終わったとき。強制的に消す（失敗しても無視する）
+        from: [running, stopped]
+        to: removed
+policies:
+  - id: POL-0001
+    name: DefaultProfileSelection
+    statement: >-
+      koya run・koya attach でプロファイルを省いたときは、Linux コンテナでは、作業ディレクトリから最上位まで 1 つずつ親へ、.koya ファイルを読み
+      （前後の空白を取って空でなく # で始まらない最初の行。読めない・その行が無ければ親へ進む）、無ければ環境変数 KOYA_PROFILE（空でなければ）、無ければ base を使う。
+      Windows コンテナでは、環境変数 KOYA_WIN_PROFILE（空でなければ）、無ければ base を使い、.koya ファイルは見ない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+  - id: POL-0002
+    name: WorkDirCheck
+    statement: >-
+      koya run は、オプションの組み合わせの検査（POL-0015）の後に、作業ディレクトリを次の順に検査し、当たればエラーにする（E2E-0004）。
+      (1) 最上位（親が自分自身）。(2) Windows のホストで \\ で始まるとき：共有フォルダーとして読めない、WSL のパス、--win。(3) ホームディレクトリそのもの。
+      koya attach・koya ls・koya stop・koya rm は、この検査をしない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。隔離にならないため
+  - id: POL-0003
+    name: RunOrder
+    statement: >-
+      koya run は、次の順に進める。(1) オプションの組み合わせの検査（POL-0015）、作業ディレクトリの検査（POL-0002）、--win と --linux の検査（POL-0012）、プロファイルの決定（POL-0001）。(2) 設定ファイルを読む（POL-0014）。(3) ホストのユーザーを決める（FLOW-0002）。
+      (4) エンジンを用意する（Windows コンテナならデーモンを入れて起動する。engine の INV-0313）。(5) プロファイルのイメージを用意する（コンテナの有無によらず毎回。E2E-0008）。
+      (6) プロファイルの内容のハッシュを求める。(7) 永続ホームを決め、ディレクトリを作る（E2E-0015・INV-0008）。(8) パッケージのキャッシュを決め、ディレクトリを作る（E2E-0016・INV-0020）。
+      (9) コンテナの名前を決め、エンジンから状態を読み戻す。(10) GPU・DooD・共有フォルダーを決める（POL-0006・POL-0007・POL-0008）。(11) セッションを決める（POL-0013）。(12) コマンドが無ければシェルにする（POL-0004）。
+      (13) --rm なら使い捨てを作って入る（INV-0012）。(14) そうでなければ、無ければ作り、あれば作成時の設定と古さの警告を出し（INV-0019）、stopped なら起動する。(15) exec で入る（POL-0005）。
+      (7)・(8) のディレクトリは、既存のコンテナに入るときにも作る
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+  - id: POL-0004
+    name: ShellSelection
+    statement: >-
+      コマンドが無いとき（セッションを使わないとき）のシェルは、コンテナの中で選ぶ。ここでいう標準入力は、コンテナの中のシェルの標準入力で、
+      koya が端末から使われる（POL-0005 の定義。exec に端末を割り当てる）ときだけ端末になる。
+      Linux コンテナでは、標準入力が端末でなければ bash があれば bash -s、無ければ sh -s で、標準入力をスクリプトとして読む。
+      端末なら、/etc/koya/bashrc と bash があれば bash --rcfile /etc/koya/bashrc -i、bash があれば bash -i、無ければ sh -i。
+      Windows コンテナでは、pwsh.exe があればそれ、無ければ powershell.exe を、端末なら -NoLogo、端末でなければ -NoLogo -NoProfile -Command - で動かす。
+      コマンドが無く、標準入力が端末で標準出力が端末でないときは、止まったように見える理由を警告する
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。標準入力が端末なら対話シェル、パイプならスクリプトとして読むため
+  - id: POL-0005
+    name: ExecEntry
+    statement: >-
+      「端末から使う」とは、koya の標準入力と標準出力の両方が端末であること（新しい版のお知らせだけは、標準エラーが端末であることで決める。POL-0011）。
+      コンテナに入る exec は、標準入力を常につなぎ、端末から使うときは端末を割り当て、ホストの TERM が空でなく Linux コンテナならそれを渡す。
+      作業ディレクトリは、今のディレクトリをコンテナの中のパス（FLOW-0001）にしたもの。ユーザーは作成時のユーザーのまま。
+      プロセスの置き換え・子プロセスとしての動かし方は engine の POL-0316 による
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+  - id: POL-0006
+    name: GpuSelection
+    statement: >-
+      GPU の方式は、設定ファイルの gpu（既定 auto）とし、--gpu なら on、--no-gpu か --win なら off にする
+      （--gpu と --no-gpu、--gpu と --win を同時に付けたときは、POL-0015 でエラーになっているので、ここには来ない）。
+      既存のコンテナに入るときは検出せず、on なら渡す・auto なら作成時の koya.opts に gpu があれば渡す・off なら渡さない、とする（INV-0019 の比較に使う）。
+      コンテナを作るとき（--rm を含む）で off でなければ、Linux のホストで /dev/kfd と、/dev/dri（その下に renderD で始まるものが 1 つ以上あるとき）を探す。
+      見つからない・Linux 以外のホストのときは、on ならエラー、auto なら使わない。
+      今のユーザーで読み書きできないデバイスがあれば、auto なら使わないことを知らせて使わず、on なら警告して使う。使うときは、渡すデバイスを知らせる。
+      デバイスの所有 GID（/dev/kfd と /dev/dri/renderD*）を重複なく集め、エンジンに渡す（engine の POL-0306）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+  - id: POL-0007
+    name: DoodSelection
+    statement: >-
+      --dood は Linux コンテナだけで使え、ホストのエンジンのソケットはコンテナを作るとき（--rm を含む）だけ、エンジンに検出させる（engine の POL-0307・POL-0308。既存のコンテナは作成時のまま）。
+      検出できたら、エンジンの性質の DooD の結果にある種類（podman・docker・nerdctl）・ソケット・コンテナの中のソケットの場所を知らせ、DooD の結果に警告があれば警告として出す（種類は表示に使うだけで、振る舞いは分けない）。koya.opts に dood を記録する。
+      作った後に、コンテナの中に要るクライアントがあるかをエンジンに確かめさせ、エンジンの性質（EngineTraits。REL-0005）の DooD の結果で「無い」となれば、
+      同じく DooD の結果にある「案内するパッケージ」を入れるよう知らせる。
+      要るクライアント・確かめ方・案内するパッケージのエンジンの種類ごとの中身は、エンジンが決める（engine の POL-0307・POL-0317）。隔離環境はエンジンの種類を見ない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。クライアントはイメージに入れないため
+  - id: POL-0008
+    name: UncCredentials
+    statement: >-
+      Windows のホストで、作業ディレクトリか -v のマウント元（--win でないとき、WSL のパスを除く）が共有フォルダーなら、エンジンの性質で共有フォルダーのボリュームを作れるかを
+      確かめ（既存のコンテナに入るときも。作れなければエラー）、コンテナを作るとき（--rm を含む）だけ、資格情報を集める。
+      資格情報は次の順に集め、どこかでエラーになれば止める。
+      (1) ユーザーは環境変数 USERNAME（空ならエラー）、ドメインは USERDOMAIN（COMPUTERNAME と大文字・小文字を区別せず同じなら無し）。
+      (2) つなぐ共有フォルダーごとに（作業ディレクトリ、-v の順）、サーバーの IP アドレスを決める。サーバー名が IP アドレスとして読めれば、その IP アドレスを標準の書き方（Go の net.IP.String。IPv6 は小文字の省略形、::ffff:10.0.0.1 のような IPv4 を埋め込んだものは 10.0.0.1）にしたものを使う（IPv6 のアドレスでも）。
+      読めなければ Windows の名前解決で調べ、最初の IPv4 アドレスを使う。名前解決に失敗するか、IPv4 アドレスが 1 つも無ければエラーにする。
+      (3) 標準入力が端末でなければ、パスワードをたずねられないのでエラーにする。
+      (4) パスワードを、つなぐ共有フォルダー（\\<サーバー>\<共有> を重複なく、・でつないだもの）と、ユーザー（ドメインがあれば <ドメイン>\<ユーザー>）を示して、表示せずに 1 回だけたずねる。
+      読めなければエラー、空ならエラーにする。パスワードは、つなぐすべての共有フォルダーに使う
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。エンジンの VM の DNS は社内のサーバー名を引けないことがあるため
+  - id: POL-0009
+    name: StopAndRemoveTargets
+    statement: >-
+      koya stop・koya rm の対象は、今の作業ディレクトリと koya.workdir が一致するコンテナ。プロファイルを書かなければ全部（0 件ならエラー）。
+      書いたら、書いた順に、koya.profile が一致するもの（使い捨てを含む）を足していく（同じプロファイルを 2 回書けば 2 回足し、2 回操作する）。1 つも無いプロファイルがあれば何も操作せずにエラーにする。
+      koya stop は running のものを順に止め、失敗したらそこで止める。
+      koya rm は、-f が無く running のものが 1 つでもあれば、何も消さずにエラーにする。そうでなければ順に消し、失敗したらそこで止める
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+  - id: POL-0010
+    name: ImageRemovalWithContainers
+    statement: >-
+      koya image rm は、消すプロファイルごとに、koya.profile が一致するコンテナを全ディレクトリから集める（状態を問わず、使い捨てを含む）。
+      1 つでもあり -f が無ければ、何も消さずにエラーにする。-f なら running でも消してから、イメージの削除をプロファイルに頼む（profile の POL-0104）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。親のイメージは子が残っていると消せないため
+  - id: POL-0011
+    name: UpdateNoticeOnStartup
+    statement: >-
+      入口は、コマンドを振り分ける前に、新しい版のお知らせを出すかを決める。次のどれかに当たれば、本体の更新に問い合わせない。
+      (1) 引数が無い。(2) コマンドが self-update・version・--version・help・-h・--help。(3) コマンドが win で、2 つ目の引数が _ で始まる。
+      (4) 環境変数 KOYA_NO_UPDATE_CHECK が空でない。(5) 標準エラーが端末でない。
+      それ以外では本体の更新に問い合わせ（update の POL-0402）、お知らせがあれば標準エラーに出す。知らないコマンドでも、お知らせを出してからエラーにする。
+      また、入口は、これらの判定とコマンドの振り分けより前に、条件によらず（引数が無くても、知らないコマンドでも）、本体の更新に古い実行ファイル .old の片付けを頼む（update の INV-0408）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。端末から使ったときだけ確かめるため
+  - id: POL-0012
+    name: TargetSelection
+    statement: >-
+      対象は --linux（省略時の既定）か --win で選ぶ。--win と --linux を両方付けたらエラーにする（koya run では、作業ディレクトリの検査 POL-0002 の後に確かめる）。--win のときに Windows コンテナ用のデーモンを入れるか・起動するかは engine の INV-0313 による
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+  - id: POL-0013
+    name: SessionSelection
+    statement: >-
+      セッションを使うかは次のとおり決める。--session（有効）なら使い、--session=false か --no-session なら使わない。
+      --session（有効）と --no-session を同時に付けたら、エラーにする（POL-0015。--session=false と --no-session の組はエラーにしない）。
+      どちらも無いときは、--rm でなく、端末から使っていて（POL-0005）、既存のコンテナが古くなく（目印 koya.hash が空か、今の内容のハッシュと同じ。E2E-0009）、
+      プロファイルが決める既定（ProfileDefaults。REL-0003）の session が「使う」なら使う（FLOW-0006 の E2E-0020）。
+      明示して使うのに --rm か端末なしならエラーにする。既定で使うと決まるのは、そのどちらにも当たらないときだけ
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。古いコンテナには tmux・psmux が無いことがあるため
+  - id: POL-0014
+    name: ConfigReading
+    statement: >-
+      設定ファイルは koya run だけが読む。置き場所は、XDG_CONFIG_HOME が空でなければ <XDG_CONFIG_HOME>/koya/config、空なら、Windows では %APPDATA%\koya\config（Go の os.UserConfigDir）、
+      それ以外（Windows で os.UserConfigDir が空のときも）では ~/.config/koya/config。ホームディレクトリも分からず置き場所の設定ディレクトリが決まらないときは、今のディレクトリの config を読む。
+      ファイルが無ければ既定の値を使い、あるのに開けなければエラーにする。
+      1 行ずつ読み、行の最初の # から後ろを捨て、前後の空白を取って空なら飛ばす。最初の = で、キーと値に分け、それぞれの前後の空白を取る（値は空でもよい）。
+      = が無い行、知らないキー、値が決まった値でないキー（home.scope は shared・project、gpu は auto・on・off、pkg-cache は on・off）はエラーにし、最初のエラーで止める。
+      同じキーを何度も書いたら最後の値にする（home.enable も置き換える）。home.linux.dir と旧名 home.dir の両方を書いたらエラーにする。
+      home.linux.dir・home.dir・home.win.dir・pkg-cache.linux.dir の値が ~ か ~/ で始まれば、ホームに展開する。
+      home.enable は , で分けて前後の空白を取り、空でないものの並びにする（all は全プロファイル）。
+      キーを書いていないときの既定は、home.enable は空（どのプロファイルも使わない）、home.scope は shared、gpu は auto、pkg-cache は on、
+      home.linux.dir と pkg-cache.linux.dir は FLOW-0004 の E2E-0015・E2E-0016 の既定の置き場所、home.win.dir は空（E2E-0015 のとおり home.linux.dir に -win を付けたもの）。
+      値を空にして書いたとき（例：home.linux.dir =）は、キーごとに次のとおりになる。
+      home.linux.dir・home.dir を空にすると、既定の置き場所も使わず空になり、永続ホームを使うときに置き場所が決まらないエラーになる（Windows コンテナの -win を付けた置き場所も決まらない）。
+      pkg-cache.linux.dir を空にすると、同じく、パッケージのキャッシュを使うときに置き場所が決まらないエラーになる。
+      home.win.dir を空にすると、書いていないのと同じになる。home.enable を空にすると、どのプロファイルも使わない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。外部のライブラリなしで読めるようにするため
+  - id: POL-0015
+    name: RunOptionConflicts
+    statement: >-
+      koya run は、オプションを読んだ直後、作業ディレクトリの検査（POL-0002）より前に、次の順に確かめ、最初に当たったものでエラーにする。
+      (1) プロファイルを 2 つ以上書いた（コマンドは -- の後ろに書く）。
+      (2) --session（有効。値を付けない、--session=true、または --session=<false と true 以外の名前>）と --no-session（--session=false と --no-session の組はエラーにしない）。
+      (3) --home と --no-home。(4) --gpu と --no-gpu。(5) --gpu と --win。(6) --dood と --win。(7) --pkg-cache と --no-pkg-cache。(8) --pkg-cache と --win（INV-0020）。
+      (9) --home-scope に shared・project 以外の値を書いた。
+      --win と --linux の両方は、ここではなく作業ディレクトリの検査の後に確かめる（POL-0012）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）

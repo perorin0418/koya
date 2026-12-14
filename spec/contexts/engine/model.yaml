@@ -1,0 +1,380 @@
+format: sdh/model@1
+context: engine
+# 業務の規則だけを書く。コマンドの引数の解釈・出力の形式・エラーの文言は、機能仕様（工程 4）で書く。
+# rationale の「人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。」の後ろは、旧版のコードとコメントにある理由。
+value_objects:
+  # 上流（隔離環境・プロファイル）から受け取るもの。規約は上流と同じにする（変換しない）。
+  # WorkDir・ContainerUser・CreationOptions・ContentHash・ContainerName・Labels・WindowsBase・ContainerTarget は、関係の carries には並べるが、
+  # 運ぶときはコンテナの作り方（ContainerSpec。REL-0001）か、イメージの作り方（BuildSpec。REL-0002）の部品として受け取る。
+  - name: ContainerSpec
+    convention: { format: koya-container-spec }
+  - name: BuildSpec
+    convention: { format: koya-build-spec }
+  - name: WorkDir
+    convention: { format: host-absolute-path }
+  - name: ContainerUser
+    convention: { format: linux-name-uid-gid-home-or-windows-name-home }
+  - name: CreationOptions
+    convention: { format: koya-opts }
+  - name: ContentHash
+    convention: { hash: sha256-hex16 }
+  - name: ContainerName
+    convention: { format: koya-container-name }
+  - name: Labels
+    convention: { format: docker-labels }
+  - name: WindowsBase
+    convention: { format: tag-isolation }
+  - name: ContainerTarget
+    convention: { format: linux-or-windows }
+  # 下流（隔離環境・プロファイル）に差し出すもの（REL-0005・REL-0006）。
+  # ContentHash（目印 koya.hash）・CreationOptions（目印 koya.opts）・WorkDir（目印 koya.workdir）は、読み戻すときは、
+  # コンテナの状態（ContainerState）かイメージの状態（ImageState）の部品として差し出す。
+  # ContainerUser（REL-0005）は、エンジンからは返さない。コンテナの中で UID 0 として動かすかを、受け取った ContainerUser の UID も使って判定し、
+  # その結果をエンジンの性質（EngineTraits）の部品として差し出す（POL-0301 の (1)・POL-0317。FLOW-0002 の道筋）。
+  - name: EngineTraits
+    convention: { format: koya-engine-traits }
+  - name: ContainerState
+    convention: { format: koya-container-state }
+  - name: ImageState
+    convention: { format: koya-image-state }
+  # エンジンが読み戻すイメージの目印 koya.home・koya.session。イメージの状態（ImageState）の部品で、プロファイルが決める既定（profile の ProfileDefaults）の元になる。
+  - name: ProfileDefaults
+    convention: { format: image-labels }
+aggregates:
+  - name: UncVolume
+    root: UncVolume
+    # いつ作り、いつ消すかは隔離環境が決める（environment の INV-0009・INV-0010）。ここには作り方・消し方を書く。
+    states: [created, removed]
+    terminal: [removed]
+    invariants:
+      - id: INV-0306
+        statement: >-
+          共有フォルダーの CIFS のボリュームを作れるのは、koya が Windows で動き、種類が docker のエンジンで Linux コンテナを使うときだけ。
+          Windows コンテナのとき、種類が docker でないときはエラーにする
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows の Linux コンテナ用のランタイムは UNC のパスをそのままバインドマウントできないので、ランタイムが動く Linux（WSL の VM）から CIFS でつなぐ docker のボリュームを作る。
+      - id: INV-0307
+        statement: >-
+          ボリュームは、作る前に同じ名前の古いボリュームを volume rm -f で消し（結果は見ない）、
+          volume create --driver local --label koya.managed=true --label koya.workdir=<作業ディレクトリ> --opt type=cifs
+          --opt device=//<IP アドレス>/<共有>[/<共有の下のパス>] --opt o=<オプション> <名前> で作る（-v のボリュームでも koya.workdir は作業ディレクトリ）。
+          オプションは addr=<IP アドレス>、username=<ユーザー>、ドメインがあれば domain=<ドメイン>、uid=<UID>、gid=<GID>、vers=3.0、読み取り専用なら ro、最後に password=<パスワード> を , でつないだもの。
+          username・domain・password の値の , は ,, にする。uid・gid は、コンテナの中で UID 0 として動かすなら 0・0、そうでなければホストのユーザー（ContainerUser）の UID・GID
+          （共有フォルダーを使うのは Windows のホストだけで、Windows のホストのユーザーの UID・GID は常に 1000・1000。FLOW-0002 の E2E-0006）。
+          uid・gid の「コンテナの中で UID 0 として動かす」は POL-0301 の判定。
+          「読み取り専用」は、作業ディレクトリのボリュームでは --ro を付けたか、-v のボリュームでは -v の値の 3 つ目の欄（: で分けた 3 つ目）を , で分けた中に、ちょうど ro に等しい項目があるかで決める。
+          作成に失敗したときの後始末は environment の INV-0009 による
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。docker は addr= があっても device のサーバー名を VM の DNS で引き直し、VM の DNS は社内のサーバー名を引けないことがあるため、device にも IP アドレスを書く。詳細ログで password を伏せられるよう、password を最後に置く。
+      - id: INV-0308
+        statement: >-
+          ボリュームを消すときは、Windows コンテナなら何もしない。それ以外は volume ls -q --filter name=<コンテナの名前>-unc を実行し（失敗したら何もしない）、
+          出てきた名前のうち <コンテナの名前>-unc と同じものと <コンテナの名前>-unc- で始まるものだけを volume rm -f で消す
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。パスワードがボリュームの設定に残るため。
+    commands:
+      - name: create
+        # INV-0307 の手順で作る（最初の状態は created）
+      - name: remove
+        # INV-0308 の手順で消す
+        from: [created]
+        to: removed
+      - name: removed_outside_koya
+        # koya の外の出来事（利用者が docker volume rm で手でボリュームを消す）。人が決めた：外の出来事として遷移に書く
+        from: [created]
+        to: removed
+  - name: WindowsDaemon
+    root: WindowsDaemon
+    # 状態は、デーモンを使える状態にする経路（koya run --win・koya build --win・koya win setup）では次のとおり読む。
+    # not_installed：サービス koya-docker が無いか、今の版の docker.exe（<ProgramFiles>\koya\docker-29.9.3\docker.exe）が無い（版を上げた直後もここ）。
+    # not_running：サービスがあり今の版の docker.exe もあり、状態の値が 4（起動中）以外（停止中・起動や停止の途中）。
+    # running：サービスの状態の値が 4。
+    # 入れも起動もしない経路の読み方は INV-0313 に書く。
+    states: [not_installed, not_running, running]
+    invariants:
+      - id: INV-0309
+        statement: >-
+          Windows コンテナ用のデーモンは、Docker 29.9.3 の静的バイナリ（https://download.docker.com/win/static/stable/x86_64/docker-29.9.3.zip、
+          SHA-256 は 7c4ff7bbb31579046cd34dd8b91f7cbd3ab3482a1a85330170be726ef792d751）の dockerd.exe を、サービス koya-docker として動かす。
+          つなぎ先は名前付きパイプ npipe:////./pipe/koya_docker。
+          実行ファイルは <ProgramFiles>\koya\docker-29.9.3\、データは <ProgramData>\koya\docker、exec-root は <ProgramData>\koya\exec-root、
+          PID ファイルは <ProgramData>\koya\docker.pid、設定は <ProgramData>\koya\daemon.json に置く。
+          ProgramFiles・ProgramData は同じ名前の環境変数で、空なら C:\Program Files・C:\ProgramData
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Docker の静的バイナリは Apache 2.0 で再配布・利用の制約がない。podman は Windows コンテナに対応しておらず、Rancher Desktop も Windows コンテナに対応していないため、koya 専用のデーモンを別に動かす。
+      - id: INV-0310
+        statement: >-
+          デーモンを使える状態にする前に、プロファイルから受け取るベースイメージと分離方式（WindowsBase。REL-0002）が決まっていること（決め方は profile の INV-0112。エンジンでは判定し直さない）と、
+          Windows の「コンテナー」機能が有効であること（サービス vmcompute があること）を、この順に確かめ、どちらかが駄目ならエラーにする
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。
+      - id: INV-0311
+        statement: >-
+          サービスの登録・起動・解除は管理者の権限で行う。管理者でなければ、自分の実行ファイルを UAC で昇格して起動し（PowerShell の Start-Process -Verb RunAs -Wait）、
+          昇格した側の出力は一時フォルダーのログ（koya-win-*.log）に書かせて、終わったら呼び出した側が表示し、ログを消す。
+          昇格の確認を拒否したときや、昇格した側の終了コードが 0 以外のときはエラーにする
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。
+      - id: INV-0312
+        statement: >-
+          デーモンを使える状態にする経路（koya run --win・koya build --win・koya win setup）では、入れた・起動した・すでに起動中だった、のどの場合も、最後に docker -H npipe:////./pipe/koya_docker version --format {{.Server.Os}} に
+          1 秒ごとに問い合わせ、90 秒まで応答を待つ。応答した OS が windows でなければエラーにする。期限を過ぎたらエラーにする
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。
+      - id: INV-0313
+        statement: >-
+          koya run --win・koya build --win・koya win setup だけが、デーモンを入れたり起動したりする。
+          koya ls・koya stop・koya rm・koya attach・koya container（ls・stop・rm）・koya image（ls・rm・prune）・koya profiles に --win を付けたときは入れも起動もせず、
+          サービス koya-docker の有無と状態の値だけを見る（docker.exe の有無は見ない）。サービスが無ければエラー、状態の値が 4 でなければエラーにする。この経路では、応答を待たない。
+          koya profiles --win では、デーモンを見る前に、ベースイメージ（WindowsBase）が決まることを確かめ、決まらなければ一覧を出す前にエラーにする（profile の INV-0112）。
+          koya profiles --win がデーモンのエラーを受けたときの扱いは、プロファイルが決める（profile の POL-0107）
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。
+      - id: INV-0314
+        statement: >-
+          版を上げても、古い docker-<旧版> のフォルダーは install では消さない（消すのは uninstall だけ）。
+          uninstall は、イメージとコンテナのデータ（<ProgramData>\koya\docker）を消さない
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。
+      - id: INV-0315
+        statement: >-
+          Windows 以外で動く koya では、--win とデーモンの操作（koya win setup・status・uninstall）はすべてエラーにする（WSL の中の koya を含む）
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。
+    commands:
+      - name: install
+        # 昇格して koya win _install --user <ユーザー> を実行する。
+        # 昇格した側でも、Windows の「コンテナー」機能が有効であることを確かめる（INV-0310）。
+        # <実行ファイルのフォルダー>\dockerd.exe が無いときだけ、docker-29.9.3.zip を取得（タイムアウト 10 分）して SHA-256 を照合し、
+        # 名前が .exe で終わる項目（大文字・小文字を区別しない）だけを、フォルダーの階層を捨てて実行ファイルのフォルダーに取り出す（zip に dockerd.exe と docker.exe が無ければエラー）。
+        # dockerd.exe があれば取得も展開もしない。そのため、dockerd.exe があり docker.exe だけが無い（状態は not_installed）ときは、
+        # 取得されずにサービスの起動まで進み、最後の応答待ち（INV-0312）が docker.exe を実行できずに 90 秒で失敗する。
+        # 設定のフォルダーを作り、daemon.json が無ければ {} と改行の 2 文字だけを書く。
+        # 取得して展開したとき（dockerd.exe が無かったとき）だけ、古いサービスが残っていれば、止めて（停止まで 60 秒待つ）sc.exe delete で外す。
+        # サービスが無ければ dockerd.exe --register-service --service-name koya-docker -H npipe:////./pipe/koya_docker --data-root <データ>
+        # --exec-root <exec-root> --pidfile <PID ファイル> --config-file <設定> [--group <ユーザー>] で登録し、続けて start と同じく起動する。
+        # ユーザーは USERDOMAIN と USERNAME が両方あれば <USERDOMAIN>\<USERNAME>、そうでなければ USERNAME。
+        from: [not_installed]
+        to: running
+      - name: start
+        # 昇格して koya win _start を実行する。サービスを起動し（すでに起動中なら成功とする）、起動中になるまで 0.5 秒ごとに 60 秒まで待つ。
+        from: [not_running]
+        to: running
+      - name: uninstall
+        # 管理者ならその場で、そうでなければ昇格して koya win _uninstall を実行する。
+        # サービスがあれば止めて外し、<ProgramFiles>\koya\docker-* をすべて消し、<ProgramFiles>\koya が空なら消す。
+        # 未導入（サービスが無い、または古い版のフォルダーだけが残っている）のときも、同じ手順で古い版のフォルダーを消す。
+        from: [not_installed, not_running, running]
+        to: not_installed
+      - name: stopped_outside_koya
+        # koya の操作ではなく、koya の外の出来事でサービスが止まる（利用者が sc stop やサービスの管理画面で手でサービスを止める）。
+        # koya にはサービスを止めるコマンドが無い。人が決めた：外の出来事として遷移に書く。
+        from: [running]
+        to: not_running
+      - name: started_outside_koya
+        # koya の操作ではなく、koya の外の出来事でサービスが起動する（利用者が sc start やサービスの管理画面で手でサービスを起動する）。
+        # 人が決めた：外で止まるのと同じく、外の出来事として遷移に書く。koya は次に状態を読んだときに running として扱う。
+        from: [not_running]
+        to: running
+      - name: removed_outside_koya
+        # koya の外の出来事で、デーモンが使えなくなる（利用者が sc delete でサービスを外す、または <ProgramFiles>\koya\docker-29.9.3 のフォルダーを消す）。
+        # 人が決めた：外の出来事として遷移に書く。koya は次に状態を読んだときに not_installed として扱い、使える状態にする経路では入れ直す。
+        from: [not_running, running]
+        to: not_installed
+policies:
+  - id: POL-0312
+    name: EngineDetection
+    statement: >-
+      Linux コンテナに使うエンジンは、環境変数 KOYA_RUNTIME が空でなければその値（コマンド名かパス）1 つだけを候補にし、
+      空なら podman、docker、nerdctl の順を候補にして、PATH から最初に見つかったものにする。
+      KOYA_RUNTIME を指定して見つからないときは、ほかの候補へ移らずにエラーにする。どれも見つからなければエラーにする。
+      見つけた時点で、エンジンが動いているか・つながるかは確かめない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。
+  - id: POL-0313
+    name: EngineKind
+    statement: >-
+      エンジンの種類は、候補のコマンド名（KOYA_RUNTIME の値か候補名）のファイル名の部分で決める。
+      podman を含めば podman、そうでなく nerdctl を含めば nerdctl、それ以外はすべて docker（docker の CLI として扱う）。
+      判定は podman、nerdctl の順で、大文字と小文字を区別する。Windows コンテナ用の dockerd は種類を docker とし、Windows コンテナ用であることを別に持つ
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。nerdctl は docker の CLI とほぼ同じに扱い、違うところだけ分ける。
+  - id: POL-0314
+    name: RootlessDetection
+    statement: >-
+      rootless かどうかは、エンジンを見つけた直後に 1 回だけ判定する。
+      podman は info --format {{.Host.Security.Rootless}} の出力の前後の空白を除いたものが true なら rootless。
+      docker・nerdctl は info --format {{json .SecurityOptions}} の出力に rootless という文字列が含まれれば rootless。
+      コマンドが失敗したら rootless でないとする。Windows コンテナ用の dockerd は判定せず、rootless でないとする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。docker の CLI から rootless の podman につないだ場合も、SecurityOptions で見分けられる。
+  - id: POL-0315
+    name: WindowsEngineCommand
+    statement: >-
+      Windows コンテナ用のエンジンへのコマンドには、すべて先頭に -H npipe:////./pipe/koya_docker を付け、
+      実行ファイルは <ProgramFiles>\koya\docker-29.9.3\docker.exe を使う
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows コンテナ用のデーモンは koya 専用で、ほかの用途の Docker と混ざらないようにするため。
+  - id: POL-0316
+    name: ExecProcess
+    statement: >-
+      コンテナの中に入るとき、Linux・macOS ではエンジンのコマンドで koya のプロセスを置き換える（環境変数はそのまま）。
+      Windows では子のプロセスとして実行し、標準入出力をつなぎ、Ctrl-C は koya では無視して子に任せ、子の終了コードで koya を終える。
+      使い捨てのコンテナ（koya run --rm）では、Linux・macOS でも子のプロセスとして実行する（終わったあとにコンテナを消すため）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows ではプロセスを置き換えられないため。
+  - id: POL-0301
+    name: ContainerUserArguments
+    statement: >-
+      Linux コンテナのユーザーの引数は、上から順に判定して決める。
+      (1) ホストのユーザーの UID が 0 か、rootless で種類が podman 以外：--user 0:0（この判定を「コンテナの中で UID 0 として動かす」と呼ぶ）。
+      (2) 種類が podman で rootless：--userns=keep-id --user <UID>:<GID>。
+      (3) それ以外（rootful）：--user <UID>:<GID>。
+      Windows コンテナにはユーザーの引数を付けない（イメージの既定の ContainerAdministrator のまま）。
+      (1) の判定の結果は、エンジンの性質（EngineTraits）として隔離環境に返す（POL-0317）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。docker の CLI は --userns=keep-id を受け付けないため、rootless のランタイムを docker の CLI から使うときは、コンテナの中の root がホストのユーザーに当たる。
+  - id: POL-0302
+    name: SelinuxRelabel
+    statement: >-
+      koya が Linux で動いているときは、Linux コンテナの作業ディレクトリ・永続ホーム・パッケージのキャッシュの 3 つのマウントに :z を付ける（作業ディレクトリで --ro を付けたときは :ro,z）。
+      SELinux が有効かどうかは判定しない。macOS・Windows で動く koya では z を付けない（作業ディレクトリで --ro を付けたときは :ro だけ、付けないときはオプションなし）。
+      永続ホームとパッケージのキャッシュは、--ro を付けても読み取り専用にしない。
+      利用者の -v、DooD のマウント、Windows コンテナのマウントには付けない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows・macOS ではランタイムの VM が仲介するため不要で、付けると失敗する場合がある。
+  - id: POL-0303
+    name: CreateLinuxContainer
+    statement: >-
+      Linux コンテナは、run --init -d --name <名前> --entrypoint sleep [追加の目印] <作成の引数> <イメージ> infinity で作り、常駐させる。
+      作成の引数は次の順に並べる。
+      (1) 目印（値は environment の INV-0002。追加の目印 koya.oneshot=true は INV-0012）を --label で。
+      (2) --hostname <ホスト名>（environment の INV-0002）。
+      (3) 環境変数（environment の INV-0005 の KOYA_PROFILE・HOME・USER・LOGNAME）を -e で。
+      (4) 永続ホームを使うとき、そのマウント（作業ディレクトリより先。下に重ねるため）。
+      (5) 作業ディレクトリのマウント -v <ホストの作業ディレクトリ（共有フォルダーなら <名前>-unc のボリューム）>:<コンテナの中の作業ディレクトリ><オプション>（オプションは --ro と POL-0302 で決まる）と -w <コンテナの中の作業ディレクトリ>。
+      (6) パッケージのキャッシュを使うとき、そのマウントと環境変数（利用者の -e より前）。
+      (7) ユーザーの引数（POL-0301）。
+      (8) ネットワークの指定があれば --network <値>。
+      (9) 利用者の -e を指定した順に、-p を指定した順に。
+      (10) 利用者の -v を指定した順に、そのまま（共有フォルダーの -v はボリュームに置き換える）。
+      (11) GPU を渡すとき、その引数（POL-0306）。
+      (12) DooD のとき、その引数（POL-0307・POL-0308）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。PID 1 にランタイムの --init を使い、ゾンビのプロセスを回収させる。sleep infinity で常駐させ、操作はすべて exec で行うので、複数の端末から同じ環境に入れる。
+  - id: POL-0304
+    name: InitFallbackForNerdctl
+    statement: >-
+      Linux コンテナの作成に失敗し、種類が nerdctl で、エラーの文に tini が含まれるときだけ、
+      警告を出し、rm -f <名前> をして（結果は見ない）、--init を付けずに作り直す。それ以外の失敗はそのままエラーにする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。nerdctl の --init は、ランタイムが動くマシンの tini を使う。tini が無くても常駐はでき、違うのは止めるときに stop のタイムアウトまで待つことと、ゾンビのプロセスが残ることだけ。
+  - id: POL-0305
+    name: CreateWindowsContainer
+    statement: >-
+      Windows コンテナは、run -d --name <名前> --entrypoint powershell.exe [追加の目印] <作成の引数> <イメージ>
+      -NoLogo -NoProfile -Command "while ($true) { Start-Sleep -Seconds 3600 }" で作り、--init は付けない。
+      作成の引数は次の順に並べる。目印（environment の INV-0002）、--hostname、環境変数 KOYA_PROFILE、
+      永続ホームを使うときは -v <ホストのホーム>:C:\Users\<名前> と、環境変数 USERPROFILE・HOME・APPDATA・LOCALAPPDATA（値は environment の INV-0005）、
+      作業ディレクトリのマウント（--ro を付けたときは :ro。z は付けない）と -w、分離方式があれば --isolation <値>、ネットワークの指定があれば --network <値>、利用者の -e を指定した順に、-p を指定した順に、-v を指定した順に（そのまま）。
+      永続ホームを使うときは、作った後に、environment の INV-0008 のユーザーのフォルダーの設定を、
+      exec で reg.exe add "HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders" /v <名前> /t REG_EXPAND_SZ /d <値> /f を 1 つずつ実行して行う
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows コンテナには --init が無い。ユーザーは ContainerAdministrator のまま、イメージに無い C:\Users\<ホストのユーザー名> に永続ホームをマウントし、環境変数とユーザーのフォルダーの設定でホームをそこに向ける。
+  - id: POL-0306
+    name: GpuArguments
+    statement: >-
+      GPU を渡すときは、隔離環境から受け取ったデバイス（environment の POL-0006 が見つけた /dev/kfd・/dev/dri）を、受け取った順に 1 つずつ --device <パス> にする（エンジンではデバイスを探し直さない）。
+      続けて、rootless で種類が podman で、コンテナの中で UID 0 として動かさないときは --group-add keep-groups。
+      そうでなく rootless なら何も足さない。rootful なら、隔離環境が重複なく集めた所有 GID（environment の POL-0006）を小さい順に並べ、0 以外を 1 つずつ --group-add <GID>。
+      最後に、条件なしに --security-opt label=disable を付ける。CDI や NVIDIA のデバイスは扱わない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。
+  - id: POL-0307
+    name: DoodSocketPodmanDocker
+    statement: >-
+      DooD のソケットは、コンテナを作るときだけ探す。
+      podman は info --format "{{.Host.RemoteSocket.Path}}<タブ>{{.Host.RemoteSocket.Exists}}" の出力の前後の空白を除き、最初のタブで分けた前をパス、後ろを Exists とする。
+      info が失敗したらエラーにする。パスから unix:// を除いたものが空ならエラーにする（案内は付けない）。
+      Exists がちょうど true でなければ、podman.socket を有効にするよう案内してエラーにする（案内は、rootless なら systemctl --user enable --now podman.socket、rootful なら sudo systemctl enable --now podman.socket）。
+      docker は、koya が Linux で動くなら DOCKER_HOST（前後の空白を除く）、空なら docker context inspect --format {{.Endpoints.docker.Host}} の値をつなぎ先にする。
+      koya が Linux 以外で動くとき、またはつなぎ先が空のときは /var/run/docker.sock。つなぎ先が unix:// で始まらなければエラーにする。
+      つなぎ先のパスに /.docker/desktop/ を含めば /var/run/docker.sock、それ以外は unix:// を除いたパスにする。
+      コンテナの中の場所は、podman は /run/podman/podman.sock、docker は /var/run/docker.sock。
+      引数は、-v <ソケット>:<コンテナの中の場所>、-e DOCKER_HOST=unix://<コンテナの中の場所>、podman なら -e CONTAINER_HOST=unix://<コンテナの中の場所>、補助グループが要れば --group-add <GID>、最後に条件なしに --security-opt label=disable の順。
+      補助グループは、コンテナの中で UID 0 として動かすときと、podman の rootless のときは要らず、それ以外は要る。
+      GID は、そのプロファイルのイメージでソケットを /koya-probe.sock にマウントした使い捨てのコンテナで stat -c %g を実行して調べ、調べられなければ GID を付けずに警告して続ける。
+      DooD の結果として隔離環境に差し出すもの（POL-0317）：種類（podman・docker・nerdctl）、ソケット（マウント元のパス）、コンテナの中のソケットの場所（nerdctl はソケットと同じパス）、警告（GID を調べられなかったとき）。
+      作った後に、コンテナの中に要るクライアントは、podman・docker では docker・podman・podman-remote のどれか 1 つ（コンテナの中で command -v docker || command -v podman || command -v podman-remote が成功すればある）。
+      無いときに入れるよう案内するパッケージは、種類が podman なら podman-remote、docker なら docker-cli。
+      nerdctl では、-p（ポートの公開）のためにコンテナの中に iptables が要る（command -v iptables が成功すればある。案内は iptables-nft）。
+      これらの確かめ方と案内の中身はエンジンが決め、隔離環境は無いことを知らせるだけにする（environment の POL-0007）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。入れ子のランタイムは特権が要るので採らない。podman machine でも VM の中のパスが返るので、そのままマウント元にできる。GID はランタイムのマシン（VM のこともある）にあるソケットを見る必要があるので、ホストで stat しない。podman のソケットは docker 互換の API も話す。
+  - id: POL-0308
+    name: DoodNerdctl
+    statement: >-
+      nerdctl の DooD は、rootless の nerdctl ではエラーにする。
+      nerdctl --help の既定値から address・namespace・snapshotter・data-root・cni-path・cni-netconfpath を読み、どれかが空ならエラーにする。
+      address から unix:// を除いたものが / で始まらなければエラーにする。
+      スナップショッターのデータの置き場所は info --mode native の、種類が io.containerd.snapshotter.v1 で名前がスナップショッター名のプラグインの exports.root。無ければエラーにする。
+      nerdctl 本体のパスは、そのプロファイルのイメージで create --net none --entrypoint true したコンテナ（起動しない。終わったら必ず消す）のフックの createRuntime のうち / で始まる最初のパス。無ければエラーにする。
+      koya が Windows で動くときは、マウント元の前に / を足す。補助グループは付けない。
+      マウントは、ソケットのディレクトリ、/run/containerd、スナップショットの置き場所、データの置き場所、CNI の設定、CNI のプラグイン（読み取り専用）、nerdctl 本体（読み取り専用）の順で、空のものと同じパスの 2 回目は飛ばし、ホストと同じパスにマウントする。
+      続けて --privileged と、環境変数 CONTAINERD_ADDRESS・CONTAINERD_NAMESPACE・CONTAINERD_SNAPSHOTTER・CNI_PATH・NETCONFPATH を付ける（--security-opt label=disable は付けない）。
+      作った後、nerdctl 本体がちょうど /usr/local/bin/nerdctl でなければ、/usr/local/bin/nerdctl に、root でなければ sudo で root になり、5 つの環境変数を設定し直し、本体を --data-root=<データ> を付けて呼ぶスクリプトを置く（置けなければ警告だけ）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。containerd のソケットは docker 互換の API を話さず、nerdctl はクライアントの側でも OCI のフック・CNI・スナップショットの一時マウント・FIFO を使うので、ランタイムが動くマシンと同じパスで渡す必要がある。Rancher Desktop の nerdctl.exe は / で始まるパスを Windows のパスとみなすので、// にすると VM のパスとして渡る。ソケットとデータは root のもので補助グループでは開けず、sudo は環境変数を消すため、スクリプトで設定し直す。nerdctl build は渡さない。
+  - id: POL-0309
+    name: ImageOperations
+    statement: >-
+      イメージの名前と目印はプロファイルが決める（profile の INV-0109）。
+      ビルドは build -t <イメージの名前> --label koya.managed=true --label koya.profile=<プロファイル> --label koya.hash=<内容のハッシュ>
+      [ビルドに渡す引数（profile の POL-0102）ごとに --build-arg <KEY=VALUE>] [--no-cache] [Windows コンテナなら --isolation <分離方式>（profile の INV-0112）] <一時ディレクトリ> で行う。
+      一時ディレクトリには、プロファイルの内容（profile の INV-0104）を相対パスのとおりに、ファイルは 0644、フォルダーは 0755 で書き出し（実行の権限は引き継がない）、ビルドの後に消す。
+      外部のイメージの取り直しは pull <イメージ> で行い（どれを取り直すかは profile の POL-0102）、build --pull は使わない。
+      イメージを目印 koya.managed=true で絞るかは、ここでだけ決める（プロファイルはこの結果を使う）。
+      koya image ls の一覧（images）と掃除（image prune -f）は、Windows コンテナ用のデーモンでなければ --filter label=koya.managed=true で絞り、Windows コンテナ用のデーモンでは絞らない。
+      koya image rm -a で消すプロファイルを集める一覧（images --format {{.Repository}}）は、Windows コンテナ用のデーモンでも、常に --filter label=koya.managed=true で絞る。
+      koya image prune --win で使わないベースイメージを探す一覧（images --format {{.Repository}}:{{.Tag}}）は絞らない（どれを消すかは profile の POL-0105）。
+      削除は rmi <イメージの名前> で行う（やり直しの決め方は profile の POL-0104）。
+      イメージの目印は image inspect --format {{index .Config.Labels "<キー>"}} <イメージの名前> で読む（読み方は POL-0317）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows のデーモンのイメージの一覧は、ベースイメージも含めて容量を確かめられるよう全部を出す。localhost/ を付けるのは、ローカルに無いときに Docker Hub の同じ名前のイメージ（第三者のもの）を取ってこないようにするため。build --pull は FROM localhost/koya/... の親プロファイルまでレジストリから取ろうとして失敗するため。Linux のランタイムはほかの用途と共用だが、Windows のデーモンは koya 専用のため。親のイメージは子が残っていると消せないことがある。
+  - id: POL-0310
+    name: ContainerOperations
+    statement: >-
+      停止は起動中のコンテナだけに stop -t 2 <名前> を行う。起動は start <名前>。
+      削除は rm -f <名前> の後に、そのコンテナの共有フォルダーのボリュームを消す（rm -f が失敗したらボリュームは消さずにエラー）。
+      状態は container inspect で読み、失敗したら「無い」とする。起動中は状態が running のもの。
+      一覧は ps -a -q --filter label=koya.managed=true（作業ディレクトリ・プロファイルで絞るときは label=koya.workdir=・label=koya.profile= を足す）で ID を取り、
+      inspect して、作業ディレクトリ、プロファイルの順に昇順に並べる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。
+  - id: POL-0311
+    name: VerboseLog
+    statement: >-
+      詳細ログは、環境変数 KOYA_VERBOSE が空でないか、--verbose を付けたときに、エンジンに出すコマンドごとに標準エラーへ出す（行の書き方は機能仕様で決める）。
+      実行の前にコマンドラインを出し、実行中は 10 秒ごとに経過を出し、終わったら成否と経過を出す。
+      常駐のコンテナに入る exec（POL-0316。Linux・macOS ではプロセスを置き換え、Windows では子のプロセスとして動かすが、どちらも同じ）では、ここからはコンテナの中であることを添えてコマンドラインだけを出す。
+      使い捨てのコンテナの exec（子プロセス）では、コマンドラインだけを出し、経過と成否は出さない。
+      コマンドラインは、実行ファイルの名前と、先頭に付ける引数を含む全引数を空白でつなぐ。
+      引数に password= が含まれれば、最初の password= より後ろをすべて *** に置き換える。
+      （置き換えた後の）引数が改行を含むか 200 バイトを超えれば <N 文字の引数>（N はバイト数）にする。
+      それ以外で、空か、空白・タブ・"・' を含む引数は、Go の strconv.Quote の規則で二重引用符で囲む（" と \ の前に \ を付け、表示できない文字と改行・タブは \n・\t・\xNN・\uNNNN の形にする）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。password を伏せられるよう、CIFS の o= では password を最後に置く。
+  - id: POL-0317
+    name: TraitsAndStateForDownstream
+    statement: >-
+      エンジンは、次の値を下流に差し出す。
+      エンジンの性質（EngineTraits。REL-0005）：エンジンの種類（POL-0313）、rootless か（POL-0314）、Windows コンテナ用のデーモンか、
+      コンテナの中で UID 0 として動かすか（POL-0301 の (1)。REL-0001 で受け取ったコンテナの作り方のユーザー（ContainerUser）の、ホストの UID も使って判定する）、共有フォルダーのボリュームを作れるか（INV-0306）、
+      DooD を使うときはその結果（種類・ソケット・コンテナの中のソケットの場所・警告。POL-0307・POL-0308）と、コンテナの中に要るクライアントがあるか・無いときに案内するパッケージ（POL-0307）。
+      コンテナの状態（ContainerState。REL-0005）：container inspect --format で、名前・koya.profile・koya.workdir・.State.Status・koya.hash・koya.opts の 6 つをタブでつないで読む（POL-0310）。
+      inspect が失敗したら「無い」。出力の末尾の改行（\r\n）を除き、タブで分けて 4 つより少なければ「無い」、6 つより少なければ足りない分を空にする。
+      それぞれの値が <no value> なら空にする。名前は先頭の / を除く。値の前後の空白は取らない。
+      イメージの状態（ImageState。REL-0006）：image inspect で読む、イメージの目印 koya.hash・koya.home・koya.session と、イメージの一覧（POL-0309）。
+      目印の値は、inspect が失敗したら空、出力の前後の空白を取り、<no value> なら空にする（プロファイルは空を目印が無いものとして扱う）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。エンジンごとの違いをエンジンに閉じ、隔離環境・プロファイルはその結果で判断するため

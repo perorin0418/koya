@@ -1,0 +1,53 @@
+format: sdh/field@1
+contexts: [environment, profile, engine, update]   # 検査するコンテキスト
+laws: [builtin/*, project/*]
+flows: [FLOW-*]
+code:
+  include: [cmd/**, internal/**, profiles/**, scripts/**]
+  readers:
+    - { lang: go, by: telescope, encoding: utf-8 }
+    - { lang: dockerfile, by: visual, extensions: [dockerfile] }
+    - { lang: shell, by: visual, extensions: [.sh, bashrc] }
+    - { lang: tmux-conf, by: visual, extensions: [tmux.conf] }
+    - { lang: powershell, by: visual, extensions: [.ps1] }
+  contexts:
+    # 入口（main）は利用者のコマンドを各コンテキストの表示層へ振り分けるだけ。いちばん多く使う
+    # koya run が隔離環境のものなので、隔離環境の表示層に置く
+    - { match: "cmd/koya/**",                        context: environment, layer: presentation }
+    - { match: "internal/environment/domain/**",         context: environment, layer: domain }
+    - { match: "internal/environment/application/**",    context: environment, layer: application }
+    - { match: "internal/environment/infrastructure/**", context: environment, layer: infrastructure }
+    - { match: "internal/environment/presentation/**",   context: environment, layer: presentation }
+    - { match: "internal/profile/domain/**",             context: profile,     layer: domain }
+    - { match: "internal/profile/application/**",        context: profile,     layer: application }
+    - { match: "internal/profile/infrastructure/**",     context: profile,     layer: infrastructure }
+    - { match: "internal/profile/presentation/**",       context: profile,     layer: presentation }
+    # 同梱プロファイルは profiles/linux/<名前>/・profiles/win/<名前>/ に置き、
+    # go:embed で埋め込む Go のファイル（profiles/embed.go）もここに置く
+    - { match: "profiles/**",                            context: profile,     layer: infrastructure }
+    - { match: "internal/engine/domain/**",              context: engine,      layer: domain }
+    - { match: "internal/engine/application/**",         context: engine,      layer: application }
+    - { match: "internal/engine/infrastructure/**",      context: engine,      layer: infrastructure }
+    - { match: "internal/engine/presentation/**",        context: engine,      layer: presentation }
+    - { match: "internal/update/domain/**",              context: update,      layer: domain }
+    - { match: "internal/update/application/**",         context: update,      layer: application }
+    - { match: "internal/update/infrastructure/**",      context: update,      layer: infrastructure }
+    - { match: "internal/update/presentation/**",        context: update,      layer: presentation }
+    # リリースを作るスクリプトは、配布物の名前（koya_<版>_<OS>_<CPU>）と checksums.txt の約束を
+    # self-update と共有するので、本体の更新に置く
+    - { match: "scripts/**",                             context: update,      layer: infrastructure }
+out_of_field:
+  - item: コンテナエンジン（podman・docker・nerdctl）と、それが使う周辺のソフト（containerd・BuildKit・CNI・crun・tini、Docker Desktop・Podman Desktop・Rancher Desktop の VM の中の配置）の内部の振る舞い
+    reason: koya の外のソフトウェアで、koya のソースに無い。koya が渡す引数までは検査するが、それがどう実行されるかは、対応する各エンジンでの実機の動作確認で確かめる
+  - item: セッションに使う端末多重化のソフト（tmux・psmux）と端末（mintty・Windows Terminal・ssh -t）の振る舞い
+    reason: koya の外のソフトウェアで、koya のソースに無い。各端末での実機の動作確認で確かめる
+  - item: Windows の OS の振る舞い（HCS の分離方式・ベースイメージの互換、UAC による昇格、サービスの管理、名前付きパイプの ACL、レジストリ、版の取得、名前解決、共有フォルダーの扱い、WSL の VM からの CIFS のマウント）
+    reason: OS の内部で、ソースが無い。koya が呼ぶ API と渡す値までは検査するが、OS がどう扱うかは Windows の実機での動作確認で確かめる
+  - item: GitHub Releases に置かれる版・ファイル・checksums.txt の内容、提供されているか、GitHub の API の回数制限
+    reason: 外部のサービスで、運用（リリースの作業）で決まる。リリースの後に self-update を実機で試して確かめる
+  - item: Docker の静的バイナリの配布元（download.docker.com）が、koya に固定した版を提供しているか
+    reason: 外部のサービスで、koya のソースに無い。固定した版と SHA-256 は検査するが、取得できるかは Windows の実機でのインストールで確かめる
+  - item: 同梱イメージに入るパッケージ（Fedora のパッケージ・Claude Code・各言語のツールなど）の中身と版
+    reason: ビルドの時点で外部から取得するもので、koya のソースに無い。Dockerfile の記述までは目視で見るが、入ったものの動作はイメージをビルドして確かめる
+  - item: 利用者の環境の設定と挙動（GPU ドライバー・CDI の設定・/dev/kfd・/dev/dri のデバイス、エンジンの rootless 設定、SELinux、NFS の上でファイルのロックが効くか）
+    reason: 利用者ごとに違い、koya のソースに無い。各環境での動作確認で確かめる

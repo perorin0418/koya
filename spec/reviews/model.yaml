@@ -1,0 +1,53 @@
+format: sdh/review@1
+bundle: model
+round: 1
+at: "2026-12-14T03:46:09Z"
+tool_version: 0.1.8
+files:
+    - path: spec/contexts/engine/model.yaml
+      blob: 0eaa194cec7fb7c4f93eaf2e846d4ce2a8bde5b5
+    - path: spec/contexts/environment/model.yaml
+      blob: f2c97e6b4b4b4c9bb2e66d5443fd90a974468b35
+    - path: spec/contexts/profile/model.yaml
+      blob: e8bd58d99e1d545671b88add3f3f2afe9cc0050f
+    - path: spec/contexts/update/model.yaml
+      blob: bcd1da144b468a91b35705ac644af70433a1cbfc
+    - path: spec/field.yaml
+      blob: 52a753cf613f1693e78341e71913bb2810ac04a3
+    - path: spec/flows/FLOW-0001.yaml
+      blob: e4e1b30c7de1a75c360881d21d77d3a82c125fde
+    - path: spec/flows/FLOW-0002.yaml
+      blob: 1503513ac8601a16e688c97e4ceb91119e79e551
+    - path: spec/flows/FLOW-0003.yaml
+      blob: ed5c3d572cd9b80aae213bcf8c1412e0c29730e4
+    - path: spec/flows/FLOW-0004.yaml
+      blob: 5919febc8197be6be2a1647d78c9ad155e69a112
+    - path: spec/flows/FLOW-0005.yaml
+      blob: 3fa329ec978d96267cc42d04bbd8aab177d3fdb5
+    - path: spec/flows/FLOW-0006.yaml
+      blob: 684bc0f8b8d2e6e568d23bf2f8fe8c3d93a87fef
+    - path: spec/flows/FLOW-0007.yaml
+      blob: f03527ff8eac375519fc6b6c726f6ed601742f9b
+    - path: spec/strategic/context-map.yaml
+      blob: d03d40e085089a11a56b445ebd665d07bee8711a
+    - path: spec/strategic/glossary.yaml
+      blob: d221510825a7fe2e8b7ab29b1d0f3bdacf9e48d6
+reviews:
+    - reviewer: spec-reviewer
+      findings: []
+    - reviewer: domain-reviewer
+      findings:
+          - summary: 隔離環境とエンジン、プロファイルとエンジンの間に両方向の関係があり、上流を一つにまとめたほうがよい
+            at: spec/strategic/context-map.yaml
+            resolution: declined
+            reason: 型を持つ側を上流にする方針（作成の要求・ビルドの要求は隔離環境・プロファイルの言葉、エンジンの性質・読み戻した状態はエンジンの言葉）で、エンジンごとの違いをエンジンに閉じるため。理由は context-map のコメントに書いた
+          - summary: プロファイルのイメージ（ProfileImage）を、区切りをまたいで運ぶ値オブジェクトにしたほうがよい
+            at: spec/strategic/context-map.yaml
+            resolution: declined
+            reason: イメージはプロファイル名で特定し、名前の規則は profile の INV-0109 にある。運ぶのは内容のハッシュ・プロファイルが決める既定・ベースイメージで足りる
+    - reviewer: flow-reviewer
+      findings:
+          - summary: FLOW-0007 の E2E-0021 に、ビルドの側（プロファイルからエンジンへ、REL-0002）の段が無い
+            at: spec/flows/FLOW-0007.yaml
+            resolution: declined
+            reason: 流れの段は一本道で、前の段の区切りが上流の関係しか通れない。ビルドの側はプロファイルからエンジンへの一つの関係（REL-0002。carries に WindowsBase）で、FLOW-0007 のコメントに書いた

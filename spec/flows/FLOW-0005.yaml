@@ -1,0 +1,15 @@
+format: sdh/flow@1
+id: FLOW-0005
+title: リリースの配布物を、本体の更新が見つける
+carries: ReleaseAsset
+steps:
+  - context: update
+    produces: ReleaseAsset       # リリースのスクリプトが作る配布物と、本体の更新が探す配布物
+end_to_end:
+  - id: E2E-0018
+    statement: >-
+      リリースのスクリプトが作る配布物の名前（koya_<v を除いた版>_<OS>_<CPU>、Windows は .zip、ほかは .tar.gz）・埋め込む版の書き方（v<版>）・
+      checksums.txt の形（sha256sum の出力）と、本体の更新が探す名前・比べる版・読む形は一致する
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。片方だけ変えると、利用者が更新できなくなるため。GitHub に置かれたものが正しいかは視野外とし、リリースの後に実機で確かめる

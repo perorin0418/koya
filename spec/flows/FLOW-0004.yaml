@@ -1,0 +1,69 @@
+format: sdh/flow@1
+id: FLOW-0004
+title: 作成時の設定を、コンテナに記録して次に比べる
+carries: CreationOptions
+steps:
+  - context: environment
+    produces: ContainerSpec      # 作成時の設定と、それを記録した目印 koya.opts
+  - context: engine
+    via: REL-0001                # 目印 koya.opts として記録する
+  - context: environment
+    via: REL-0005                # 次に入るときに、目印 koya.opts を読み戻して比べる（E2E-0014）
+end_to_end:
+  - id: E2E-0012
+    statement: >-
+      コンテナの名前は koya-<プロファイル>-<ディレクトリ名>-<ハッシュ> にする。
+      ディレクトリ名は、作業ディレクトリの最後の名前を小文字にし、a〜z・0〜9・_・.・- 以外の文字を - に変え、前後の - と . を取り、30 文字を超えたら先頭の 30 文字にしたもの（空になれば root）。
+      ハッシュは、作業ディレクトリの絶対パスの文字列の SHA-256 の 16 進の先頭 8 文字（例：koya-python-myapp-3fa2b91c）
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。同じ名前のディレクトリが別の場所にあっても区別し、旧版で作ったコンテナを見失わないため
+  - id: E2E-0013
+    statement: >-
+      目印 koya.opts は、作成時の設定を次の順に並べ、; でつないだ文字列にする（設定の無い項目は書かない。何も無ければ空）。
+      net=<ネットワーク>、ro（読み取り専用のとき）、e=<環境変数>（-e の値を文字列の順に並べて 1 つずつ）、p=<ポート>（同じく）、v=<追加のマウント>（同じく）、
+      home=<永続ホームのホストのディレクトリ>、pkg-cache=<パッケージのキャッシュのホストのディレクトリ>、gpu（GPU を渡すとき）、dood（ホストのエンジンを渡すとき）
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。書き方が違うと、旧版で作ったすべてのコンテナに作り直しの警告が出るため
+  - id: E2E-0014
+    statement: >-
+      既存のコンテナに入るときは、次のどれかに当たれば、作り直すよう警告し（作成時の設定を表示する。空なら「オプションなし」）、そのまま入る（自動では作り直さない）。
+      (1) 作成時の設定のオプション（--rm・--session・--no-session・--win・--linux 以外の、koya run のオプション）を 1 つでも付けていて、今回の設定から作った koya.opts が、既存のコンテナの koya.opts と違う。
+      (2) オプションを付けたかどうかによらず、今回の永続ホームのディレクトリ（home=）が、既存のコンテナのものと違う。
+      (3) オプションを付けたかどうかによらず、今回 GPU を渡すかが、既存のコンテナと違う。
+      GPU を渡すかは、既存のコンテナがあるときは、--gpu（または設定ファイルの gpu = on）なら渡す、--no-gpu・--win（または gpu = off）なら渡さない、
+      自動（gpu = auto）なら既存のコンテナの koya.opts に gpu があれば渡す、として決める（自動のときは違いが出ない）
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。作成時の設定は作り直さないと効かないが、コンテナの中のものを黙って消さないため
+  - id: E2E-0015
+    statement: >-
+      永続ホームを使うかは、--home・--no-home、設定ファイルの home.enable（プロファイル名の並びか all）、プロファイルが決める既定（ProfileDefaults。イメージの目印 koya.home。FLOW-0006 の E2E-0020）の順に決める。
+      ホストのディレクトリは、単位が shared（既定）なら <置き場所>/<プロファイル>、project なら <置き場所>/<コンテナの名前> にする（全プロジェクトのコンテナで同じプロファイルのディレクトリを共有する）。
+      単位は --home-scope、設定ファイルの home.scope の順に決め、shared か project 以外はエラーにする。
+      置き場所は、Linux コンテナは設定ファイルの home.linux.dir（旧名 home.dir。両方書いたらエラー）で、書いていなければ既定の $XDG_DATA_HOME/koya/home
+      （XDG_DATA_HOME が空なら、Windows では %LOCALAPPDATA%\koya\home（LOCALAPPDATA も空なら ~/.local/share/koya/home）、ほかでは ~/.local/share/koya/home）。
+      Windows コンテナは home.win.dir で、書いていなければ（空で書いたときも）Linux コンテナの置き場所を整えて末尾の区切り文字を取ったもの（Go の filepath.Clean）に -win を付けたもの（Linux コンテナの置き場所が空なら決まらない）。
+      置き場所が決まらない（ホームディレクトリも分からず既定を作れない）ときはエラーにする。ディレクトリが無ければ 0700 で作る
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Claude Code へのログインなどが、プロジェクトごとに要らなくなるため
+  - id: E2E-0016
+    statement: >-
+      パッケージのキャッシュは、--pkg-cache を付けたか設定ファイルの pkg-cache が on（書いていなければ on）で、--no-pkg-cache を付けておらず、Linux コンテナのときに使う（--win で --pkg-cache を付けたらエラー）。
+      ホストのディレクトリは <pkg-cache.linux.dir>/<プロファイル>（無ければ 0700 で作る）で、pkg-cache.linux.dir を書いていなければ既定の、OS のキャッシュの置き場所（Go の os.UserCacheDir）の下の koya/pkg-cache
+      （Linux は $XDG_CACHE_HOME か ~/.cache、macOS は ~/Library/Caches、Windows は %LOCALAPPDATA%）。置き場所が決まらなければエラーにする。ディレクトリは、コンテナの中の /var/cache/koya にマウントする。
+      環境変数 XDG_CACHE_HOME=/var/cache/koya、npm_config_cache=/var/cache/koya/npm、GOMODCACHE=/var/cache/koya/go-mod、UV_LINK_MODE=copy を、
+      利用者が -e で渡した環境変数より前に置き、利用者が上書きできるようにする
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。2 回目以降のセットアップを速くするため。利用者が自分のキャッシュの置き場所を使いたいときに、koya が邪魔をしないため
+  - id: E2E-0017
+    statement: >-
+      共有フォルダーのボリュームの名前は、作業ディレクトリのものが <コンテナの名前>-unc、追加のマウント（-v）のものが <コンテナの名前>-unc-<-v の番号（1 から）>。
+      パスワードは、詳細ログでは password=*** と伏せて表示する。
+      ボリュームは、koya rm・koya image rm -f・--rm のコマンドの終わり・コンテナの作成の失敗のときに、コンテナと一緒に消す
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。パスワードがボリュームの設定に残るので、要らなくなったら残さないため

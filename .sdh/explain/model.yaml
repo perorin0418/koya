@@ -1,0 +1,61 @@
+format: sdh/explain@1
+bundle: model
+fingerprint: 5421eca8c472a4c8
+voices:
+  z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
+  m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
+steps:
+  - { target: model-environment, who: z, text: 結論から言います。四つの区切りごとに、守る決まりと、進め方の方針を書きました。 }
+  - { target: model-environment, who: z, text: 中身は、旧版のコードのふるまいを、省かずに書き写したものです。 }
+  - { target: model-environment, who: z, text: 旧版を見に行かなくても、この仕様だけで作り直せるようにしました。 }
+  - { target: model-environment, who: m, text: この工程では、何を決めるのですか？ }
+  - { target: model-environment, who: z, text: 区切りの中で、どんな決まりを必ず守るか、どんな順で進めるかです。 }
+  - { target: agg-environment-Environment, who: z, text: 決まりは、まとまりごとに書きます。たとえば、隔離環境というまとまりです。 }
+  - { target: agg-environment-Environment, who: z, text: 状態を持つまとまりは、どの操作で、どの状態に移るかも書きました。 }
+  - { target: sec-vo-compare, who: z, text: 最初の表は、区切りをまたぐ値の比べです。, say: 最初の表は、区切りをまたぐあたいの比べです。 }
+  - { target: sec-vo-compare, who: m, text: 同じ名前の値が、区切りごとに並んでいますね。, say: 同じ名前のあたいが、区切りごとに並んでいますね。 }
+  - { target: sec-vo-compare, who: z, text: はい。どれも、区切りの間で同じ書き方にしました。受け渡しのときに、変換しないためです。 }
+  - { target: vo-engine-ProfileDefaults, who: z, text: たとえば、プロファイルが決める既定は、エンジンでも同じ書き方で持ちます。 }
+  - { target: model-engine, who: z, text: ここから区切りごとに見ます。一つ目は、コンテナエンジンです。 }
+  - { target: model-engine, who: z, text: エンジンごとの違いは、すべてここに閉じました。 }
+  - { target: pol-POL-0312, who: z, text: 使うエンジンは、環境変数で指定が無ければ、podman、docker、nerdctl の順に探します。, say: 使うエンジンは、環境変数で指定が無ければ、ポッドマン、ドッカー、ナードシーティーエルの順に探します。 }
+  - { target: pol-POL-0301, who: z, text: コンテナの中のユーザーの番号も、エンジンの種類とルートレスかどうかで決めます。 }
+  - { target: pol-POL-0301, who: m, text: 隔離環境の側でも、同じ判定をするのですか？ }
+  - { target: pol-POL-0317, who: z, text: しません。判定はエンジンだけが行い、結果をエンジンの性質として返します。 }
+  - { target: pol-POL-0307, who: z, text: DooD で要るクライアントがコンテナにあるかも、エンジンが確かめます。, say: ドゥードで要るクライアントがコンテナにあるかも、エンジンが確かめます。 }
+  - { target: agg-engine-UncVolume, who: z, text: 共有フォルダーのボリュームは、作るのも消すのもエンジンです。 }
+  - { target: inv-INV-0307, who: z, text: パスワードは、ログで伏せられるよう、オプションの最後に置きます。 }
+  - { target: agg-engine-WindowsDaemon, who: z, text: Windows コンテナ用のデーモンは、未導入、停止中、起動中の三つの状態を持ちます。, say: ウィンドウズコンテナ用のデーモンは、未導入、停止中、起動中の三つの状態を持ちます。 }
+  - { target: agg-engine-WindowsDaemon, who: m, text: 停止中には、どうやって移るのですか？ koya には止めるコマンドが無いですよね。, say: 停止中には、どうやって移るのですか？ コヤには止めるコマンドが無いですよね。 }
+  - { target: agg-engine-WindowsDaemon, who: z, text: 利用者が手で止める、外の出来事として書きました。外で起動する、外で消すも同じです。 }
+  - { target: inv-INV-0309, who: z, text: デーモンは、Docker の決まった版を、ハッシュを確かめてから入れます。, say: デーモンは、ドッカーの決まった版を、ハッシュを確かめてから入れます。 }
+  - { target: model-environment, who: z, text: 二つ目は、隔離環境です。koya の中心になる区切りです。, say: 二つ目は、隔離環境です。コヤの中心になる区切りです。 }
+  - { target: inv-INV-0001, who: z, text: 隔離環境は、作業ディレクトリとプロファイルの組ごとに一つです。 }
+  - { target: inv-INV-0003, who: z, text: マウントするのは、作業ディレクトリなど、決めたものだけです。ホーム全体や SSH の鍵は渡しません。, say: マウントするのは、作業ディレクトリなど、決めたものだけです。ホーム全体やエスエスエイチの鍵は渡しません。 }
+  - { target: inv-INV-0003, who: m, text: それは、隔離が目的だからですね。 }
+  - { target: inv-INV-0003, who: z, text: そうです。 }
+  - { target: inv-INV-0006, who: z, text: 作った直後に、ホストのユーザーをコンテナの中に登録します。 }
+  - { target: inv-INV-0006, who: z, text: 登録の途中の失敗は見ません。失敗として扱うのは、実行そのものが失敗したときだけです。 }
+  - { target: inv-INV-0019, who: z, text: 既存のコンテナで設定が変わっていたら、作り直すよう警告して、そのまま入ります。 }
+  - { target: inv-INV-0019, who: m, text: 自動で作り直さないのは、なぜですか？ }
+  - { target: inv-INV-0019, who: z, text: 利用者がコンテナの中に入れたものを、黙って消さないためです。 }
+  - { target: agg-environment-OneShotEnvironment, who: z, text: --rm を付けると、毎回作って、終わったら消す、使い捨ての隔離環境になります。, say: アールエムを付けると、毎回作って、終わったら消す、使い捨ての隔離環境になります。 }
+  - { target: pol-POL-0003, who: z, text: koya run の進め方は、十五の手順に分けて、順番まで書きました。, say: コヤランの進め方は、十五の手順に分けて、順番まで書きました。 }
+  - { target: pol-POL-0015, who: z, text: 一緒に付けられないオプションの組も、確かめる順に並べました。 }
+  - { target: pol-POL-0014, who: z, text: 設定ファイルは、値を空にして書いたときの扱いまで、キーごとに書きました。, say: 設定ファイルは、あたいを空にして書いたときの扱いまで、キーごとに書きました。 }
+  - { target: model-profile, who: z, text: 三つ目は、プロファイルです。コンテナのイメージの元を受け持ちます。 }
+  - { target: inv-INV-0102, who: z, text: 同梱のプロファイルは、Linux 用と Windows 用に五つずつで、実行ファイルに埋め込みます。, say: 同梱のプロファイルは、リナックス用とウィンドウズ用に五つずつで、実行ファイルに埋め込みます。 }
+  - { target: inv-INV-0104, who: z, text: 利用者のプロファイルでは、一番上のドットで始まるファイルの、先頭のドットが落ちます。 }
+  - { target: inv-INV-0104, who: m, text: それは、旧版の不具合ではないのですか？ }
+  - { target: inv-INV-0104, who: z, text: 旧版のふるまいです。今あるイメージをビルドし直さずに済むよう、引き継ぐと決めました。 }
+  - { target: inv-INV-0111, who: z, text: 内容のハッシュは、計算の順番を一つずつ書きました。違うと、全部のイメージがビルドし直しになるからです。 }
+  - { target: inv-INV-0115, who: z, text: 永続ホームとセッションの既定は、目印がちょうど小文字の true のときだけ使います。, say: 永続ホームとセッションの既定は、目印がちょうど小文字のトゥルーのときだけ使います。 }
+  - { target: pol-POL-0102, who: z, text: --no-cache のときは、Dockerfile の外部のイメージを取り直します。探し方は五つの手順に分けました。, say: ノーキャッシュのときは、ドッカーファイルの外部のイメージを取り直します。探し方は五つの手順に分けました。 }
+  - { target: model-update, who: z, text: 四つ目は、本体の更新です。 }
+  - { target: inv-INV-0405, who: z, text: 入れ替える前に、配布物のハッシュを確かめます。合わなければ、何も入れ替えません。 }
+  - { target: pol-POL-0402, who: z, text: 起動のたびのお知らせは、前の確認から六時間以上たったときだけ、GitHub に問い合わせます。, say: 起動のたびのお知らせは、前の確認から六時間以上たったときだけ、ギットハブに問い合わせます。 }
+  - { target: pol-POL-0402, who: m, text: 問い合わせに失敗したら、どうなりますか？ }
+  - { target: pol-POL-0402, who: z, text: 確認した時刻だけを記録します。お知らせは、前に記録したタグで決めます。 }
+  - { target: model-environment, who: z, text: まとめます。四つの区切りに、旧版のふるまいを省かずに書きました。 }
+  - { target: model-engine, who: z, text: エンジンごとの違いは、エンジンに閉じました。ほかの区切りは、エンジンが返す結果で決めます。 }
+  - { target: inv-INV-0104, who: z, text: 旧版の細かいふるまいも、人が決めたとおりに引き継いでいます。 }

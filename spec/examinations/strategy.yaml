@@ -1,0 +1,25 @@
+format: sdh/signoff@1
+kind: examination
+bundle: strategy
+by: 16815485+perorin0418@users.noreply.github.com
+at: "2026-12-14T03:43:47Z"
+tool_version: 0.1.8
+files:
+    - path: spec/flows/FLOW-0001.yaml
+      blob: e4e1b30c7de1a75c360881d21d77d3a82c125fde
+    - path: spec/flows/FLOW-0002.yaml
+      blob: 1503513ac8601a16e688c97e4ceb91119e79e551
+    - path: spec/flows/FLOW-0003.yaml
+      blob: ed5c3d572cd9b80aae213bcf8c1412e0c29730e4
+    - path: spec/flows/FLOW-0004.yaml
+      blob: 5919febc8197be6be2a1647d78c9ad155e69a112
+    - path: spec/flows/FLOW-0005.yaml
+      blob: 3fa329ec978d96267cc42d04bbd8aab177d3fdb5
+    - path: spec/flows/FLOW-0006.yaml
+      blob: 684bc0f8b8d2e6e568d23bf2f8fe8c3d93a87fef
+    - path: spec/flows/FLOW-0007.yaml
+      blob: f03527ff8eac375519fc6b6c726f6ed601742f9b
+    - path: spec/strategic/context-map.yaml
+      blob: d03d40e085089a11a56b445ebd665d07bee8711a
+    - path: spec/strategic/glossary.yaml
+      blob: d221510825a7fe2e8b7ab29b1d0f3bdacf9e48d6
