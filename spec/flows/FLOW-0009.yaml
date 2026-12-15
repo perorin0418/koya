@@ -1,0 +1,21 @@
+format: sdh/flow@1
+id: FLOW-0009
+title: ホストの GPU のデバイスと所有 GID を、コンテナに渡す
+carries: ContainerSpec
+steps:
+  - context: environment
+    produces: ContainerSpec      # GPU の方式で渡すと決めたら、デバイスと所有 GID を探して作成の要求に入れる（environment の POL-0006）
+  - context: engine
+    via: REL-0001                # デバイスと所有 GID を、エンジンの種類・rootless かに合わせた引数にする（engine の POL-0306）
+end_to_end:
+  - id: E2E-0024
+    statement: >-
+      GPU を渡すのは Linux コンテナを作るとき（--rm を含む）だけで、既存のコンテナには渡し直さない。
+      デバイスは /dev/kfd（あれば）と、/dev/dri（その下に renderD で始まるものが 1 つ以上あるとき。ディレクトリごと渡す）を、この順に --device <パス> にする。
+      所有 GID は、/dev/kfd と /dev/dri/renderD* のうち stat できたものの所有グループを重複なく集めたもの（stat できないものは数えない）。
+      rootful のエンジンでは、所有 GID を小さい順に並べ、0 を除いて、1 つずつ --group-add <GID> にする。
+      rootless の podman で、コンテナの中で UID 0 として動かさないときは、GID を使わず --group-add keep-groups にする。それ以外の rootless では GID を渡さない。
+      どの場合も、最後に --security-opt label=disable を付ける
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。デバイスを開くには所有グループに入っている必要があり、rootless ではユーザーの名前空間の中でホストの GID を指定できないため。SELinux のラベルで開けなくならないようにするため

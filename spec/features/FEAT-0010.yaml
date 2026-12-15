@@ -1,0 +1,377 @@
+format: sdh/feature@1
+id: FEAT-0010
+title: 共有フォルダー（Windows のネットワーク上のパス \\server\share を CIFS のボリュームでマウントする）
+requirements:
+  - id: REQ-0010-01
+    ears: >-
+      パスを「\\ の形のネットワーク上のパス」として読むとき、システムは、次の順に読まなければならない。
+      (1) パスの / をすべて \ に置き換える。
+      (2) 先頭の 8 文字が \\?\UNC\（英字の大文字・小文字は区別しない）なら、その 8 文字を除く。そうでなく \\?\ か \\.\ で始まれば、読めない。そうでなく \\ で始まれば、その 2 文字を除く。どれでもなければ、読めない。
+      (3) 残りを \ で分け、空でない部分だけを順に並べる。2 つより少なければ、読めない。
+      (4) 1 つ目をサーバー、2 つ目を共有、3 つ目より右を / でつないだものを共有の下のパス（共有そのものなら空）とする。大文字・小文字は変えない。
+      \\ の形のネットワーク上のパスとして読めるもののうち、サーバーが wsl$ か wsl.localhost（大文字・小文字は区別しない）のものを WSL のパスとし、
+      WSL のパスでないものを共有フォルダー（glossary の共有フォルダー）とする。
+      \\ の形のネットワーク上のパスのコンテナの中のパスは、/unc/<サーバー>/<共有>、共有の下のパスが空でなければ、それに続けて /<共有の下のパス> とする。
+      このコンテナの中のパスは、koya が Windows で動き Linux コンテナを使うときの、作業ディレクトリのマウント先と -w と、コンテナに入る exec の作業ディレクトリ、マウント先を省いた -v のマウント先に使う
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Linux のパスにはドライブ文字が無いので、共有フォルダーのサーバー名を最初のフォルダーにする（FLOW-0001 の E2E-0002）。
+      \\ で始まる作業ディレクトリの検査の 3 つの文言は FEAT-0004 の REQ-0004-05 の (2)、作成時の表示の共有フォルダーの 2 種類の行は REQ-0004-17 の (4)・(5)（ボリュームの名前の番号は REQ-0010-08）、
+      既存のコンテナの start に失敗したときの共有フォルダーの案内は REQ-0004-31 で書く。この機能仕様では重ねて書かない
+    touches:
+      context: environment
+      elements: [POL-0008]
+      flows: [FLOW-0001]
+  - id: REQ-0010-02
+    ears: >-
+      koya が Windows で動き koya run を実行したとき、システムは、共有フォルダーとしてつなぐものを、作業ディレクトリ（\\ の形のネットワーク上のパスとして読めるとき。REQ-0010-01）と、次の条件をすべて満たす -v の値に、しなければならない。
+      作業ディレクトリが WSL のパスのときと --win のときは、FEAT-0004 の REQ-0004-05 の (2) でエラーになってここに来ないので、ここで作業ディレクトリとしてつなぐのは共有フォルダーだけである。
+      (1) 値が \\ か // で始まる。(2) 値の最初の : より左（: が無ければ全体）をマウント元として、\\ の形のネットワーク上のパスとして読め（REQ-0010-01）、WSL のパスでない（つまり共有フォルダーである）。(3) --win を付けていない。
+      共有フォルダーとしてつなぐ -v の値は、最初の : より右を、さらに最初の : で分け、左をマウント先、右をマウントのオプションとする（: が無ければオプションは空）。マウント先が空なら、マウント元のコンテナの中のパス（REQ-0010-01）をマウント先にする。
+      共有フォルダーとしてつながない -v の値（WSL のパス、--win のときの共有フォルダーを含む）は、変えずにエンジンに渡す。
+      koya が Windows 以外で動くときは、共有フォルダーを扱わない（-v の値も作業ディレクトリも、共有フォルダーとしてつながない）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。共有フォルダーのパスには : が入らない。Windows の Linux コンテナ用のエンジンは、共有フォルダーのパスをそのままバインドマウントできない
+    touches:
+      context: environment
+      elements: [POL-0008]
+  - id: REQ-0010-03
+    ears: >-
+      共有フォルダーとしてつなぐもの（REQ-0010-02）が 1 つでもあるとき、システムは、既存のコンテナに入るときも含めて、エンジンが共有フォルダーのボリュームを作れるかを次の順に確かめ、作れなければエラーで終わらなければならない。
+      確かめる時点は、koya run の手順（environment の POL-0003 の (10)。共有フォルダーは environment の POL-0008）で、DooD のソケットを探し終えたらすぐ（FEAT-0009。--dood が無ければ GPU を決め終えたらすぐ）、セッションを決めるのに先立つ時点とする。
+      (1) エンジンが Windows コンテナ用のエンジン（FEAT-0011 の REQ-0011-01）なら「ネットワーク上のパス（\\server\share）は --win（Windows コンテナ）では使えません。ローカルのドライブで実行するか、Linux コンテナで使ってください」
+      （koya run では FEAT-0004 の REQ-0004-05 の (2) の (c) と REQ-0010-02 によって、ここには来ない）。
+      (2) エンジンの種類（FEAT-0001 の REQ-0001-12）が docker でなければ「ネットワーク上のパス（\\server\share）は docker でだけ使えます（今のランタイム: <種類>。KOYA_RUNTIME=docker で切り替えられます）」（<種類> は podman か nerdctl）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。確かめたのは docker（Rancher Desktop の moby）だけ
+    touches:
+      context: engine
+      elements: [INV-0306]
+  - id: REQ-0010-04
+    ears: >-
+      REQ-0010-03 を通り、コンテナを作るとき（そのコンテナが無いとき、または --rm のとき）、システムは、資格情報を集めなければならない（既存のコンテナに入るときは集めず、作成時のボリュームをそのまま使う）。
+      まず、環境変数 USERNAME をユーザー、USERDOMAIN をドメインとする。ドメインが環境変数 COMPUTERNAME と大文字・小文字を区別せずに同じなら（COMPUTERNAME と USERDOMAIN がどちらも空のときも）、ローカルのアカウントとしてドメインを空にする。
+      ユーザーが空なら、エラー「ユーザー名が分かりません（環境変数 USERNAME がありません）」で終わる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ユーザーは Windows にログオンしているユーザー
+    touches:
+      context: environment
+      elements: [POL-0008]
+  - id: REQ-0010-05
+    ears: >-
+      ユーザーが決まったら、システムは、共有フォルダーとしてつなぐもの（作業ディレクトリ、-v の順）ごとに、サーバーの IP アドレスを次のとおり決めなければならない。
+      (1) サーバー名が Go の net.ParseIP で IP アドレスとして読めれば、その IP アドレスの標準の書き方（Go の net.IP.String。IPv6 は小文字の省略形、IPv4 を埋め込んだ ::ffff:10.0.0.1 は 10.0.0.1）を使う（IPv6 のアドレスでも、そのまま使う）。
+      (2) 読めなければ、Windows の名前解決（Go の net.LookupIP）で調べる。失敗したら、エラー「サーバー <サーバー名> の IP アドレスが分かりません: <エラーの文>」で終わる（<エラーの文> は OS の名前解決が返した文をそのまま使う。受入基準では前方一致で確かめる）。
+      (3) 返ったアドレスを順に見て、最初の IPv4 アドレスを、ドットで区切った 10 進の書き方で使う。IPv4 アドレスが 1 つも無ければ、エラー「サーバー <サーバー名> の IPv4 アドレスが分かりません」で終わる。
+      同じサーバーが何度出ても、つなぐものごとに調べる。すべての IP アドレスを決め終え、そのうえで REQ-0010-06 の標準入力の検査を行う（名前解決のエラーは、標準入力のエラーより優先する）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。エンジンが動く VM の DNS は、社内のサーバー名を引けないことがあるため、IP アドレスは Windows で調べて渡す
+    touches:
+      context: environment
+      elements: [POL-0008]
+  - id: REQ-0010-06
+    ears: >-
+      IP アドレスがすべて決まったら、システムは、次の順にパスワードをたずねなければならない。
+      (1) 標準入力が端末（environment の POL-0005 の端末と同じ判定：文字デバイス。ここでは標準出力は見ない）でなければ、エラー「ネットワーク上のパスでは、コンテナを作るときにパスワードをたずねます。端末から実行してください」で終わる。
+      (2) 標準エラーに「koya: <共有の一覧> につなぐ <ユーザーの表示> のパスワード: 」を出す（末尾は「: 」（コロンと空白 1 つ）で、改行しない）。
+      <共有の一覧> は、共有フォルダーとしてつなぐものの \\<サーバー>\<共有> を、作業ディレクトリ、-v の順に、文字列として同じものの 2 回目を除いて、・でつないだもの。<ユーザーの表示> は、ドメインがあれば <ドメイン>\<ユーザー>、無ければ <ユーザー>。
+      (3) パスワードを 1 行読む（REQ-0010-07）。
+      (4) 読めたかどうかによらず、標準エラーに改行を 1 つ出す。
+      (5) 読めなければ、エラー「パスワードを読めません: <エラーの文>」で終わる。読んだもの（REQ-0010-07 で末尾の \r と \n を除いたもの）が空なら、エラー「パスワードが空です」で終わる（\r だけを入力したときも空になる）。
+      たずねるのは 1 回だけで、読んだパスワードを、共有フォルダーとしてつなぐすべてのものに使わなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [POL-0008]
+  - id: REQ-0010-07
+    ears: >-
+      koya が Windows で動き、パスワードを 1 行読むとき、システムは、標準入力がコンソールなら（コンソールのモードを取れれば）、入力の表示（ENABLE_ECHO_INPUT、0x0004）を外したモードにし、読み終えたらすぐ元のモードに戻さなければならない（戻すのに失敗しても無視する）。
+      表示を外せなければ、何も読まずに、そのエラー（Windows の SetConsoleMode が返した文をそのまま）で読めなかったことにしなければならない。コンソールでなければ、モードを変えずに読む。
+      読むのは、改行（\n）までの 1 行で、末尾にある \r と \n をすべて除いたものをパスワードとする。改行の手前で入力が終わったとき（読み取りのエラー）でも、1 文字以上読めていれば、それをパスワードとし、何も読めていなければ読めなかったことにする（エラーの文は Go の読み取りのエラーの文。例：EOF）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。パスワードを画面に出さないため。koya が Windows 以外で動くときは共有フォルダーを扱わないので、パスワードをたずねない。
+      旧版には Windows 以外の読み取りの関数（エラー「パスワードの入力は Windows でだけ使えます」を返す）があるが、どこからも呼ばれないので、要求には書かない
+    touches:
+      context: environment
+      elements: [POL-0008]
+  - id: REQ-0010-08
+    ears: >-
+      共有フォルダーの資格情報を集めて Linux コンテナを作るとき、システムは、作成の run（FEAT-0004 の REQ-0004-18）に先立って、作業ディレクトリのボリューム（共有フォルダーとしてつなぐなら）、続けて共有フォルダーとしてつなぐ -v のボリュームを -v の順に、1 つずつ次のとおり作らなければならない。
+      ボリュームの名前は、作業ディレクトリのものが <コンテナの名前>-unc、-v のものが <コンテナの名前>-unc-<番号>。<番号> は、その -v が、共有フォルダーかどうかによらずすべての -v の中で何番目か（1 から）とする。
+      (1) volume rm -f <ボリュームの名前> を、終わったかだけを見る形で実行する（結果は見ない）。
+      (2) volume create --driver local --label koya.managed=true --label koya.workdir=<作業ディレクトリ> --opt type=cifs --opt device=<デバイス> --opt o=<オプション> <ボリュームの名前> を、終わったかだけを見る形で実行する（-v のボリュームでも koya.workdir は作業ディレクトリ）。
+      <デバイス> は //<IP アドレス>/<共有>、<共有の下のパス> が空でなければ続けて /<共有の下のパス>。
+      <オプション> は、addr=<IP アドレス>、username=<ユーザー>、ドメインがあれば domain=<ドメイン>、uid=<UID>、gid=<GID>、vers=3.0、読み取り専用なら ro、末尾に password=<パスワード>、を , でつないだもの。username・domain・password の値の , は ,, にする。
+      <UID>・<GID> は、コンテナの中で UID 0 として動かす（engine の POL-0301 の (1)）なら 0・0、そうでなければホストのユーザーの UID・GID（koya が Windows で動くときは 1000・1000）。
+      読み取り専用は、作業ディレクトリのボリュームでは --ro を付けたとき、-v のボリュームでは、マウントのオプション（REQ-0010-02）を , で分けた中に、ちょうど ro に等しいものがあるとき
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。docker は addr= があっても device のサーバー名を VM の DNS で引き直すので、device にも IP アドレスを書く。
+      詳細ログで password を伏せられるよう（FEAT-0001 の REQ-0001-09）、password を末尾に置く
+    touches:
+      context: engine
+      elements: [INV-0307]
+  - id: REQ-0010-09
+    ears: >-
+      ボリュームの volume create が失敗したとき、システムは、エラー「ネットワーク上のパス \\<サーバー>\<共有> のボリュームを作れません: <エラーの文>」で終わらなければならない（<エラーの文> は FEAT-0001 の REQ-0001-10 の (1) の文）。
+      失敗したのが -v のボリュームなら、エラーで終わるのに先立って、そのコンテナの共有フォルダーのボリュームを REQ-0010-11 の (2)〜(4) の手順（rm -f <コンテナの名前> は出さない）ですべて消さなければならない（消すのに失敗しても無視する）。
+      失敗したのが作業ディレクトリのボリュームなら、何も消さない。
+      ボリュームの作成に失敗したときは、作成の run を実行しない。
+      ボリュームを作り終えて実行した run（コンテナの作成と起動）が失敗したときの片付けのきっかけは FEAT-0004 の REQ-0004-23 の (2) で決め、消し方は REQ-0010-11 による
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。マウントに失敗（パスワードの誤りなど）すると、起動できないコンテナとボリュームが残るので消す
+    touches:
+      context: environment
+      elements: [INV-0009]
+  - id: REQ-0010-10
+    ears: >-
+      共有フォルダーのボリュームを作った Linux コンテナの作成の引数で、システムは、
+      作業ディレクトリのマウントを -v <コンテナの名前>-unc:<作業ディレクトリのコンテナの中のパス>（--ro を付けたときは、さらに :ro。z は付けない）にし、-w <作業ディレクトリのコンテナの中のパス> を続けなければならない。
+      共有フォルダーとしてつなぐ -v は、利用者の -v の順のその位置で、-v <コンテナの名前>-unc-<番号>:<マウント先>、マウントのオプションが空でなければ、さらに :<マウントのオプション>（利用者が書いたまま）にしなければならない。
+      目印 koya.workdir と、作成時の設定の文字列 koya.opts の v= は、ボリュームに置き換える前の値（作業ディレクトリの文字列と、利用者が書いたままの -v の値）にする（environment の INV-0002）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: engine
+      elements: [POL-0303, INV-0307]
+  - id: REQ-0010-11
+    ears: >-
+      コンテナを消すとき、システムは、次の順に進めなければならない（koya がどの OS で動くときも、共有フォルダーを使ったかどうかによらない）。コンテナを消す手順の定義はここだけとし、ほかの機能仕様はこれを参照する。
+      (1) rm -f <コンテナの名前> を、終わったかだけを見る形で実行する。失敗したら、ボリュームは消さずに、そのエラーの文で失敗とする。
+      (2) エンジンが Windows コンテナ用のエンジン（FEAT-0011 の REQ-0011-01）なら、ここで終える。
+      (3) volume ls -q --filter name=<コンテナの名前>-unc を、出力を受け取る形で実行する。失敗したら、何もせずに成功とする。
+      (4) 出力を空白（改行を含む）で分けた名前のうち、<コンテナの名前>-unc と同じものと、<コンテナの名前>-unc- で始まるものだけを、出力の順に 1 つずつ volume rm -f <名前> で、終わったかだけを見る形で消す。
+      失敗したら、残りは消さずに、エラー「ボリューム <名前> を消せません: <エラーの文>」で失敗とする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ボリュームの設定にパスワードが残るため。エンジンによっては、無いボリュームの rm -f が失敗するので、あるボリュームだけを消す。一覧を取れないエンジンでは何もしない（ボリュームを作るのは docker だけ）
+    touches:
+      context: engine
+      elements: [INV-0308, POL-0310]
+  - id: REQ-0010-12
+    ears: >-
+      システムは、REQ-0010-11 の手順でコンテナを消すのを、次の 5 つのときに行わなければならない。
+      (1) koya rm（FEAT-0007。失敗の扱いはそこで決める）。(2) koya image rm -f（FEAT-0003）。(3) 使い捨ての隔離環境（--rm）で、exec の子プロセスが終わったとき、または exec を起動できなかったとき（失敗しても無視する。environment の INV-0012。FEAT-0005 の REQ-0005-07）。
+      (4) コンテナの中のユーザーの登録（environment の INV-0006）の失敗（失敗しても無視する。きっかけは FEAT-0004 の REQ-0004-23 の (3) で決める）。(5) 共有フォルダーを使うときの run の失敗（失敗しても無視する。きっかけは FEAT-0004 の REQ-0004-23 の (2) で決める）。
+      (3)〜(5) で失敗を無視したときは、消せなかったコンテナや、パスワードを含む共有フォルダーのボリュームが残ることがある（environment の INV-0010）。
+      次の 2 つでは、この手順ではなく rm -f <コンテナの名前> だけを、終わったかだけを見る形で実行する（失敗しても無視する。volume ls・volume rm は出さない）。
+      (a) Windows コンテナの永続ホームの設定の失敗（Windows コンテナ用のエンジンなので、この手順でもボリュームは扱わない）。
+      (b) nerdctl で tini が見つからず --init なしで作り直すとき（engine の POL-0304。FEAT-0004）。
+      永続ホームとパッケージのキャッシュのディレクトリは消さない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。パスワードがボリュームの設定に残るので、要らなくなったら残さない（FLOW-0004 の E2E-0017）
+    touches:
+      context: environment
+      elements: [INV-0010, INV-0009, INV-0012]
+acceptance:
+  - id: AC-0010-01
+    requirement: REQ-0010-01
+    given: >-
+      \\ の形のネットワーク上のパスとして読む関数と、コンテナの中のパスを求める関数を単体で検査する
+    when: >-
+      \\fs01\share\a\b、//fs01/share/a/、\\?\unc\fs01\Share、\\fs01\\share\\\a、\\?\C:\x、\\.\pipe\x、\\fs01、\\fs01\、C:\x、\\wsl$\Ubuntu\home、\\WSL.LOCALHOST\Ubuntu を読む
+    then: >-
+      \\fs01\share\a\b はサーバー fs01・共有 share・共有の下のパス a/b で、コンテナの中のパスは /unc/fs01/share/a/b。
+      //fs01/share/a/ はサーバー fs01・共有 share・共有の下のパス a で、/unc/fs01/share/a。
+      \\?\unc\fs01\Share はサーバー fs01・共有 Share・共有の下のパス空で、/unc/fs01/Share。
+      \\fs01\\share\\\a はサーバー fs01・共有 share・共有の下のパス a。
+      ここまでの 4 つは、\\ の形のネットワーク上のパスとして読め、WSL のパスでないので共有フォルダーである。
+      \\?\C:\x、\\.\pipe\x、\\fs01、\\fs01\、C:\x は \\ の形のネットワーク上のパスとして読めない（共有フォルダーでもない）。
+      \\wsl$\Ubuntu\home と \\WSL.LOCALHOST\Ubuntu は \\ の形のネットワーク上のパスとして読め、WSL のパスである（共有フォルダーではない）
+  - id: AC-0010-02
+    requirement: REQ-0010-02
+    given: >-
+      -v の値を分ける関数を単体で検査する
+    when: >-
+      \\fs01\share\data:/data:ro,z、//fs01/share、\\fs01\share\x::ro、\\wsl$\Ubuntu\home:/h、C:\src:/src、\\fs01:/x を分ける
+    then: >-
+      \\fs01\share\data:/data:ro,z は共有フォルダーとしてつなぐもので、マウント先 /data、オプション ro,z。
+      //fs01/share は共有フォルダーとしてつなぐもので、マウント先 /unc/fs01/share、オプションは空。
+      \\fs01\share\x::ro は共有フォルダーとしてつなぐもので、マウント先 /unc/fs01/share/x、オプション ro。
+      \\wsl$\Ubuntu\home:/h、C:\src:/src、\\fs01:/x は共有フォルダーとしてつながない
+  - id: AC-0010-03
+    requirement: REQ-0010-02
+    given: >-
+      koya run の共有フォルダーの処理（environment の POL-0003 の (10) の共有フォルダーの部分から、ボリュームの作成まで）を単体で検査する。OS（Windows とみなす）・作業ディレクトリ・-v・--win・エンジン（種類、Windows コンテナ用のエンジンか、渡された引数を記録する偽物）・コンテナの有無・標準入力が端末か・パスワードの読み取り・名前解決を差し替える。作業ディレクトリは C:\work\proj（共有フォルダーでない）で、エンジンは種類 podman の偽物、コンテナは無い
+    when: >-
+      -v に \\wsl$\Ubuntu\home:/h を渡して呼ぶ。また、--win を付け、エンジンを Windows コンテナ用のエンジン（偽物。種類 docker）にし、-v に \\fs01\share:C:\s を渡して呼ぶ
+    then: >-
+      どちらもエラーにならず、資格情報を集めず（名前解決もパスワードの読み取りも呼ばれない）、偽のエンジンに volume のコマンドは渡されない。
+      -v の値は、どちらも変えずに残る（\\wsl$\Ubuntu\home:/h と \\fs01\share:C:\s）
+  - id: AC-0010-04
+    requirement: REQ-0010-03
+    given: >-
+      koya run の共有フォルダーの処理（environment の POL-0003 の (10) の共有フォルダーの部分から、ボリュームの作成まで）を単体で検査する。OS（Windows とみなす）・作業ディレクトリ・-v・--win・エンジン（種類、Windows コンテナ用のエンジンか、渡された引数を記録する偽物）・コンテナの有無・標準入力が端末か・パスワードの読み取り・名前解決を差し替える。作業ディレクトリは \\fs01\share\proj
+    when: >-
+      エンジンを種類 podman の偽物にして、コンテナが無いときと、コンテナがあるとき（既存のコンテナに入るとき）に、それぞれ呼ぶ。
+      また、作業ディレクトリを C:\work\proj、エンジンを種類 nerdctl の偽物、-v を \\fs01\share:/s にして呼ぶ
+    then: >-
+      種類 podman では、どちらも、エラー「ネットワーク上のパス（\\server\share）は docker でだけ使えます（今のランタイム: podman。KOYA_RUNTIME=docker で切り替えられます）」になり、名前解決もパスワードの読み取りも呼ばれない。
+      種類 nerdctl では、エラー「ネットワーク上のパス（\\server\share）は docker でだけ使えます（今のランタイム: nerdctl。KOYA_RUNTIME=docker で切り替えられます）」になる
+  - id: AC-0010-05
+    requirement: REQ-0010-03
+    given: >-
+      共有フォルダーのボリュームを作れるかを確かめる関数を単体で検査する
+    when: >-
+      Windows コンテナ用のエンジン（偽物。種類 docker）、種類 docker の Linux コンテナ用のエンジン、種類 podman の Linux コンテナ用のエンジンで確かめる
+    then: >-
+      1 つ目はエラー「ネットワーク上のパス（\\server\share）は --win（Windows コンテナ）では使えません。ローカルのドライブで実行するか、Linux コンテナで使ってください」、
+      2 つ目はエラーにならず、3 つ目はエラー「ネットワーク上のパス（\\server\share）は docker でだけ使えます（今のランタイム: podman。KOYA_RUNTIME=docker で切り替えられます）」になる
+  - id: AC-0010-06
+    requirement: REQ-0010-04
+    given: >-
+      koya run の共有フォルダーの処理（environment の POL-0003 の (10) の共有フォルダーの部分から、ボリュームの作成まで）を単体で検査する。OS（Windows とみなす）・作業ディレクトリ・-v・--win・エンジン（種類、Windows コンテナ用のエンジンか、渡された引数を記録する偽物）・コンテナの有無・標準入力が端末か・パスワードの読み取り・名前解決を差し替える。作業ディレクトリは \\10.0.0.5\share\proj、エンジンは種類 docker の偽物、標準入力は端末、パスワードの読み取りは「s3cret」を返す
+    when: >-
+      (a) 環境変数 USERNAME を空にし、コンテナが無いときに呼ぶ。(b) 同じく USERNAME を空にし、コンテナがあるときに呼ぶ。
+      (c) USERNAME を taro、USERDOMAIN を pc01、COMPUTERNAME を PC01 にし、コンテナが無いときに呼ぶ
+    then: >-
+      (a) はエラー「ユーザー名が分かりません（環境変数 USERNAME がありません）」になり、volume create は渡されない。
+      (b) はエラーにならず、資格情報を集めない（パスワードの読み取りは呼ばれない）。
+      (c) は、パスワードの問いが「koya: \\10.0.0.5\share につなぐ taro のパスワード: 」（ドメインが付かない）で、volume create の o= に domain= が無い
+  - id: AC-0010-07
+    requirement: REQ-0010-05
+    given: >-
+      Windows の koya で、資格情報を集める関数を単体で検査する。環境変数 USERNAME が taro、USERDOMAIN が CORP、COMPUTERNAME が PC01。標準入力は端末でない（パイプ）
+    when: >-
+      共有フォルダーとしてつなぐものを \\no-such-host.invalid\share の 1 つにして、資格情報を集める。
+      また、IP アドレスを決める関数を単体で、10.0.0.5、::ffff:10.0.0.1、FE80::1 で呼ぶ
+    then: >-
+      1 つ目は、エラーの文が「サーバー no-such-host.invalid の IP アドレスが分かりません: 」で始まる（標準入力のエラーより先に名前解決のエラーになる）。
+      関数は、順に 10.0.0.5、10.0.0.1、fe80::1 を返す
+  - id: AC-0010-08
+    requirement: REQ-0010-06
+    given: >-
+      koya run の共有フォルダーの処理（environment の POL-0003 の (10) の共有フォルダーの部分から、ボリュームの作成まで）を単体で検査する。OS（Windows とみなす）・作業ディレクトリ・-v・--win・エンジン（種類、Windows コンテナ用のエンジンか、渡された引数を記録する偽物）・コンテナの有無・標準入力が端末か・パスワードの読み取り・名前解決を差し替える。作業ディレクトリは \\10.0.0.5\share\proj、エンジンは種類 docker の偽物、コンテナは無い。環境変数 USERNAME が taro、USERDOMAIN が CORP、COMPUTERNAME が PC01。標準入力は端末でない
+    when: >-
+      呼ぶ
+    then: >-
+      エラー「ネットワーク上のパスでは、コンテナを作るときにパスワードをたずねます。端末から実行してください」になり、標準エラーにパスワードの問いは出ず、パスワードの読み取りは呼ばれず、volume create は渡されない
+  - id: AC-0010-09
+    requirement: REQ-0010-06
+    given: >-
+      AC-0010-08 と同じ条件で、標準入力は端末である
+    when: >-
+      -v に \\10.0.0.5\share\data:/d と \\10.0.0.6\pub:/p を渡し、パスワードの読み取りを (a)「s3cret」を返す、(b) 空を返す、(c) エラー EOF を返す、のそれぞれにして呼ぶ
+    then: |
+      どれも、パスワードの読み取りは 1 回だけ呼ばれ、標準エラーには、次の文に続けて空白 1 つ（改行しない）、読み取りの後に改行 1 つが出る（\\10.0.0.5\share は 1 回だけ並ぶ）。
+        koya: \\10.0.0.5\share・\\10.0.0.6\pub につなぐ CORP\taro のパスワード:
+      (a) は、作る 3 つのボリュームの o= が、どれも password=s3cret で終わる。
+      (b) はエラー「パスワードが空です」、(c) はエラー「パスワードを読めません: EOF」になり、どちらも volume create は渡されない
+  - id: AC-0010-10
+    requirement: REQ-0010-07
+    given: >-
+      Windows の koya で、パスワードを 1 行読む関数を、標準入力をコンソールでない入力（パイプ）にして単体で検査する
+    when: >-
+      入力を「pw\r\n」、「pw\r\r\n」、「pw」（改行なしで終わる）、「」（空）にして、それぞれ読む
+    then: >-
+      順に pw、pw、pw を返し、空の入力ではエラー EOF を返す
+  - id: AC-0010-11
+    requirement: REQ-0010-08
+    given: >-
+      Windows の koya で、コンテナの作成を、偽の docker（docker.exe。rootful。info --format {{json .SecurityOptions}} に「[]」を返す）に対して単体で検査する。
+      作業ディレクトリ \\fs01\share\proj（IP アドレス 10.0.0.5）と、-v の値 C:\src:/src、\\fs02\pub\a:/a:ro,z（IP アドレス 10.0.0.6）の資格情報があり、ユーザーは u,1、ドメインは D、パスワードは p,w で、--ro を付ける
+    when: >-
+      コンテナの名前 koya-base-proj-12345678 でコンテナを作る
+    then: |
+      偽の docker に、次のコマンドがこの順に渡され、そのあとに作成の run が渡される（各行の空白は引数の区切り。o= の値は 1 つの引数）。
+        volume rm -f koya-base-proj-12345678-unc
+        volume create --driver local --label koya.managed=true --label koya.workdir=\\fs01\share\proj --opt type=cifs --opt device=//10.0.0.5/share/proj --opt o=addr=10.0.0.5,username=u,,1,domain=D,uid=1000,gid=1000,vers=3.0,ro,password=p,,w koya-base-proj-12345678-unc
+        volume rm -f koya-base-proj-12345678-unc-2
+        volume create --driver local --label koya.managed=true --label koya.workdir=\\fs01\share\proj --opt type=cifs --opt device=//10.0.0.6/pub/a --opt o=addr=10.0.0.6,username=u,,1,domain=D,uid=1000,gid=1000,vers=3.0,ro,password=p,,w koya-base-proj-12345678-unc-2
+      偽の docker が rootless（「["name=rootless"]」を返す）のときは、o= の uid と gid がどちらも 0 になる。
+      ドメインが空のときは domain= の項目が無い
+  - id: AC-0010-12
+    requirement: REQ-0010-09
+    given: >-
+      Windows の koya で、AC-0010-11 と同じ条件で、偽の docker は volume ls -q --filter name=koya-base-proj-12345678-unc に
+      「koya-base-proj-12345678-unc」と「koya-base-proj-12345678-unc-2」を改行でつないで返す
+    when: >-
+      (a) 2 つ目の volume create が標準エラーに「mount error」と出して終了コード 1 で終わるとき、(b) 1 つ目の volume create が同じく失敗するとき、それぞれコンテナを作る
+    then: >-
+      (a) は、エラー「ネットワーク上のパス \\fs02\pub のボリュームを作れません: docker.exe volume: mount error」になり、
+      それに先立って volume ls -q --filter name=koya-base-proj-12345678-unc と volume rm -f koya-base-proj-12345678-unc と volume rm -f koya-base-proj-12345678-unc-2 が渡され、引数の先頭が rm の呼び出しと run は無い。
+      (b) は、エラー「ネットワーク上のパス \\fs01\share のボリュームを作れません: docker.exe volume: mount error」になり、それより後ろに volume ls も volume rm も run も渡されない
+  - id: AC-0010-13
+    requirement: REQ-0010-10
+    given: >-
+      Windows の koya で、AC-0010-11 と同じ条件
+    when: >-
+      コンテナの名前 koya-base-proj-12345678 でコンテナを作る
+    then: >-
+      作成の run の引数に、-v koya-base-proj-12345678-unc:/unc/fs01/share/proj:ro -w /unc/fs01/share/proj と、
+      利用者の -v の順に -v C:\src:/src -v koya-base-proj-12345678-unc-2:/a:ro,z が入り、
+      --label koya.workdir=\\fs01\share\proj と、--label koya.opts=<値> の <値> を ; で分けた中に v=C:\src:/src と v=\\fs02\pub\a:/a:ro,z がある
+  - id: AC-0010-14
+    requirement: REQ-0010-11
+    given: >-
+      Linux の koya で、作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman があり、作業ディレクトリのプロファイル base のコンテナ koya-base-proj-12345678 が exited で、
+      volume ls -q --filter name=koya-base-proj-12345678-unc に「koya-base-proj-12345678-unc-1」「koya-base-proj-12345678-uncx」「koya-base-proj-12345678-unc」を改行でつないで返す
+    when: >-
+      koya rm base を実行する。また、volume rm -f koya-base-proj-12345678-unc-1 が標準エラーに「in use」と出して終了コード 1 で終わるようにして実行する。
+      また、rm -f が失敗するようにして実行する。また、volume ls が終了コード 1 で終わるようにして実行する
+    then: >-
+      1 つ目は、rm -f koya-base-proj-12345678、volume ls -q --filter name=koya-base-proj-12345678-unc、volume rm -f koya-base-proj-12345678-unc-1、volume rm -f koya-base-proj-12345678-unc がこの順に渡され、
+      koya-base-proj-12345678-uncx は消されない。
+      2 つ目は、エラーの文が「ボリューム koya-base-proj-12345678-unc-1 を消せません: podman volume: in use」になり、volume rm -f koya-base-proj-12345678-unc は渡されない。
+      3 つ目は、volume ls が渡されない。
+      4 つ目は、volume rm が渡されず、コンテナを消すことは成功する
+  - id: AC-0010-15
+    requirement: REQ-0010-11
+    given: >-
+      コンテナを消す処理を、Windows コンテナ用のエンジン（偽物。渡された引数を記録する）で単体で検査する
+    when: >-
+      コンテナの名前 koya-base-proj-12345678 で消す（Windows コンテナの名前も同じ規則で決まり、win は付かない）
+    then: >-
+      偽のエンジンに rm -f koya-base-proj-12345678 だけが渡され、volume ls も volume rm も渡されない
+  - id: AC-0010-16
+    requirement: REQ-0010-12
+    given: >-
+      Linux の koya で、作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、ほかのコマンドは成功する
+    when: >-
+      koya run --rm --no-gpu base -- true を実行する。また、ユーザーの登録の exec -u 0 … koya-setup … が終了コード 1 で終わるようにして koya run --no-gpu base -- true を実行する
+    then: >-
+      1 つ目は、コマンドが終わったあとに、rm -f <使い捨ての名前> と volume ls -q --filter name=<使い捨ての名前>-unc が渡される（<使い捨ての名前> は FEAT-0005 の REQ-0005-01）。
+      2 つ目は、エラーで終わり、それに先立って rm -f <コンテナの名前> と volume ls -q --filter name=<コンテナの名前>-unc が渡される
+  - id: AC-0010-17
+    requirement: REQ-0010-07
+    given: >-
+      Windows の koya で、パスワードを 1 行読む関数を、コンソールの API（GetConsoleMode・SetConsoleMode）を差し替えて単体で検査する。GetConsoleMode は成功してモード 0x01F7 を返し、入力は「pw\r\n」
+    when: >-
+      (a) SetConsoleMode がどれも成功するとき、(b) 1 回目の SetConsoleMode が「アクセスが拒否されました。」の文のエラーで失敗するとき、(c) 2 回目（戻すとき）の SetConsoleMode だけが失敗するとき、それぞれ読む
+    then: >-
+      (a) は、SetConsoleMode が 0x01F3、0x01F7 の順に呼ばれ、pw を返す。
+      (b) は、入力を読まずに「アクセスが拒否されました。」で始まるエラーを返し、SetConsoleMode は 1 回だけ呼ばれる。
+      (c) は、エラーにならずに pw を返す
+  - id: AC-0010-18
+    requirement: REQ-0010-06
+    given: >-
+      AC-0010-09 と同じ条件で、パスワードの読み取りは、実際の読み取りの関数に入力「\r」（改行なしで終わる）を与えたもの（標準入力はコンソールでない）
+    when: >-
+      呼ぶ
+    then: >-
+      エラー「パスワードが空です」になる
+  - id: AC-0010-19
+    requirement: REQ-0010-05
+    given: >-
+      AC-0010-08 と同じ条件で、作業ディレクトリは \\fs01\share\proj、名前解決は fs01 に対して fe80::1 と ::1（IPv6 だけ）を返す。また、別に、名前解決が fs01 に対して OS の文「no such host」のエラーを返すものを用意する
+    when: >-
+      それぞれで呼ぶ
+    then: >-
+      1 つ目はエラー「サーバー fs01 の IPv4 アドレスが分かりません」、2 つ目は「サーバー fs01 の IP アドレスが分かりません: 」で始まり「no such host」を含むエラーになる。
+      どちらも、標準入力の検査より先にエラーになり（端末でなくても、端末のエラーにならない）、パスワードの読み取りは呼ばれない
+  - id: AC-0010-20
+    requirement: REQ-0010-02
+    given: >-
+      Linux の koya で、作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、コンテナは無く、ほかのコマンドは成功する
+    when: >-
+      koya run --no-gpu -v //fs01/share:/x base -- true を実行する
+    then: >-
+      共有フォルダーのエラーにならず、パスワードの問いも出ず、偽の podman に volume create は渡されず、作成の run の引数に -v //fs01/share:/x がそのまま入る
+  - id: AC-0010-21
+    requirement: REQ-0010-05
+    given: >-
+      AC-0010-08 と同じ条件（プロセスの中で動かす単体の検査。名前解決の処理〔Go の net.LookupIP〕を差し替える）で、作業ディレクトリは \\fs01\share\proj、標準入力は端末、パスワードの読み取りは「s3cret」を返す。
+      差し替えた名前解決は、fs01 に 10.0.0.5 を返し、呼ばれるたびに引数の名前を記録する
+    when: >-
+      -v に \\fs01\share\data:/d と \\fs01\other:/o を渡して呼ぶ
+    then: >-
+      名前解決は fs01 の引数で 3 回（作業ディレクトリ、-v の 1 つ目、-v の 2 つ目のそれぞれで 1 回）呼ばれる（同じサーバーでも、前の結果を使い回さない）。
+      パスワードの問いは「koya: \\fs01\share・\\fs01\other につなぐ CORP\taro のパスワード: 」で、作る 3 つのボリュームの o= は、どれも addr=10.0.0.5 で始まる

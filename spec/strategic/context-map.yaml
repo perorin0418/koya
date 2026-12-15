@@ -16,12 +16,14 @@ relations:
   # 隔離環境が、コンテナをどう作るか（パス・ユーザー・マウント・作成時の設定）を決めて渡し、
   # コンテナエンジンはそれを podman・docker・nerdctl・Windows 用 dockerd ごとの引数に移す。
   # エンジンごとの違い（UID の対応の引数、SELinux の :z、共有フォルダーの CIFS のボリュームを作れるか・作り方、DooD のソケットの場所）は、エンジンに閉じる。
-  # 目印（koya.managed・koya.profile・koya.workdir・koya.opts・koya.hash）はエンジンが記録し、次に入るときに読み戻して隔離環境に返す。
+  # 目印（koya.managed・koya.profile・koya.workdir・koya.opts・koya.hash・koya.oneshot）はエンジンが記録し、読み戻して koya のコンテナを見分ける（FLOW-0010）。
+  # koya run で入るときは koya.hash・koya.opts を比べる。koya attach は、あることと起動中であることを見るだけで、比べない。koya.oneshot は記録するだけ。
+  # DooD の結果（DoodResult）：隔離環境は中身を決めず、エンジンから受け取った DooD の結果をそのまま作成の要求に添えて渡す。ソケットの引数を組むのはエンジン（environment の INV-0005・engine の POL-0307・POL-0308）。
   - id: REL-0001
     upstream: environment
     downstream: engine
     pattern: conformist
-    carries: [ContainerSpec, WorkDir, ContainerUser, CreationOptions, ContentHash, WindowsBase, ContainerName, Labels, ContainerTarget]
+    carries: [ContainerSpec, WorkDir, ContainerUser, CreationOptions, ContentHash, WindowsBase, ContainerName, Labels, ContainerTarget, DoodResult]
   # プロファイルが、イメージの作り方（Dockerfile・ビルドの引数・目印）と、イメージの一覧・削除・掃除を頼み、エンジンが実行する。
   # koya build・koya image ls・koya image prune・koya profiles は、プロファイルが受け持つ。
   - id: REL-0002
@@ -30,27 +32,32 @@ relations:
     pattern: conformist
     carries: [BuildSpec, WindowsBase, ContentHash, Labels, ContainerTarget]
   # プロファイルが、イメージとその既定（永続ホーム・セッションを使うか）を差し出し、隔離環境がコンテナを作るのに使う。
-  # koya image rm は、コンテナとボリュームも消すので隔離環境が受け持ち、イメージの削除をプロファイルに頼む。
+  # koya image rm は、受け持ちを書き分ける。消すプロファイルの決め方（-a か名前か）とイメージの削除（やり直しを含む）はプロファイル（profile の POL-0104）、
+  # 消すプロファイルのコンテナの確認と削除（共有フォルダーのボリュームを含む）は隔離環境（environment の POL-0010）が行う。
   - id: REL-0003
     upstream: profile
     downstream: environment
     pattern: customer-supplier
     carries: [ContentHash, ProfileDefaults, WindowsBase]
   # 本体の更新が、新しい版のお知らせを差し出し、入口（隔離環境の表示層）が起動のたびに出す。
+  # 入口は、起動のたびに古い実行ファイルの片付けを本体の更新に頼み、version・self-update のサブコマンドを本体の更新の表示層に任せる（区切りをまたぐ値は運ばない）。
+  # 人が決めた：新しい版のお知らせは流れにしない。UpdateNotice は 1 行を表示するだけで、値を変換しないため。
   - id: REL-0004
     upstream: update
     downstream: environment
     pattern: open-host-service
     carries: [UpdateNotice]
-  # コンテナエンジンが、エンジンの性質（種類・rootless か・ホストのユーザーの UID を受けて判定した、コンテナの中で UID 0 として動かすか・共有フォルダーのボリュームを作れるか）と、
+  # コンテナエンジンが、エンジンの性質（エンジン（とホストのユーザー）で決まり、作るコンテナごとには変わらない事実：種類・rootless か・ホストのユーザーの UID を受けて判定した、コンテナの中で UID 0 として動かすか・共有フォルダーのボリュームを作れるか）と、
+  # DooD の結果（作るコンテナ 1 つについての結果で、作る前（ソケット・GID・nerdctl の置き場所・警告）と作った後（要るコマンドがあるか・案内するパッケージ）の 2 回に分けて差し出す）と、
   # inspect で読み戻したコンテナの状態と目印を差し出し、隔離環境がそれで判断する（作成の要求の向きは REL-0001）。
-  # environment と engine は、型を持つ側を上流とする両方向の関係にする（REL-0001 は environment の型 ContainerSpec、REL-0005 は engine の型 EngineTraits・ContainerState）。
+  # 人が決めた：DooD の結果は、作ったコンテナ 1 つについての結果で、エンジンの性質ではないため、DoodResult として分けて運ぶ。
+  # environment と engine は、型を持つ側を上流とする両方向の関係にする（REL-0001 は environment の型 ContainerSpec、REL-0005 は engine の型 EngineTraits・DoodResult・ContainerState）。
   # engine だけを上流にした片方向の関係にすると、隔離環境が決めた値（パス・ユーザー・作成時の設定）がエンジンへ進む流れ（FLOW-0001・0002・0004）を宣言できないため。
   - id: REL-0005
     upstream: engine
     downstream: environment
     pattern: open-host-service
-    carries: [EngineTraits, ContainerState, WorkDir, ContentHash, CreationOptions, ContainerUser]
+    carries: [EngineTraits, DoodResult, ContainerState, WorkDir, ContentHash, CreationOptions, ContainerUser, Labels]
   # コンテナエンジンが、読み戻したイメージの目印（koya.hash・koya.home・koya.session）とイメージの一覧を差し出し、プロファイルがそれで判断する（ビルドの要求の向きは REL-0002）。
   # profile と engine も、型を持つ側を上流とする両方向の関係にする（REL-0002 は profile の型 BuildSpec、REL-0006 は engine の型 ImageState）。
   # engine だけを上流にすると、プロファイルが決めた値（内容のハッシュ・ベースイメージ）がエンジンへ進む流れ（FLOW-0003）を宣言できないため。

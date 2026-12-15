@@ -1,0 +1,50 @@
+format: sdh/flow@1
+id: FLOW-0008
+title: DooD のソケットを渡し、コンテナの中に要るコマンドを確かめて案内する
+carries: DoodResult
+steps:
+  - context: environment
+    produces: ContainerSpec      # --dood（Linux コンテナだけ）で、コンテナを作るとき（--rm を含む）だけ、ソケットを探すようエンジンに頼む（environment の POL-0007）
+  - context: engine
+    via: REL-0001                # ソケット（nerdctl では名前空間・スナップショッター・置き場所・CNI・本体のパス・パスの前に付ける / も）を一度だけ探し、podman・docker で補助グループが要るときだけ（コンテナの中で UID 0 として動かすときと podman の rootless のときは調べない）、GID を調べる（engine の POL-0307・POL-0308）
+  - context: environment
+    via: REL-0005                # エンジンの種類と DooD の結果（ソケット・コンテナの中の場所・GID・nerdctl の置き場所・警告）を受け取り、作成の前に知らせと警告を出す（environment の POL-0007）
+  - context: engine
+    via: REL-0001                # --dood の作成の要求に DooD の結果を添えて作る（ソケットの引数はエンジンが組む）。作成の後の手順（ユーザーの登録 → nerdctl のスクリプト → dnf のキャッシュの設定。順番は environment の POL-0003）が終わってから、要るコマンドを確かめる
+  - context: environment
+    via: REL-0005                # DooD の結果（要るコマンドがあるか・案内するパッケージ）を受け取り、無ければ種類で選んだ案内の文を出す（environment の POL-0007）
+end_to_end:
+  - id: E2E-0022
+    statement: >-
+      --dood でコンテナを作ったとき（常駐・使い捨ての両方）は、作成（ユーザーの登録・nerdctl のスクリプト・dnf のキャッシュの設定）が終わった直後に 1 回だけ、コンテナの中に要るコマンドがあるかを、
+      -u・-i・-t を付けない exec <名前> sh -c <コマンド> で確かめる。exec が理由を問わず失敗したら無いとする。
+      無いときは、種類ごとに次のパッケージを案内する文を標準エラーに出す（作成は成功のまま続ける）。
+      (1) podman：command -v docker || command -v podman || command -v podman-remote を確かめ、podman-remote を案内する。
+      (2) docker（podman・nerdctl 以外の種類すべて）：同じコマンドを確かめ、docker-cli を案内する。
+      (3) nerdctl：-p でポートを公開するために command -v iptables を確かめ、iptables-nft を案内する（案内の文も nerdctl 用の別の文）
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。クライアントはイメージに入れないので、無ければ入れ方を知らせる
+  - id: E2E-0023
+    statement: >-
+      既存のコンテナに入るときは、--dood を付けていてもソケットを探さず、要るコマンドも確かめず、案内も出さない（DooD の結果は値が無い。作成時の設定のまま。environment の INV-0011）
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ソケットのマウントはコンテナを作るときにだけ効くため
+  - id: E2E-0025
+    statement: >-
+      ソケットは次のとおり渡す。
+      podman・docker（engine の POL-0307）：マウント元は、エンジン（POL-0307）が決めたソケットのパス（エンジンが動くマシンから見たパス。podman は info の RemoteSocket.Path、
+      docker は DOCKER_HOST か docker context inspect の値で決め、koya が Linux 以外で動くとき・値が空のとき・Docker Desktop のときは /var/run/docker.sock に固定する）。
+      コンテナの中の場所は、podman は /run/podman/podman.sock、docker は /var/run/docker.sock。DOCKER_HOST（podman なら CONTAINER_HOST も）をコンテナの中の場所に向ける。
+      補助グループは、コンテナの中で UID 0 として動かすときと、podman の rootless のときは付けず（GID も調べない）、それ以外は、ソケットの所有グループの GID を --group-add で付ける。
+      GID はエンジンが動くマシンで（ソケットをマウントした使い捨てのコンテナの stat で）調べ、調べられなければ GID を付けずに、作成の前に警告を出して、そのまま作成を続ける。
+      最後に --security-opt label=disable を付ける（nerdctl では付けない）。
+      nerdctl（engine の POL-0308）：ソケットのディレクトリ・/run/containerd・スナップショットの置き場所・データの置き場所・CNI の設定・CNI のプラグイン（読み取り専用）・nerdctl 本体（読み取り専用）を、
+      空のものと同じパスの 2 回目を飛ばして、エンジンが動くマシンと同じパスにマウントし、--privileged と 5 つの環境変数（CONTAINERD_ADDRESS・CONTAINERD_NAMESPACE・CONTAINERD_SNAPSHOTTER・CNI_PATH・NETCONFPATH）を付ける。
+      koya が Windows で動くとき（Rancher Desktop など）の nerdctl では、マウント元のパスの前に / を足して（// で始まるパスにして）渡し、エンジンが動くマシン（VM）のパスとして扱わせる。
+      nerdctl では、koya が動く OS によらず、補助グループを付けない（GID を調べない）
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ソケットはエンジンが動くマシン（VM のこともある）にあるので、ホストから stat しないため。rootless の podman ではソケットの持ち主がホストのユーザー自身のため。
+      Rancher Desktop の nerdctl.exe は / で始まるパスを Windows のパスとみなすため。nerdctl のソケットとデータは root のもので、補助グループでは開けないため

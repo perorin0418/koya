@@ -1,0 +1,701 @@
+format: sdh/feature@1
+id: FEAT-0001
+title: 入口（コマンドの振り分け・版・ヘルプ・詳細ログ・対象の選び方）
+requirements:
+  - id: REQ-0001-01
+    ears: >-
+      koya を引数なしで実行したとき（--verbose だけを付けたときを含む）、システムは全体の使い方（AC-0001-01 の文）を標準出力に出し、終了コード 0 で終わらなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [POL-0016]
+  - id: REQ-0001-02
+    ears: >-
+      コマンドラインの最初の -- より左に、ちょうど --verbose という引数があるとき、システムは、その引数をすべて取り除いた引数の第 1 引数でサブコマンドを選び、詳細ログを有効にしなければならない。
+      -- とそれより後ろの引数は、--verbose を含めて、そのまま残さなければならない。
+      環境変数 KOYA_VERBOSE が空でない（値は問わない）ときも、詳細ログを有効にしなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。どのコマンドのどこに書いてもよいようにするため、各コマンドのオプションとは別に扱う
+    touches:
+      context: environment
+      elements: [POL-0016]
+  - id: REQ-0001-03
+    ears: >-
+      第 1 引数が run・attach・ls・list・container・image・stop・rm・profiles・build・self-update・win のどれかのとき、システムはそのサブコマンドを実行しなければならない（list は ls と同じサブコマンド）。
+      第 1 引数がこれらと version・--version・help・-h・--help のどれでもないとき、システムは、エラー「"<第 1 引数>" というコマンドはありません（koya help で一覧を表示）」で終わらなければならない。
+      <第 1 引数> は Go の strconv.Quote の規則で二重引用符で囲む（" は \" に、\ は \\ にする。日本語など表示できる文字はそのまま残す。表示できない文字は、\a・\b・\f・\n・\r・\t・\v に当たるものはその形、ほかは 0x80 未満なら \xNN、0xFFFF 以下なら \uNNNN、それより大きければ \UNNNNNNNN の形にする。UTF-8 として読めないバイトは \xNN にする）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。起動のたびの新しい版のお知らせ（environment の POL-0011）と、古い実行ファイルの片付け（update の INV-0408）は、FEAT-0012（本体の更新と起動時のお知らせ）で書く
+    touches:
+      context: environment
+      elements: [POL-0016]
+  - id: REQ-0001-04
+    ears: >-
+      第 1 引数が version か --version のとき、システムは標準出力に「koya <版>」と改行を出し、終了コード 0 で終わらなければならない。
+      <版> は、ビルドのときに -ldflags "-X main.version=<値>" で埋め込んだ値が空でなければその値、
+      空なら Go のビルド情報の本体のモジュールの版（Main.Version）が空でも (devel) でもなければその値（go install …@v0.3.0 なら v0.3.0）、
+      どちらでもなければ dev とする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。本体の更新が比べる版（update の INV-0402）と同じ値を出す
+    touches:
+      context: update
+      elements: [INV-0402]
+  - id: REQ-0001-05
+    ears: >-
+      第 1 引数が help・-h・--help のどれかのとき、システムは、第 2 引数が run なら koya run の使い方（AC-0001-06）、config なら設定ファイルの説明（AC-0001-07）、
+      win なら Windows コンテナの説明（AC-0001-08）、container なら koya container の使い方（AC-0001-09）、image なら koya image の使い方（AC-0001-10）、
+      それ以外（第 2 引数が無いときを含む）なら全体の使い方（AC-0001-01）を標準出力に出し、終了コード 0 で終わらなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [POL-0016]
+  - id: REQ-0001-06
+    ears: >-
+      エラーで終わるとき（REQ-0001-03 の知らないサブコマンドのエラーを含む）、システムは標準エラーに「koya: <エラーの文>」と改行を出し、終了コード 1 で終わらなければならない。
+      ただし、次の場合は、標準エラーに何も出さずに、決めた終了コードで終わらなければならない。
+      (1) 使い捨てのコンテナ（koya run --rm）に入ったエンジンの exec の子プロセスが 0 以外の終了コードで終わったとき（コンテナの中のコマンドの終了コードのほか、エンジン自身の失敗も含む）：その終了コード（シグナルで終わったときは、Go の ExitCode が -1 を返し、os.Exit(-1) になるので、Linux・macOS では 255）。exec を起動できなかったときは当たらず、REQ-0001-10 の (3) の文で「koya: <エラーの文>」と終了コード 1 になる。
+      (2) Windows の koya で、常駐のコンテナに入ったコマンド（子のプロセス。engine の POL-0316）が終わったとき：その終了コード（0 を含む）。起動できなかったときは当たらず、REQ-0001-10 の (3) の文で「koya: <エラーの文>」と終了コード 1 になる。
+      (3) 各サブコマンドのオプションでヘルプを求めたとき（REQ-0001-07 の -h・-help・--h・--help）：0。
+      Linux・macOS の koya で常駐のコンテナに入るときは、koya のプロセスがエンジンのコマンドに置き換わるので、終了コードはエンジンのコマンドのものになる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [POL-0016]
+  - id: REQ-0001-07
+    ears: >-
+      各サブコマンドのオプションを読むとき、システムは、Go の標準の flag パッケージと同じ規則で読まなければならない（- と -- のどちらで始めてもよい。値は「-名前 値」か「-名前=値」。真偽のオプションは「-名前」か「-名前=<真偽値>」で、<真偽値> は Go の strconv.ParseBool が読むもの（1・t・T・TRUE・true・True・0・f・F・FALSE・false・False。-名前=true・-名前=false はその例）。真偽のオプションは「-名前 値」の形では値を取らない）。
+      オプションと位置引数は混ぜて書けなければならない。位置引数を 1 つ読んだら、それより後ろをまたオプションとして読む。
+      -- を読んだら、-- は捨て、その直後の 1 つを位置引数とし、それより後ろをまたオプションとして読む（koya run は、最初の -- でコマンドラインを分け、左側だけをオプションとして読むので当たらない）。
+      container・image・win は、2 つ目の引数を、- で始まっていてもそのまま 2 段目のサブコマンドの名前として取り、オプションはそれより後ろだけを読む（REQ-0001-13〜15。koya image --win --linux ls は、--win という名前の知らない 2 段目のサブコマンドのエラーになる）。
+      -h・-help・--h・--help を読んだとき、システムは、そのサブコマンドの使い方を標準出力に出し、終了コード 0 で終わらなければならない。
+      それ以外で読めないとき、システムは、エラー「<flag パッケージのエラーの文>」、空行、そのサブコマンドの使い方を、この順でつないだ文で終わらなければならない（--verbose=true のように、ちょうど --verbose でないものは REQ-0001-02 で取り除かれないので、ここで「flag provided but not defined: -verbose」になる）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。すべてのサブコマンド（environment が受け持つ run・attach・ls・container・stop・rm・image rm、profile が受け持つ profiles・build・image ls・image prune、update が受け持つ self-update、engine が受け持つ win）に共通の読み方で、入口（environment の表示層）が受け持つ
+    touches:
+      context: environment
+      elements: [POL-0016]
+  - id: REQ-0001-08
+    ears: >-
+      詳細ログが有効なとき、システムは、エンジンに出すコマンドごとに、標準エラーへ「koya: [詳細] 」で始まる行を次のとおり出さなければならない。
+      (1) 出力を受け取るコマンド、終わったかだけを見るコマンド、標準入出力をつないで実行するコマンド（REQ-0001-10 の (1)・(2)）は、実行を始めるときに「実行: <コマンドライン>」、実行中は始めてから 10 秒ごとに「実行中（<経過> 経過）: <コマンドライン>」（<経過> は秒に丸める）、
+      終わって成功なら「完了（<経過>）」、失敗なら「失敗（<経過>）: <エラーの文>」（<経過> はミリ秒に丸める）。
+      失敗の行の <エラーの文> は、出力を受け取るコマンドと終わったかだけを見るコマンドでは REQ-0001-10 の (1) の文、標準入出力をつないで実行するコマンドでは直す前の実行の失敗の文（例：exit status 1。「…に失敗しました」は付かない）。
+      (2) 使い捨てのコンテナに入るコマンド（子のプロセスとして作るもの）は、作った時点で「実行: <コマンドライン>」だけ。
+      (3) 常駐のコンテナに入るコマンド（Linux・macOS ではプロセスを置き換え、Windows では子のプロセスとして動かすもの）は「実行（ここからはコンテナの中）: <コマンドライン>」だけ。
+      <経過> は Go の time.Duration の String の書き方（例：10s、1m0s、1.234s、12ms。小数の末尾の 0 は落とすので、12.010 秒は 12.01s、12.000 秒は 12s）にする。
+      詳細ログが無効なときは、何も出さず、10 秒ごとの表示もしない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。どのコマンドで止まっているかを分かるようにするため、終わらないコマンドは 10 秒ごとに知らせる
+    touches:
+      context: engine
+      elements: [POL-0311, POL-0316]
+  - id: REQ-0001-09
+    ears: >-
+      詳細ログの <コマンドライン> を作るとき、システムは、実行ファイルのパスのファイル名の部分（その OS のパスの区切りで分けた最後の部分）に続けて、先頭に付ける引数（Windows コンテナ用のエンジン（FEAT-0011 の REQ-0011-01）の -H npipe:////./pipe/koya_docker）を含む全引数を、1 つずつ次の順に直して、空白 1 つでつながなければならない。
+      (1) 引数に password= が含まれれば、最初の password= より後ろを *** に置き換える（「…password=***」になる）。
+      (2) (1) で直した引数が改行を含むか 200 バイトを超えれば「<N 文字の引数>」にする（N はバイト数）。
+      (3) (2) に当たらず、空か、空白・タブ・"・' のどれかを含む引数は、REQ-0001-03 と同じ strconv.Quote の規則で二重引用符で囲む（" は \" に、\ は \\ にする。日本語など表示できる文字はそのまま残す。表示できない文字は、\a・\b・\f・\n・\r・\t・\v に当たるものはその形、ほかは 0x80 未満なら \xNN、0xFFFF 以下なら \uNNNN、それより大きければ \UNNNNNNNN の形にする。UTF-8 として読めないバイトは \xNN にする）。
+      (4) どれにも当たらなければ、そのまま
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。共有フォルダーのパスワードを画面に出さないため、CIFS の o= では password を最後に置く（engine の INV-0307）
+    touches:
+      context: engine
+      elements: [POL-0311, INV-0307]
+  - id: REQ-0001-10
+    ears: >-
+      エンジンへのコマンドが失敗したとき、システムは、エラーの文を次のとおりにしなければならない。
+      (1) 出力を受け取るコマンドと、終わったかだけを見るコマンドは「<実行ファイルのファイル名> <先頭に付ける引数を除いた最初の引数>: <標準エラーの前後の空白を strings.TrimSpace で除いたもの>」。標準エラーが空なら、標準エラーの代わりに、実行の失敗の文（Go の exec の文。例：exit status 1）。
+      (2) 標準入出力をつないで実行するコマンド（ビルド・取得など、エンジンの出力を利用者に見せるもの）は「<実行ファイルのファイル名> <先頭に付ける引数を除いた最初の引数> に失敗しました: <実行の失敗の文>」。
+      (3) 常駐のコンテナに入るコマンドと、使い捨てのコンテナに入るコマンドを起動できなかったときは、Go が返すエラーの文をそのまま使う。
+      <実行ファイルのファイル名> は、その OS のパスの区切りで分けた最後の部分。
+      (2) のコマンドの標準出力は、koya の出力と混ざらないよう、標準エラーへ流さなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: engine
+      elements: [POL-0311]
+  - id: REQ-0001-11
+    ears: >-
+      --win と --linux を受け付けるサブコマンド（run・attach・ls・stop・rm・container・image・profiles・build）で、両方を付けたとき、システムはエラー「--win と --linux は同時に指定できません」で終わらなければならない。
+      確かめるのは、オプションを読み終えたらすぐ（ほかのエラーに先立って）とする。ただし run と attach は、ほかの検査との順をそれぞれの機能仕様で決める（run は FEAT-0004 の REQ-0004-06。environment の POL-0012・POL-0015。attach は FEAT-0006 の REQ-0006-11）。
+      どちらも付けないとき、システムは Linux コンテナを対象にしなければならない（全体の使い方の文は、旧版のまま attach を挙げない）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。profile が受け持つ profiles・build・image ls・image prune も、environment の POL-0012 と同じ規則で選ぶ
+    touches:
+      context: environment
+      elements: [POL-0012]
+  - id: REQ-0001-12
+    ears: >-
+      Linux コンテナを対象にするサブコマンドでエンジンを探すとき、システムは、環境変数 KOYA_RUNTIME が空でなければその値 1 つだけを、空なら podman、docker、nerdctl の順を候補にして、PATH から最初に見つかったものを使わなければならない（値に / を含むときは、PATH を探さずにそのパスを見る。Go の exec.LookPath の規則）。
+      エンジンの種類は、候補の名前のファイル名の部分が podman を含めば podman、そうでなく nerdctl を含めば nerdctl、それ以外は docker とする。
+      見つけたらすぐに、rootless かを 1 回だけ判定する（podman は info --format {{.Host.Security.Rootless}}、docker・nerdctl は info --format {{json .SecurityOptions}}。engine の POL-0314）。このコマンドも詳細ログに出る。
+      KOYA_RUNTIME を指定して見つからないとき、システムはエラー「KOYA_RUNTIME=<値> が見つかりません」で終わらなければならない。
+      KOYA_RUNTIME が空でどれも見つからないとき、システムはエラー「podman・docker・nerdctl のどれも見つかりません。どれかをインストールしてください」で終わらなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: engine
+      elements: [POL-0312, POL-0313, POL-0314]
+  - id: REQ-0001-13
+    ears: >-
+      サブコマンドが container のとき、システムは 2 つ目の引数で次のとおり振り分けなければならない。
+      2 つ目の引数が無いか、help・-h・--help なら、koya container の使い方（AC-0001-09）を標準出力に出して終了コード 0 で終わる。
+      ls か list なら koya ls、stop なら koya stop、rm なら koya rm を、3 つ目からの引数で実行する。
+      それ以外なら、エラー「koya container <2 つ目の引数> というコマンドはありません」、空行、koya container の使い方を、この順でつないだ文で終わる（<2 つ目の引数> は引用符で囲まない）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [POL-0016]
+  - id: REQ-0001-14
+    ears: >-
+      サブコマンドが image のとき、システムは次のとおりにしなければならない。
+      2 つ目の引数が無ければ、koya image の使い方（AC-0001-10）を標準出力に出して終了コード 0 で終わる。
+      2 つ目の引数があれば、2 つ目の引数で振り分けるのに先立って、3 つ目からの引数を、オプション --win・--linux・-f・-a（どれも真偽）として REQ-0001-07 の規則で読み（ヘルプを求めたとき・読めないときの使い方は koya image の使い方）、
+      --win と --linux の両方があれば REQ-0001-11 のエラーで終わる。
+      そのうえで、2 つ目の引数が ls か list なら image ls、rm なら image rm、prune なら image prune を実行し（それぞれの中身は FEAT-0003）、
+      help・-h・--help なら koya image の使い方を標準出力に出して終了コード 0 で終わる。
+      それ以外なら、エラー「koya image <2 つ目の引数> というコマンドはありません」、空行、koya image の使い方を、この順でつないだ文で終わる（<2 つ目の引数> は引用符で囲まない）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。image rm は environment、image ls・image prune は profile が受け持つが、2 つ目の引数の振り分けは入口が行う（POL-0016）
+    touches:
+      context: environment
+      elements: [POL-0016, POL-0012]
+  - id: REQ-0001-15
+    ears: >-
+      サブコマンドが win のとき、システムは次のとおりにしなければならない。
+      2 つ目の引数が無ければ、Windows コンテナの説明（AC-0001-08）を標準出力に出して終了コード 0 で終わる。
+      2 つ目の引数があれば、3 つ目からの引数を、オプション --log <ファイル>・--user <名前>（どちらも値を取る）として REQ-0001-07 の規則で読み（ヘルプを求めたとき・読めないときの使い方は Windows コンテナの説明）、
+      位置引数が 1 つでもあれば、Windows コンテナの説明の文そのものをエラーの文にして終わる。
+      --log が空でなければ、すでにあるそのファイルを追記で開き（無ければ作らない。開けなければ、Go の os.OpenFile のエラーの文で終わる）、
+      koya の標準エラーをそのファイルに向け、エラーで終わるときは「koya: <エラーの文>」と改行をそのファイルに書く（終了コードは 1。main が出す「koya: <エラーの文>」は、閉じたファイルに向かうので、どこにも出ない）。ファイルに向かうのは、koya が標準エラーに出すメッセージと、標準入出力をつないで実行するエンジンのコマンド（REQ-0001-10 の (2)）の標準出力と標準エラーである。向け先が変わらないのは詳細ログ（REQ-0001-08）の行だけで、起動したときの標準エラーに出す。
+      そのうえで、2 つ目の引数が status・setup・uninstall・_install・_start・_uninstall なら、それを実行する（中身は FEAT-0011）。
+      それ以外なら、エラー「koya win <2 つ目の引数> というコマンドはありません（koya help win）」で終わる（help・-h・--help もここに当たる。<2 つ目の引数> は引用符で囲まない）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。--log は、koya が Windows コンテナ用のデーモンを管理者権限で扱うために自分自身を実行するとき、呼び出し元の koya に出力を見せるためのもの（engine の INV-0311）
+    touches:
+      context: environment
+      elements: [POL-0016]
+acceptance:
+  - id: AC-0001-01
+    requirement: REQ-0001-01
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya を引数なしで実行する。また、koya --verbose を実行する
+    then: |
+      どちらも、標準出力に次の文がそのまま出て（末尾は改行 1 つ）、終了コードは 0 である。標準エラーには何も出ない。
+        koya - カレントディレクトリをマウントした用途別の隔離コンテナ
+
+        使い方:
+          koya run [プロファイル] [オプション] [-- コマンド...]   環境に入る / コマンドを実行する
+          koya attach [--win] [プロファイル] [セッション]   セッションにつなぎ直す
+          koya ls [-a]                   このディレクトリのコンテナとセッションの一覧（-a で全ディレクトリ）
+          koya stop [プロファイル]        停止する（省略時はこのディレクトリの全プロファイル）
+          koya rm [-f] [プロファイル]     削除する（省略時はこのディレクトリの全プロファイル）
+          koya container <ls|stop|rm>    上の ls・stop・rm と同じ（koya ls は koya container ls の略）
+          koya image ls                  koya のイメージの一覧
+          koya image rm [-f] <プロファイル...|-a>   イメージを消す（次に使うときにビルドし直す）
+          koya image prune               ビルドし直して古くなったイメージを消す
+          koya profiles                  使えるプロファイルの一覧
+          koya build [--no-cache] [プロファイル...]   イメージをビルドし直す（省略時は全プロファイル。
+                                         --no-cache でキャッシュを使わず、親プロファイルも含めて作り直す）
+          koya self-update [--check]     koya 本体を最新版に更新する（--check は確認だけ）
+          koya win <status|setup|uninstall>   Windows コンテナ用のデーモンを管理する（Windows のみ）
+          koya version                   バージョンを表示する
+          koya help [コマンド]            ヘルプを表示する
+
+        どのコマンドにも --verbose を付けられます。ランタイム（podman / docker / nerdctl）に渡すコマンドと、
+        かかった時間・結果を表示します。終わらないコマンドは 10 秒ごとに「実行中」と表示します。
+
+        プロファイルを省略したときは、上の階層へたどって見つかる .koya ファイル、
+        環境変数 KOYA_PROFILE、base の順に決めます。
+
+        run・ls・stop・rm・container・image・profiles・build は、--linux（Linux コンテナ。省略時の既定）か
+        --win（Windows コンテナ。Windows のみ。koya help win）で対象を選びます。
+
+        環境変数:
+          KOYA_RUNTIME   使うランタイム（podman / docker / nerdctl）。既定は podman → docker → nerdctl の順に自動検出
+          KOYA_PROFILE   既定のプロファイル
+          KOYA_NO_UPDATE_CHECK  設定すると、起動時に新しい版を確かめない
+          KOYA_VERBOSE   設定すると、--verbose と同じく詳細ログを表示する
+  - id: AC-0001-02
+    requirement: REQ-0001-02
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録して成功する偽の podman がある。環境変数 KOYA_VERBOSE は空である。
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定ファイルを読まず、本物の ~/.local・~/.cache に書かない）
+    when: >-
+      koya --verbose profiles --verbose を実行する。また、koya run --verbose base -- echo --verbose を実行する
+    then: >-
+      どちらも詳細ログが有効になる（標準エラーに「koya: [詳細] 」で始まる行が出る）。
+      1 つ目は profiles サブコマンドとして動き、profiles には --verbose が渡らない。
+      2 つ目は、コンテナの中で実行するコマンドが echo --verbose（-- の後ろの --verbose が残る）である
+  - id: AC-0001-03
+    requirement: REQ-0001-02
+    given: >-
+      環境変数 KOYA_VERBOSE が 0 である（空でない）。PATH に偽の podman がある
+    when: >-
+      koya profiles を実行する
+    then: >-
+      詳細ログが有効になり、標準エラーに「koya: [詳細] 実行: 」で始まる行が出る
+  - id: AC-0001-04
+    requirement: REQ-0001-03
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya foo を実行する。また、koya 'a b' を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: "foo" というコマンドはありません（koya help で一覧を表示）」と出て、終了コードは 1 である。
+      2 つ目は「koya: "a b" というコマンドはありません（koya help で一覧を表示）」と出て、終了コードは 1 である
+  - id: AC-0001-05
+    requirement: REQ-0001-04
+    given: >-
+      -ldflags "-X main.version=v1.2.3" でビルドした koya と、埋め込まずに -buildvcs=false を付けて go build でビルドした koya（ビルド情報の版が (devel)）がある
+    when: >-
+      それぞれで koya version と koya --version を実行する
+    then: >-
+      埋め込んだ koya はどちらも標準出力に「koya v1.2.3」と改行が出る。
+      埋め込まずにビルドした koya はどちらも「koya dev」と改行が出る。
+      どれも終了コードは 0 である
+  - id: AC-0001-06
+    requirement: REQ-0001-05
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya help run を実行する。また、koya -h run と koya --help run を実行する
+    then: |
+      どれも、標準出力に次の文がそのまま出て（末尾は改行 1 つ）、終了コードは 0 である。
+        使い方: koya run [プロファイル] [オプション] [-- コマンド...]
+
+        カレントディレクトリをマウントしたコンテナに入ります。なければ作ります。
+        -- の後ろにコマンドを書くと、シェルに入らずにそのコマンドだけ実行します。
+
+        オプション（コンテナを作るときだけ効きます）:
+          --net <モード>   ネットワーク（none で切断）
+          --ro             カレントディレクトリを読み取り専用でマウントする
+          -e KEY=VAL       環境変数（複数可）
+          -p HOST:CTR      ポートを公開する（複数可）
+          -v SRC:DST       追加でマウントする（複数可）。Windows では SRC にネットワーク上のパス（\\server\share\...）も書ける
+                           （CIFS でつなぐ。DST を省くと /unc/<サーバー>/<共有>/...。docker の Linux コンテナのみ）
+          --home           永続ホームを使う（ホストのディレクトリをホームにマウントする）
+          --no-home        永続ホームを使わない（設定やプロファイルで有効でも）
+          --home-scope S   永続ホームの単位: shared（プロファイルごと）/ project（プロジェクトごと）
+          --gpu            GPU を必ず使う（見つからなければエラー）
+          --no-gpu         GPU を使わない
+                           どちらもなければ、GPU（/dev/kfd、/dev/dri）があれば自動で使う（Linux のみ）
+          --dood           ホストのランタイム（docker / podman / nerdctl）をコンテナ内から使えるようにする
+                           （DooD: Docker-outside-of-Docker。中から作ったコンテナはホストの上で動く）。
+                           どれかを自動で判断し、API のソケットのマウントと DOCKER_HOST などの設定をする。
+                           nerdctl では、コンテナを特権で動かし、ランタイムが動くマシンの nerdctl をコンテナ内に置く。
+                           ホストのコンテナをすべて操作できるようになるので、隔離は弱まる（Linux コンテナのみ。rootless の nerdctl では使えない）
+          --pkg-cache      パッケージのキャッシュを使う（既定。Linux コンテナのみ）
+          --no-pkg-cache   パッケージのキャッシュを使わない
+                           uv・pip・npm・Go・dnf などのパッケージのキャッシュを、プロファイルごとに全プロジェクトで共有する
+                           （<pkg-cache.linux.dir>/<プロファイル>/ を /var/cache/koya にマウントする）
+
+        そのほかのオプション:
+          --session[=名前] セッションの中で動かす。端末が切れても動き続け、同じコマンドか
+                           koya attach でつなぎ直せる（名前の既定はコマンド名、なければ shell）。
+                           プロファイルに LABEL koya.session="true" があれば、付けなくても有効
+          --no-session     セッションを使わない（プロファイルで有効でも）
+          --rm             使い捨て: 新しいコンテナで実行し、終了したら削除する
+          --linux          Linux コンテナで動かす（既定）
+          --win            Windows コンテナで動かす（Windows のみ。koya help win）
+
+        コンテナ内では koya を実行したユーザー（同じ名前・UID・ホームのパス）で動きます。
+        Windows でネットワーク上のパス（\\server\share\...）にいるときは、コンテナを作るときにパスワードをたずね、
+        CIFS でつないで /unc/<サーバー>/<共有>/... にマウントします（docker の Linux コンテナのみ）。
+        永続ホームの置き場所などは ~/.config/koya/config で設定します（koya help config）。
+  - id: AC-0001-07
+    requirement: REQ-0001-05
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya help config を実行する
+    then: |
+      標準出力に次の文がそのまま出て（末尾は改行 1 つ）、終了コードは 0 である。
+        設定ファイル: ~/.config/koya/config（$XDG_CONFIG_HOME/koya/config、Windows は %APPDATA%\koya\config）
+
+        「キー = 値」の形で書きます。# 以降はコメントです。
+
+          home.linux.dir = /mnt/pool/koya-home   永続ホームの置き場所（既定: ~/.local/share/koya/home）
+                                               旧名の home.dir も同じ意味で読みます
+          home.win.dir   = C:\koya\home-win      --win（Windows コンテナ）の永続ホームの置き場所
+                                               （既定: <home.linux.dir>-win）
+          home.enable = claude, python        既定で永続ホームを使うプロファイル（all で全部）
+          home.scope  = shared                shared: プロファイルごとに1つ（全プロジェクトで共有）
+                                              project: プロジェクトごとに分ける
+          gpu         = auto                  auto: GPU があれば使う（既定）/ on: 必ず使う / off: 使わない
+          pkg-cache   = on                    on: パッケージのキャッシュを使う（既定）/ off: 使わない
+          pkg-cache.linux.dir = /mnt/pool/koya-pkg-cache  パッケージのキャッシュの置き場所。<ここ>/<プロファイル>/ をマウントする
+                                               （既定: ~/.cache/koya/pkg-cache）
+
+        永続ホームを使うかどうかは、--home / --no-home、home.enable、
+        プロファイルの LABEL koya.home="true" の順に決まります。
+        GPU を使うかどうかは、--gpu / --no-gpu、gpu の順に決まります（Linux のホストの Linux コンテナのみ）。
+        パッケージのキャッシュを使うかどうかは、--pkg-cache / --no-pkg-cache、pkg-cache の順に決まります（Linux コンテナのみ）。
+  - id: AC-0001-08
+    requirement: REQ-0001-05
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya help win を実行する
+    then: |
+      標準出力に次の文がそのまま出て（末尾は改行 1 つ）、終了コードは 0 である。
+        使い方: koya run --win [プロファイル] [オプション] [-- コマンド...]
+               koya win <status|setup|uninstall>
+
+        --win を付けると、Linux コンテナの代わりに Windows コンテナ（プロセス分離）で動かします。
+        VM を挟まないので、カレントディレクトリのファイルをネイティブに近い速さで読み書きできます。
+        Windows 版の koya でだけ使えます（WSL の中の koya からは使えません）。
+
+          - koya 専用のデーモン（Docker の静的バイナリの dockerd.exe）を使います。初めて使うときに自動で
+            取ってきて（SHA-256 を照合）、Windows サービス koya-docker として登録します。管理者権限の確認が出ます。
+            Rancher Desktop・Docker Desktop のデーモンとは別に動き、ぶつかりません。
+          - Windows の「コンテナー」機能が必要です（有効でなければ、有効にする手順を表示します）。
+          - プロファイルは Windows 用の別系統です（同梱: base・node・python・dotnet・claude。
+            ユーザー定義: %APPDATA%\koya\profiles-win\<名前>\Dockerfile）。
+            ベースイメージ（windows/server）のタグはホストのビルドに合わせて自動で選び、ビルド引数 BASE_TAG で渡します。
+          - カレントディレクトリは、C: ならそのままのパス、ほかのドライブなら C:\mnt\<ドライブ>\... にマウントします。
+          - ユーザーは ContainerAdministrator です。
+          - --session・koya attach --win は、tmux の代わりに psmux（base に同梱）を使います。
+          - 永続ホーム（--home）は C:\Users\<ホストのユーザー名> にマウントし、USERPROFILE・HOME・APPDATA・
+            LOCALAPPDATA とユーザーのフォルダの設定をそこに向けます。置き場所は設定の home.win.dir
+            （既定 <home.linux.dir>-win、つまり %LOCALAPPDATA%\koya\home-win）。Windows の API でホームそのものをたずねるツールや、
+            レジストリ（HKCU）に書かれる設定は残りません。
+          - プロファイルを省略したときは、環境変数 KOYA_WIN_PROFILE、なければ base です（.koya は見ません）。
+
+        koya win status      デーモンとホストの状態を表示する
+        koya win setup       デーモンを入れて起動する（koya run --win でも自動で行います）
+        koya win uninstall   サービスの登録を外し、dockerd.exe などを消す（イメージとコンテナは残します）
+
+        環境変数:
+          KOYA_WIN_PROFILE    --win のときの既定のプロファイル
+          KOYA_WIN_BASE_TAG   ベースイメージのタグを指定する（ltsc2022 など）
+          KOYA_WIN_ISOLATION  分離の方式を指定する（process / hyperv）
+  - id: AC-0001-09
+    requirement: REQ-0001-05
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya help container を実行する
+    then: |
+      標準出力に次の文がそのまま出て（末尾は改行 1 つ）、終了コードは 0 である。
+        使い方: koya container <ls|stop|rm> [オプション] [プロファイル...]
+
+          koya container ls [-a]          コンテナとセッションの一覧（koya ls と同じ）
+          koya container stop [プロファイル...]  停止する（koya stop と同じ）
+          koya container rm [-f] [プロファイル...]  削除する（koya rm と同じ）
+
+        どれも --linux（既定）か --win で対象を選びます。
+  - id: AC-0001-10
+    requirement: REQ-0001-05
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya help image を実行する
+    then: |
+      標準出力に次の文がそのまま出て（末尾は改行 1 つ）、終了コードは 0 である。
+        使い方: koya image <ls|rm|prune> [--linux | --win] [オプション]
+
+          koya image ls                       koya のイメージの一覧（--win ではベースイメージも含めて全部）
+          koya image rm [-f] <プロファイル...>   プロファイルのイメージを消す（次に使うときにビルドし直す）
+          koya image rm [-f] -a               koya のイメージを全部消す
+          koya image prune                    ビルドし直して古くなったイメージを消す
+                                              （--win では、今のホストで使わないベースイメージも消す）
+
+          -f   そのイメージのコンテナがあれば、コンテナごと消す（全ディレクトリが対象）
+  - id: AC-0001-11
+    requirement: REQ-0001-05
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya help を実行する。また、koya help foo、koya -h、koya --help を実行する
+    then: >-
+      どれも、標準出力に AC-0001-01 の全体の使い方がそのまま出て、終了コードは 0 である
+  - id: AC-0001-12
+    requirement: REQ-0001-06
+    given: >-
+      作業ディレクトリはホームでも最上位（/）でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済み（image inspect が今のハッシュを返す）で、
+      コンテナに入る exec（最後の引数が false のもの）だけが終了コード 3 で終わり、ほかのコマンド（ユーザーの登録の exec -u 0 を含む）は成功する。
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定ファイルを読まず、本物の ~/.local・~/.cache に書かない）
+    when: >-
+      koya run --rm --no-gpu base -- false を実行する（使い捨てのコンテナの中のコマンドの終了コードを引き継ぐ場合）。また、koya stop -h を実行する
+    then: >-
+      1 つ目は、標準エラーに REQ-0001-06 の形のエラーの行（「koya: <エラーの文>」）を出さずに、終了コード 3 で終わる。
+      2 つ目は、標準エラーに何も出さず、終了コード 0 で終わる
+  - id: AC-0001-13
+    requirement: REQ-0001-07
+    given: >-
+      PATH に偽の podman がある
+    when: >-
+      koya ls -x を実行する
+    then: |
+      標準エラーに次の文が出て、終了コードは 1 である（1 行目は flag パッケージのエラーの文、2 行目は空行、3 行目からは koya ls の使い方）。
+        koya: flag provided but not defined: -x
+
+        使い方: koya ls [-a] [--linux | --win]
+
+          -a        全ディレクトリのコンテナを表示する
+          --linux   Linux コンテナを表示する（既定）
+          --win     Windows コンテナを表示する
+
+      （最後の行の後に、使い方の末尾の改行と、エラーの行の改行の 2 つが続く）
+  - id: AC-0001-14
+    requirement: REQ-0001-07
+    given: >-
+      PATH に偽の podman がある
+    when: >-
+      koya ls -h、koya ls -help、koya ls --h、koya ls --help をそれぞれ実行する
+    then: >-
+      どれも、標準出力に koya ls の使い方（AC-0001-13 の 3 行目からと同じ）がそのまま出て、終了コードは 0 である
+  - id: AC-0001-27
+    requirement: REQ-0001-07
+    given: >-
+      PATH に偽の podman がある
+    when: >-
+      koya ls --verbose=true を実行する
+    then: >-
+      --verbose=true は取り除かれず、標準エラーに「koya: flag provided but not defined: -verbose」、空行、koya ls の使い方が出て、終了コードは 1 である
+  - id: AC-0001-15
+    requirement: REQ-0001-07
+    given: >-
+      PATH に、渡された引数を記録する偽の podman があり、ps -a -q --filter … にはコンテナ 1 つの ID を返し、
+      その container inspect には、作業ディレクトリが今のディレクトリ、プロファイルが web、状態が exited のコンテナを返す
+    when: >-
+      koya rm web -f と koya rm -f web をそれぞれ実行する。また、koya rm -- -f web を実行する
+    then: >-
+      1 つ目と 2 つ目は、どちらも -f を付けたものとして、プロファイル web のコンテナに rm -f を出す（位置引数の後ろのオプションも読む）。
+      3 つ目は、-- を捨て、-f と web をどちらも位置引数（プロファイル名）として扱い、-f のオプションは付かない。
+      プロファイル -f のコンテナが無いので、標準エラーに「koya: このディレクトリに -f のコンテナはありません」と出て、終了コードは 1 である（rm は出さない）
+  - id: AC-0001-16
+    requirement: REQ-0001-08
+    given: >-
+      詳細ログが有効である。詳細ログの 10 秒ごとの表示の間隔を、テストの中で 10 秒のまま使う。実行に 12 秒かかってから成功するエンジンのコマンドと、0.1 秒で終了コード 1 で終わり標準エラーに「boom」と出すエンジンのコマンドがある（実行ファイルは、一時ディレクトリの <dir>/podman に置いた偽のエンジン）
+    when: >-
+      1 つ目を出力を受け取る形で image inspect web として実行し、2 つ目を出力を受け取る形で ps -a として実行する
+    then: >-
+      1 つ目では、標準エラーに「koya: [詳細] 実行: podman image inspect web」、始めて 10 秒後に「koya: [詳細] 実行中（10s 経過）: podman image inspect web」、
+      終わったときに正規表現「koya: \[詳細\] 完了（12(\.\d{1,3})?s）」に合う行が、この順に出る。
+      2 つ目では「koya: [詳細] 実行: podman ps -a」と、正規表現「koya: \[詳細\] 失敗（\d+(\.\d{1,3})?ms）: podman ps: boom」に合う行が出る
+  - id: AC-0001-28
+    requirement: REQ-0001-08
+    given: >-
+      詳細ログが有効である。実行ファイルが一時ディレクトリの <dir>/podman に置いた偽のエンジンで、build では終了コード 1 で終わる
+    when: >-
+      build -t localhost/koya/base:latest . を標準入出力をつなぐ形で実行する
+    then: >-
+      標準エラーに「koya: [詳細] 実行: podman build -t localhost/koya/base:latest .」と、正規表現「koya: \[詳細\] 失敗（[^）]+）: exit status 1」に合う行が出る（「に失敗しました」は付かない）。
+      返るエラーの文は「podman build に失敗しました: exit status 1」である
+  - id: AC-0001-17
+    requirement: REQ-0001-08
+    given: >-
+      詳細ログが有効である。作業ディレクトリはホームでも最上位でもない。偽の podman があり、作業ディレクトリのプロファイル base のコンテナが起動中である。
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定ファイルを読まず、本物の ~/.local・~/.cache に書かない）
+    when: >-
+      koya run --no-gpu base を実行する（常駐のコンテナに入る）。また、koya run --rm --no-gpu base -- true を実行する（使い捨てのコンテナに入る）
+    then: >-
+      1 つ目は、コンテナに入る exec について、「koya: [詳細] 実行（ここからはコンテナの中）: podman exec …」の行だけが出て、その exec については完了・失敗の行が出ない。
+      2 つ目は、使い捨てのコンテナに入る exec について、「koya: [詳細] 実行: podman exec …」の行だけが出て、その exec については完了・失敗の行が出ない
+  - id: AC-0001-18
+    requirement: REQ-0001-08
+    given: >-
+      環境変数 KOYA_VERBOSE が空で、--verbose を付けない。PATH に偽の podman がある
+    when: >-
+      koya profiles を実行する
+    then: >-
+      標準エラーに「koya: [詳細] 」で始まる行は 1 つも出ない
+  - id: AC-0001-19
+    requirement: REQ-0001-09
+    given: >-
+      実行ファイルが /usr/bin/podman のエンジンがある
+    when: >-
+      詳細ログの <コマンドライン> を、引数 volume create --opt "o=addr=10.0.0.1,username=u,password=p,w" と、空の引数、
+      空白を含む引数 a b、改行を含む引数（4 バイト）、201 バイトの引数、二重引用符を含む引数 x"y で作る
+    then: >-
+      「podman volume create --opt o=addr=10.0.0.1,username=u,password=*** "" "a b" <4 文字の引数> <201 文字の引数> "x\"y"」になる
+  - id: AC-0001-20
+    requirement: REQ-0001-09
+    given: >-
+      Windows の koya で、Windows コンテナ用のエンジン（実行ファイル C:\Program Files\koya\docker-29.9.3\docker.exe、先頭に付ける引数 -H npipe:////./pipe/koya_docker）がある
+    when: >-
+      詳細ログの <コマンドライン> を、引数 ps -a で作る
+    then: >-
+      「docker.exe -H npipe:////./pipe/koya_docker ps -a」になる
+  - id: AC-0001-21
+    requirement: REQ-0001-10
+    given: >-
+      実行ファイルが一時ディレクトリの <dir>/podman に置いた偽のエンジンで、image inspect では標準エラーに「  no such image  」と出して終了コード 1 で終わり、
+      volume rm では標準エラーに何も出さずに終了コード 2 で終わり、build では終了コード 1 で終わる
+    when: >-
+      image inspect web を出力を受け取る形で、volume rm -f x を終わったかだけを見る形で、build . を標準入出力をつなぐ形で、それぞれ実行する
+    then: >-
+      image inspect のエラーの文は「podman image: no such image」、
+      volume rm のエラーの文は「podman volume: exit status 2」、
+      build のエラーの文は「podman build に失敗しました: exit status 1」になる
+  - id: AC-0001-22
+    requirement: REQ-0001-11
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya ls --win --linux を実行する
+    then: >-
+      標準エラーに「koya: --win と --linux は同時に指定できません」と出て、終了コードは 1 である
+  - id: AC-0001-23
+    requirement: REQ-0001-11
+    given: >-
+      PATH に偽の podman がある
+    when: >-
+      koya ls を実行する（--win も --linux も付けない）
+    then: >-
+      Linux コンテナ用のエンジン（偽の podman）にコマンドを出し、Windows コンテナ用のエンジンには何も出さない
+  - id: AC-0001-24
+    requirement: REQ-0001-12
+    given: >-
+      PATH に偽の docker と偽の nerdctl があり、podman は無い。環境変数 KOYA_RUNTIME は空である
+    when: >-
+      koya ls を実行する
+    then: >-
+      偽の docker にコマンドを出す（podman、docker、nerdctl の順で最初に見つかったもの）
+  - id: AC-0001-25
+    requirement: REQ-0001-12
+    given: >-
+      PATH に偽の podman がある。環境変数 KOYA_RUNTIME が nerdctl で、PATH に nerdctl は無い
+    when: >-
+      koya ls を実行する
+    then: >-
+      偽の podman には何も出さず、標準エラーに「koya: KOYA_RUNTIME=nerdctl が見つかりません」と出て、終了コードは 1 である
+  - id: AC-0001-26
+    requirement: REQ-0001-12
+    given: >-
+      PATH に podman・docker・nerdctl のどれも無い。環境変数 KOYA_RUNTIME は空である
+    when: >-
+      koya ls を実行する
+    then: >-
+      標準エラーに「koya: podman・docker・nerdctl のどれも見つかりません。どれかをインストールしてください」と出て、終了コードは 1 である
+  - id: AC-0001-29
+    requirement: REQ-0001-12
+    given: >-
+      PATH に無いディレクトリ <dir> に、偽の podman-remote があり、info --format {{.Host.Security.Rootless}} に「true」と改行を返す。環境変数 KOYA_RUNTIME が <dir>/podman-remote で、詳細ログが有効である
+    when: >-
+      koya ls を実行する
+    then: >-
+      <dir>/podman-remote をエンジンとして使う。エンジンを探す処理は、種類 podman、rootless である、を返す（探す処理の単体の検査で確かめる）。
+      koya ls では、標準エラーに「koya: [詳細] 実行: podman-remote info --format {{.Host.Security.Rootless}}」の行が、一覧のコマンドより先に 1 回だけ出る
+  - id: AC-0001-30
+    requirement: REQ-0001-13
+    given: >-
+      PATH に偽の podman がある
+    when: >-
+      koya container、koya container help、koya container -h、koya container --help をそれぞれ実行する
+    then: >-
+      どれも、標準出力に AC-0001-09 の koya container の使い方がそのまま出て、終了コードは 0 である
+  - id: AC-0001-31
+    requirement: REQ-0001-13
+    given: >-
+      PATH に偽の podman があり、ps -a -q --filter … には何も返さない（コンテナが無い）
+    when: >-
+      koya container list -a を実行する。また、koya container foo を実行する
+    then: |
+      1 つ目は、koya ls -a と同じく全ディレクトリを見るので、標準エラーに「koya のコンテナはありません」と出て、終了コードは 0 である（-a が効かなければ「このディレクトリのコンテナはありません（koya ls -a で全ディレクトリ）」になる）。
+      2 つ目は、標準エラーに次の文が出て、終了コードは 1 である（3 行目からは AC-0001-09 の koya container の使い方）。
+        koya: koya container foo というコマンドはありません
+
+        使い方: koya container <ls|stop|rm> [オプション] [プロファイル...]
+  - id: AC-0001-32
+    requirement: REQ-0001-14
+    given: >-
+      PATH に偽の podman がある
+    when: >-
+      koya image、koya image help、koya image -h をそれぞれ実行する。また、koya image foo --win --linux と koya image foo を実行する
+    then: >-
+      1 つ目から 3 つ目は、どれも標準出力に AC-0001-10 の koya image の使い方がそのまま出て、終了コードは 0 である。
+      4 つ目は、標準エラーに「koya: --win と --linux は同時に指定できません」と出て、終了コードは 1 である（2 つ目の引数を見る前に確かめる）。
+      5 つ目は、標準エラーに「koya: koya image foo というコマンドはありません」、空行、koya image の使い方が出て、終了コードは 1 である
+  - id: AC-0001-33
+    requirement: REQ-0001-14
+    given: >-
+      PATH に偽の podman がある
+    when: >-
+      koya image ls -x を実行する。また、koya image ls -h を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: flag provided but not defined: -x」、空行、koya image の使い方が出て、終了コードは 1 である。
+      2 つ目は、標準出力に koya image の使い方がそのまま出て、終了コードは 0 である
+  - id: AC-0001-34
+    requirement: REQ-0001-15
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya win を実行する。また、koya win help、koya win foo、koya win status extra をそれぞれ実行する
+    then: >-
+      1 つ目は、標準出力に AC-0001-08 の Windows コンテナの説明がそのまま出て、終了コードは 0 である。
+      2 つ目は、標準エラーに「koya: koya win help というコマンドはありません（koya help win）」と出て、終了コードは 1 である。
+      3 つ目は「koya: koya win foo というコマンドはありません（koya help win）」と出て、終了コードは 1 である。
+      4 つ目は、標準エラーに「koya: 」に続けて Windows コンテナの説明の文が出て（説明の文の末尾の改行と、エラーの行の改行の 2 つが続く）、終了コードは 1 である
+  - id: AC-0001-35
+    requirement: REQ-0001-15
+    given: >-
+      Linux・macOS の koya である。空のファイル <log> がある。ファイル <none> は無い
+    when: >-
+      koya win foo --log <log> を実行する。また、koya win foo --log <none> を実行する
+    then: >-
+      1 つ目は、<log> に「koya: koya win foo というコマンドはありません（koya help win）」と改行が書かれ、端末の標準エラーには何も出ず、終了コードは 1 である。
+      2 つ目は、<none> を作らず、標準エラーに「koya: open <none>: no such file or directory」と出て、終了コードは 1 である
+  - id: AC-0001-36
+    requirement: REQ-0001-15
+    given: >-
+      空のファイル <log> がある。詳細ログが有効である
+    when: >-
+      --log <log> で標準エラーの向け先を <log> に変えたあと、エンジンのコマンドを 1 つ実行する（向け先を変える処理と詳細ログを出す処理を組み合わせた検査）
+    then: >-
+      詳細ログの行（「koya: [詳細] 」で始まるもの）は <log> には書かれず、起動したときの標準エラーに出る
+  - id: AC-0001-37
+    requirement: REQ-0001-06
+    given: >-
+      Linux の koya である。エンジンの実行ファイルのパスを、無いファイル <dir>/podman にしたエンジンを作る（プロセスの中で動かす検査。コンテナを作る手順は呼ばない）
+    when: >-
+      使い捨てのコンテナに入るコマンドを起動する処理を、そのエンジンで呼び、返ったエラーを入口のエラーの扱い（REQ-0001-06）に渡す
+    then: >-
+      exec を起動できないので (1) に当たらず、標準エラーに「koya: fork/exec <dir>/podman: no such file or directory」と改行が出て、終了コードは 1 である
+  - id: AC-0001-38
+    requirement: REQ-0001-10
+    given: >-
+      Linux の koya である。エンジンの実行ファイルのパスを、無いファイル <dir>/podman にしたエンジンを作る（プロセスの中で動かす検査。コンテナを作る手順は呼ばない）
+    when: >-
+      常駐のコンテナに入る処理と、使い捨てのコンテナに入るコマンドを起動する処理を、それぞれそのエンジンで呼ぶ
+    then: >-
+      常駐のコンテナに入る処理は、エラーの文「no such file or directory」（Go の syscall.Exec が返す文そのまま）を返す。
+      使い捨てのコンテナに入るコマンドを起動する処理は、エラーの文「fork/exec <dir>/podman: no such file or directory」（Go の exec が返す文そのまま）を返す。
+      どちらも「…に失敗しました」などの文を付けない
+  - id: AC-0001-39
+    requirement: REQ-0001-06
+    given: |
+      Windows の koya である（Windows の CI で動かす）。作業ディレクトリはホームでも最上位でもない。
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである。
+      PATH に、Go で作った偽の podman.exe があり、作業ディレクトリのプロファイル base のコンテナが起動中で、base のイメージは今の内容のハッシュでビルド済み（image inspect が今のハッシュを返す）である。
+      偽の podman.exe は、コンテナに入る exec の最後の引数が exit3 なら終了コード 3、exit0 なら終了コード 0 で終わり、ほかのコマンドは成功する
+    when: >-
+      koya run --no-gpu base -- exit3 を実行する。また、koya run --no-gpu base -- exit0 を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: 」で始まるエラーの行を出さずに、終了コード 3 で終わる。
+      2 つ目は、標準エラーに「koya: 」で始まるエラーの行を出さずに、終了コード 0 で終わる（子のプロセスの終了コード 0 を引き継ぐ）
+  - id: AC-0001-40
+    requirement: REQ-0001-15
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya win status -x を実行する。また、koya win status -h を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: flag provided but not defined: -x」、空行、AC-0001-08 の Windows コンテナの説明が、この順に出て（説明の文の末尾の改行と、エラーの行の改行の 2 つが続く）、終了コードは 1 である。
+      2 つ目は、標準出力に AC-0001-08 の Windows コンテナの説明がそのまま出て、終了コードは 0 である
+  - id: AC-0001-41
+    requirement: REQ-0001-15
+    given: >-
+      空のファイル <log> がある。詳細ログは無効である。標準入出力をつないで実行する形で呼ぶと、標準出力に「out」、標準エラーに「err」と出して終了コード 1 で終わる偽のエンジン（実行ファイルは一時ディレクトリの <dir>/podman）がある
+    when: >-
+      --log <log> で標準エラーの向け先を <log> に変えたあと、そのエンジンに build . を標準入出力をつなぐ形で出し、返ったエラーで終わる（向け先を変える処理とエンジンのコマンドを組み合わせた検査）
+    then: >-
+      <log> に「out」「err」の行と「koya: podman build に失敗しました: exit status 1」の行が書かれ、起動したときの標準エラーには何も出ない

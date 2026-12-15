@@ -1,0 +1,263 @@
+format: sdh/feature@1
+id: FEAT-0008
+title: GPU（koya run の --gpu・--no-gpu と設定の gpu）
+requirements:
+  - id: REQ-0008-01
+    ears: |
+      koya run で --gpu と --no-gpu を両方付けたとき、システムは、エラー「--gpu と --no-gpu は同時に指定できません」で終わらなければならない。
+      koya run で --gpu と --win を両方付けたとき、システムは、エラー「--gpu は --win（Windows コンテナ）では使えません」で終わらなければならない。
+      どちらもエンジンには何も出さない。
+      確かめる順は、koya run のオプションの組み合わせの検査（environment の POL-0015 の (4)・(5)。全体の順と文言の一覧は FEAT-0004 の REQ-0004-03）とする。
+      --gpu=false・--no-gpu=false は、この組み合わせの検査（REQ-0004-03 の「付けた」の読み方）と GPU の方式の決定（REQ-0008-02）では、付けないのと同じに扱う。ただし、作成時の設定のオプションを付けたかの判定では、書いたことになる（FEAT-0004）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。GPU は Linux コンテナだけで使える
+    touches:
+      context: environment
+      elements: [POL-0015, POL-0006]
+  - id: REQ-0008-02
+    ears: |
+      koya run で GPU の方式を決めるとき、システムは、--gpu（有効）があれば on、そうでなく --no-gpu（有効）か --win があれば off、どれも無ければ設定ファイルの gpu の値（auto・on・off のどれか。書いていなければ auto。読み方は FEAT-0002）にしなければならない。
+      on は「必ず使う」、auto は「GPU があれば使う」、off は「使わない」を表す。
+      GPU の方式は koya run だけで決め、ほかのサブコマンドは GPU を扱わない。Windows コンテナ（--win）では GPU の方式が常に off なので、GPU を探さず、渡さない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。--gpu・--no-gpu が設定ファイルより優先する
+    touches:
+      context: environment
+      elements: [POL-0006]
+  - id: REQ-0008-03
+    ears: |
+      koya run で、そのコンテナがあり、--rm でないとき（既存のコンテナに入るとき）、システムは、GPU のデバイスを探さず、GPU についての行を何も出さずに、今回 GPU を渡すかを次のとおり決めなければならない。
+      GPU の方式が on なら渡す、auto なら既存のコンテナの作成時の設定（koya.opts）を ; で分けたものに、ちょうど gpu であるものがあれば渡す、off なら渡さない。
+      この値は、既存のコンテナの koya.opts に gpu があるかと比べて、作り直すよう警告するかを決めるのにだけ使う（警告の文と比べ方は FEAT-0004。environment の INV-0019 の (3)）。
+      既存のコンテナに GPU を渡し直したり外したりはしない（作成時のまま入る）。
+      そのため、GPU の方式が auto なら、この比べ方で警告になることは無い
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。GPU は作るときにだけ効く（environment の INV-0011）。auto では、GPU を付ける前に作ったコンテナで毎回警告が出ないようにするため
+    touches:
+      context: environment
+      elements: [POL-0006, INV-0011, INV-0019]
+  - id: REQ-0008-04
+    ears: |
+      koya run でコンテナを作るとき（そのコンテナが無いとき、または --rm のとき）で、GPU の方式が off でないとき、システムは、GPU のデバイスを探し（Linux では REQ-0008-05、Linux 以外では REQ-0008-06）、結果で次のとおりにしなければならない。
+      (1) 探すのがエラーになったとき：GPU の方式が on なら、そのエラーの文で終わる（コンテナもボリュームも作らない）。auto なら、何も出さずに GPU を渡さない。
+      (2) 今のユーザーで開けないデバイスがあり、GPU の方式が auto のとき：標準エラーに「koya: GPU がありますが、今のユーザーでは <開けないデバイスを「, 」でつないだもの> を開けないため使いません（render・video グループに入るか、--gpu で強制できます）」と改行を出し、GPU を渡さない。
+      (3) 今のユーザーで開けないデバイスがあり、GPU の方式が on のとき：標準エラーに「koya: 警告: 今のユーザーでは <開けないデバイスを「, 」でつないだもの> を開けません。コンテナ内でも GPU を使えない可能性があります（sudo usermod -aG render,video $USER でグループに入り、ログインし直してください）」と改行を出し、GPU を渡す。
+      (4) 開けないデバイスが無いときと (3) のとき：GPU を渡し、標準エラーに「koya: GPU（<渡すデバイスを「, 」でつないだもの>）を渡します」と改行を出す（(3) では警告の行に続けて出す）。
+      「, 」はコンマと半角の空白 1 つ。開けないデバイスと渡すデバイスの並びは REQ-0008-05 の順とする。
+      GPU の方式が off なら、探さず、何も出さずに GPU を渡さない。
+      GPU を決めるのは、koya run の手順（environment の POL-0003）の (10) のはじめで、コンテナの名前を決めて状態を読み戻し終えたらすぐ、DooD のソケットを探す（FEAT-0009）のに先立って行う。
+      そのため、(1) のエラーで終わるときも、プロファイルのイメージの用意と、永続ホーム・パッケージのキャッシュのディレクトリの作成は済んでいる。
+      --rm のときは、既存のコンテナがあっても、毎回探す
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。デバイスはコンテナを作るときだけ探す。auto で開けないときは、使えない GPU を渡さず、理由と直し方を 1 行で知らせる
+    touches:
+      context: environment
+      elements: [POL-0006, POL-0003, INV-0012]
+  - id: REQ-0008-05
+    ears: |
+      Linux で動く koya が GPU のデバイスを探すとき、システムは、次のとおりにしなければならない。
+      (1) /dev/kfd に Go の os.Stat がエラーを返さなければ（種類は問わない。シンボリックリンクはたどる）、渡すデバイスに /dev/kfd を加え、/dev/kfd を (3) で調べる。
+      (2) /dev/dri に os.Stat がエラーを返さず、ディレクトリで、Go の filepath.Glob の /dev/dri/renderD* に当たるものが 1 つ以上あれば、渡すデバイスに /dev/dri を加え、当たったものを filepath.Glob の順（名前の昇順）にそれぞれ (3) で調べる。
+      当たるものが無ければ /dev/dri は加えない（/dev/dri/card* などは見ない）。
+      (3) 調べるとき：stat(2)（シンボリックリンクはたどる）に失敗したら、何もしない。成功したら、その所有 GID を集め（重複は 1 つにする）、
+      access(2) で読み書き（R_OK|W_OK）できなければ、そのパスを開けないデバイスに加える。
+      (4) 渡すデバイスが 1 つも無ければ、エラー「GPU のデバイス（/dev/kfd、/dev/dri）が見つかりません。ドライバ（amdgpu など）が読み込まれているか確かめてください」とする。
+      渡すデバイスは /dev/kfd、/dev/dri の順、開けないデバイスは /dev/kfd、/dev/dri/renderD*（名前の昇順）の順とする。
+      所有 GID は /dev/kfd と /dev/dri/renderD* のものだけを集める（/dev/dri そのものの GID は集めない）。
+      探すのは koya を動かしているマシンの /dev で、エンジンが別のマシン（VM など）で動いていても、そちらは見ない。CDI や NVIDIA のデバイスは扱わない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。AMD の GPU（ROCm）は /dev/kfd と /dev/dri を、そのほか（Intel など）は /dev/dri を使う。デバイスを開くには所有グループ（render・video）に入っている必要がある
+    touches:
+      context: environment
+      elements: [POL-0006]
+      flows: [FLOW-0009]
+  - id: REQ-0008-06
+    ears: |
+      Linux 以外（macOS・Windows）で動く koya が GPU のデバイスを探すとき、システムは、/dev を見ずに、常にエラー「--gpu は Linux でだけ使えます」としなければならない。
+      つまり、GPU の方式が on なら（設定ファイルの gpu = on で --gpu を付けていないときも、同じ文で）このエラーで終わり、auto なら何も出さずに GPU を渡さない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。GPU のデバイスを渡せるのは Linux のホストの Linux コンテナだけ
+    touches:
+      context: environment
+      elements: [POL-0006]
+  - id: REQ-0008-07
+    ears: |
+      koya run で GPU を渡すと決めたとき（REQ-0008-03 で渡すと決めたときを含む）、システムは、今回の作成時の設定の文字列 koya.opts に gpu を入れなければならない（文字列の中での並びは FEAT-0004 の koya.opts の作り方による。pkg-cache=… の右、dood の左）。
+      渡さないと決めたときは gpu を入れない。
+      コンテナを作るときは、この koya.opts を目印 koya.opts の値にする（使い捨ての隔離環境も同じ）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。既存のコンテナが GPU 付きで作られたかを、次の koya run で読み戻すため
+    touches:
+      context: environment
+      elements: [POL-0006, INV-0002, INV-0012]
+  - id: REQ-0008-08
+    ears: |
+      GPU を渡す Linux コンテナを作るとき、システムは、作成の引数の、利用者の -v より右、DooD の引数より左（engine の POL-0303 の (11)）に、次を (1)(2)(3) の順に足さなければならない。
+      (1) 渡すデバイスを REQ-0008-05 の順に 1 つずつ --device <パス>（:z などのオプションは付けない）。
+      (2) エンジンが rootless で（FEAT-0001 の REQ-0001-12 の判定）、種類が podman で、コンテナの中で UID 0 として動かさない（ホストのユーザーの UID が 0 でない。engine の POL-0301 の (1)）なら --group-add keep-groups。
+      そうでなく rootless なら（rootless の docker・nerdctl、UID 0 のときの rootless の podman）何も足さない。
+      rootful なら、集めた所有 GID を小さい順に並べ、0 でないものを 1 つずつ --group-add <GID>（10 進の数字）。
+      (3) 条件なしに --security-opt label=disable。
+      SELinux が有効かどうかは判定しない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。rootless の podman ではユーザー名前空間の中でホストの GID を指定できないので、ホストのユーザーの補助グループを引き継ぐ。
+      rootless のエンジンを docker の CLI から使うときは、補助グループがそのまま引き継がれる。SELinux が有効なホストでもコンテナからデバイスを開けるよう、ラベルによる隔離を外す
+    touches:
+      context: engine
+      elements: [POL-0306, POL-0303]
+      flows: [FLOW-0009]
+acceptance:
+  - id: AC-0008-01
+    requirement: REQ-0008-01
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman がある
+    when: >-
+      koya run --gpu --no-gpu base を実行する。また、koya run --gpu --win base と koya run --gpu --no-gpu --win base と koya run --home --no-home --gpu --no-gpu base と
+      koya run --gpu --win --dood --pkg-cache --no-pkg-cache を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: --gpu と --no-gpu は同時に指定できません」と出て、終了コードは 1 である。
+      2 つ目は「koya: --gpu は --win（Windows コンテナ）では使えません」と出て、終了コードは 1 である。
+      3 つ目は「koya: --gpu と --no-gpu は同時に指定できません」と出て、終了コードは 1 である。
+      4 つ目は「koya: --home と --no-home は同時に指定できません」と出て、終了コードは 1 である。
+      5 つ目は「koya: --gpu は --win（Windows コンテナ）では使えません」と出て、終了コードは 1 である。
+      どれも偽の podman には何も出さない
+  - id: AC-0008-02
+    requirement: REQ-0008-01
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、作業ディレクトリのプロファイル base のコンテナは無い。
+      ほかのコマンドは成功する
+    when: >-
+      koya run --gpu=false --no-gpu base -- true を実行する
+    then: >-
+      組み合わせのエラーにならず、GPU の方式は off になって、標準エラーに「koya: GPU」で始まる行は出ず、偽の podman に出される run の引数に --device は無い。終了コードは 0 である
+  - id: AC-0008-03
+    requirement: REQ-0008-02
+    given: >-
+      GPU の方式を決める処理の単体の検査である
+    when: >-
+      (--gpu, --no-gpu, --win, 設定ファイルの gpu) を、(有, 無, 無, off)、(無, 有, 無, on)、(無, 無, 有, on)、(無, 無, 無, on)、(無, 無, 無, off)、(無, 無, 無, 書いていない) のそれぞれにして GPU の方式を決める
+    then: >-
+      順に on、off、off、on、off、auto になる
+  - id: AC-0008-04
+    requirement: REQ-0008-03
+    given: >-
+      Linux で、koya のメインの処理を同じプロセスで呼ぶ検査（プロセスの中で動かす検査。cmd/koya のテスト）として動かす。koya は GPU のデバイスを探す処理を差し替えられる変数として持つことを前提に、その処理を、呼ばれたら記録して「GPU のデバイス（/dev/kfd、/dev/dri）が見つかりません。ドライバ（amdgpu など）が読み込まれているか確かめてください」のエラーを返す偽物に差し替える。
+      作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、
+      作業ディレクトリのプロファイル base のコンテナが起動中で、その koya.opts は gpu、koya.hash は今の内容のハッシュである。環境変数 XDG_CONFIG_HOME の設定ファイルに「pkg-cache = off」の 1 行がある
+    when: >-
+      koya run base -- true を実行する（GPU の方式は auto）。また、koya run --gpu base -- true を実行する
+    then: >-
+      どちらも、探す処理は呼ばれず、標準エラーに「koya: GPU」で始まる行も、「koya: 警告: 既存のコンテナは別のオプションで作られているため」で始まる行も出ず、コンテナに入る exec が出される。
+      1 つ目は auto なので koya.opts の gpu に合わせて渡すと決まり、2 つ目は on なので渡すと決まり、どちらも既存のコンテナの gpu と同じなので警告にならない
+  - id: AC-0008-05
+    requirement: REQ-0008-03
+    given: >-
+      Linux で、koya のメインの処理を同じプロセスで呼ぶ検査（プロセスの中で動かす検査。cmd/koya のテスト）として動かす。koya は GPU のデバイスを探す処理を差し替えられる変数として持つことを前提に、その処理を、呼ばれたら記録する偽物に差し替える。作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、
+      作業ディレクトリのプロファイル base のコンテナが起動中で、その koya.opts は空、koya.hash は今の内容のハッシュである。環境変数 XDG_CONFIG_HOME の設定ファイルに「pkg-cache = off」と「gpu = on」の 2 行がある
+    when: >-
+      koya run base -- true を実行する
+    then: |
+      探す処理は呼ばれず（「GPU のデバイス…」や「--gpu は Linux でだけ使えます」のエラーにならず）、標準エラーに「koya: GPU」で始まる行は出ない。標準エラーに次の 2 行が出て、作成時のまま（GPU を渡し直さずに）コンテナに入る exec が出され、終了コードは 0 である。
+        koya: 警告: 既存のコンテナは別のオプションで作られているため、今回のオプションは効きません（作成時: オプションなし）。
+              反映するには koya rm -f base で削除してから作り直してください。
+  - id: AC-0008-06
+    requirement: REQ-0008-04
+    given: >-
+      GPU を決める処理の単体の検査で、GPU の方式とデバイスを探す処理の結果を与え、標準エラーへの出力を記録する
+    when: >-
+      (a) GPU の方式 auto で、探す処理がエラーを返す。
+      (b) GPU の方式 auto で、渡すデバイス /dev/kfd・/dev/dri、開けないデバイス /dev/dri/renderD128 を返す。
+      (c) GPU の方式 on で、渡すデバイス /dev/kfd・/dev/dri、開けないデバイス /dev/kfd・/dev/dri/renderD128 を返す。
+      (d) GPU の方式 auto で、渡すデバイス /dev/dri、開けないデバイスなしを返す。
+      (e) GPU の方式 on で、探す処理がエラー「GPU のデバイス（/dev/kfd、/dev/dri）が見つかりません。ドライバ（amdgpu など）が読み込まれているか確かめてください」を返す
+    then: |
+      (a) は何も出さず、GPU を渡さない。
+      (b) は次の 1 行を出し、GPU を渡さない。
+        koya: GPU がありますが、今のユーザーでは /dev/dri/renderD128 を開けないため使いません（render・video グループに入るか、--gpu で強制できます）
+      (c) は次の 2 行をこの順に出し、GPU を渡す。
+        koya: 警告: 今のユーザーでは /dev/kfd, /dev/dri/renderD128 を開けません。コンテナ内でも GPU を使えない可能性があります（sudo usermod -aG render,video $USER でグループに入り、ログインし直してください）
+        koya: GPU（/dev/kfd, /dev/dri）を渡します
+      (d) は次の 1 行を出し、GPU を渡す。
+        koya: GPU（/dev/dri）を渡します
+      (e) は何も出さず、エラー「GPU のデバイス（/dev/kfd、/dev/dri）が見つかりません。ドライバ（amdgpu など）が読み込まれているか確かめてください」を返す
+  - id: AC-0008-07
+    requirement: REQ-0008-04
+    given: >-
+      Linux で、koya のメインの処理を同じプロセスで呼ぶ検査（プロセスの中で動かす検査。cmd/koya のテスト）として動かす。koya は GPU のデバイスを探す処理を差し替えられる変数として持つことを前提に、その処理を、呼ばれたら記録して「GPU のデバイス（/dev/kfd、/dev/dri）が見つかりません。ドライバ（amdgpu など）が読み込まれているか確かめてください」のエラーを返す偽物に差し替える。
+      作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、作業ディレクトリのプロファイル base のコンテナは無い
+    when: >-
+      koya run --gpu --dood base を実行する。また、koya run base -- true（GPU の方式は auto）を実行する
+    then: >-
+      1 つ目は、探す処理が呼ばれ、偽の podman に run（コンテナの作成）も DooD のソケットを探すコマンド（info --format "{{.Host.RemoteSocket.Path}}…"）も出されず、
+      標準エラーに「koya: GPU のデバイス（/dev/kfd、/dev/dri）が見つかりません。ドライバ（amdgpu など）が読み込まれているか確かめてください」と出て、終了コードは 1 である。
+      2 つ目は、探す処理が呼ばれ、標準エラーに「koya: GPU」で始まる行は出ず、作成の run の引数に --device は無く、目印 koya.opts の値に gpu は無い。終了コードは 0 である
+  - id: AC-0008-08
+    requirement: REQ-0008-04
+    given: >-
+      Linux で、koya のメインの処理を同じプロセスで呼ぶ検査（プロセスの中で動かす検査。cmd/koya のテスト）として動かす。koya は GPU のデバイスを探す処理を差し替えられる変数として持つことを前提に、その処理を、呼ばれたら記録して、渡すデバイス /dev/dri、開けないデバイスなし、所有 GID 105 を返す偽物に差し替える。
+      作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、info --format {{.Host.Security.Rootless}} に「false」と改行を返し、base のイメージは今の内容のハッシュでビルド済みで、
+      作業ディレクトリのプロファイル base のコンテナが起動中である（koya.opts は空）
+    when: >-
+      koya run --rm --gpu base -- true を実行する。また、koya run --no-gpu base -- true と koya run --rm --no-gpu base -- true を実行する
+    then: >-
+      1 つ目は、既存のコンテナがあっても探す処理が呼ばれ、標準エラーに「koya: GPU（/dev/dri）を渡します」と出て、使い捨ての隔離環境を作る run の引数に --device /dev/dri --group-add 105 --security-opt label=disable が並ぶ。
+      2 つ目と 3 つ目は、探す処理が呼ばれず、標準エラーに「koya: GPU」で始まる行は出ない
+  - id: AC-0008-09
+    requirement: REQ-0008-05
+    given: >-
+      Linux の koya で、root でない利用者が動かす、デバイスを探す処理の単体の検査である。探す処理は、/dev の代わりに一時ディレクトリ <D> を見るための差し込み口を持つことを前提にし、それで <D> を見るようにする（<D>/kfd を /dev/kfd、<D>/dri を /dev/dri として扱い、返すパスも <D> の下のものになる）。
+      <D>/kfd は読み書きできる普通のファイル、<D>/dri はディレクトリで、その中に読み書きできる renderD129、権限 0000 の renderD128、権限 0000 の card0 がある。どれも検査を動かす利用者が作ったもので、所有グループは同じである
+    when: >-
+      デバイスを探す
+    then: >-
+      渡すデバイスは <D>/kfd、<D>/dri の順、開けないデバイスは <D>/dri/renderD128 だけになる。
+      card0 は調べないので開けないデバイスに入らない。所有 GID は、<D>/kfd・<D>/dri/renderD128・<D>/dri/renderD129 の GID を重複なく集めたもので、要素は 1 つ（その所有グループの GID）になる
+  - id: AC-0008-10
+    requirement: REQ-0008-05
+    given: >-
+      Linux の koya で、デバイスを探す処理の単体の検査である。探す処理は、/dev の代わりに一時ディレクトリ <D> を見るための差し込み口を持つことを前提にし、それで <D> を見るようにする。
+      (a) <D>/kfd が無く、<D>/dri はディレクトリで、中には card0 だけがある。(b) <D>/kfd も <D>/dri も無い。(c) <D>/kfd が無く、<D>/dri が普通のファイルである。(d) <D>/kfd が無く、<D>/dri はディレクトリで、中に renderD128 がある
+    when: >-
+      (a)〜(d) のそれぞれでデバイスを探す
+    then: >-
+      (a)・(b)・(c) は、どれもエラー「GPU のデバイス（/dev/kfd、/dev/dri）が見つかりません。ドライバ（amdgpu など）が読み込まれているか確かめてください」になる。
+      (d) は、渡すデバイスが <D>/dri だけになる（AMD 以外の GPU）
+  - id: AC-0008-11
+    requirement: REQ-0008-06
+    given: >-
+      Linux 以外（macOS か Windows）を対象にしてビルドした koya の、デバイスを探す処理と GPU を決める処理の単体の検査である（GOOS を darwin か windows にしてビルドし、その OS で動かす）
+    when: >-
+      デバイスを探す。また、GPU の方式 on と auto で、コンテナを作るときの GPU を決める
+    then: >-
+      デバイスを探すと、常にエラー「--gpu は Linux でだけ使えます」になる。
+      GPU の方式 on では、そのエラー「--gpu は Linux でだけ使えます」で終わる。GPU の方式 auto では、標準エラーに何も出さずに GPU を渡さない
+  - id: AC-0008-12
+    requirement: REQ-0008-07
+    given: >-
+      Linux で、koya のメインの処理を同じプロセスで呼ぶ検査（プロセスの中で動かす検査。cmd/koya のテスト）として動かす。koya は GPU のデバイスを探す処理を差し替えられる変数として持つことを前提に、その処理を、渡すデバイス /dev/kfd・/dev/dri、開けないデバイスなし、所有 GID 0 と 39 を返す偽物に差し替える。
+      作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman があり、info --format {{.Host.Security.Rootless}} に「false」と改行を返し、
+      base のイメージは今の内容のハッシュでビルド済みで、作業ディレクトリのプロファイル base のコンテナは無い。環境変数 XDG_CONFIG_HOME の設定ファイルに「pkg-cache = off」の 1 行がある
+    when: >-
+      koya run base -- true を実行する（GPU の方式は auto）
+    then: >-
+      作成の run の引数に --label koya.opts=gpu があり、--device /dev/kfd --device /dev/dri --group-add 39 --security-opt label=disable がこの順に並ぶ（GID 0 の --group-add は無い）。
+      標準エラーに「koya: GPU（/dev/kfd, /dev/dri）を渡します」と出る
+  - id: AC-0008-13
+    requirement: REQ-0008-08
+    given: >-
+      作成の引数を作る処理の単体の検査である。GPU を渡し、渡すデバイスは /dev/kfd・/dev/dri、所有 GID は 44・0・7 の順で受け取る。利用者の -v に /a:/b がある
+    when: >-
+      (a) rootless の podman でホストのユーザーの UID が 1000、(b) rootless の podman で UID が 0、(c) rootless の docker で UID が 1000、(d) rootful の podman で UID が 1000、(e) rootful の nerdctl で UID が 0、のそれぞれで作成の引数を作る
+    then: >-
+      GPU の引数は、-v /a:/b より右に、次のとおり並ぶ。
+      (a)「--device /dev/kfd --device /dev/dri --group-add keep-groups --security-opt label=disable」。
+      (b)・(c)「--device /dev/kfd --device /dev/dri --security-opt label=disable」。
+      (d)・(e)「--device /dev/kfd --device /dev/dri --group-add 7 --group-add 44 --security-opt label=disable」
+  - id: AC-0008-14
+    requirement: REQ-0008-08
+    given: >-
+      作成の引数を作る処理の単体の検査である。rootful の docker で、GPU を渡し（渡すデバイスは /dev/dri、所有 GID は 105）、DooD の引数（ソケット /var/run/docker.sock、補助グループの GID 998）も足す
+    when: >-
+      作成の引数を作る
+    then: >-
+      末尾は「--device /dev/dri --group-add 105 --security-opt label=disable -v /var/run/docker.sock:/var/run/docker.sock -e DOCKER_HOST=unix:///var/run/docker.sock --group-add 998 --security-opt label=disable」になる（GPU の引数が DooD の引数より左）

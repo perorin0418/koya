@@ -1,0 +1,731 @@
+format: sdh/feature@1
+id: FEAT-0011
+title: Windows コンテナ（koya win・--win のデーモン・ベースイメージ・Windows コンテナの作り方）
+requirements:
+  - id: REQ-0011-01
+    ears: >-
+      Windows コンテナ用のデーモンを扱うとき、システムは次の固定の値と置き場所を使わなければならない。
+      Docker の版は 29.9.3、zip の SHA-256 は 7c4ff7bbb31579046cd34dd8b91f7cbd3ab3482a1a85330170be726ef792d751、
+      取得元は https://download.docker.com/win/static/stable/x86_64/docker-29.9.3.zip（https://download.docker.com/win/static/stable/x86_64/ に docker-<版>.zip を付けたもの）、
+      サービス名は koya-docker、名前付きパイプの名前は koya_docker、つなぎ先は npipe:////./pipe/koya_docker。
+      <PF> は環境変数 ProgramFiles の値（空なら C:\Program Files）、<PD> は環境変数 ProgramData の値（空なら C:\ProgramData）とし、
+      実行ファイルのフォルダーは <PF>\koya\docker-29.9.3、デーモンの実行ファイルはその直下の dockerd.exe、エンジンの実行ファイルはその直下の docker.exe、
+      データは <PD>\koya\docker、exec-root は <PD>\koya\exec-root、PID ファイルは <PD>\koya\docker.pid、設定は <PD>\koya\daemon.json とする
+      （パスは Go の filepath.Join の規則でつなぐ。区切りは Windows の \ で、filepath.Clean で整える）。
+      Windows コンテナ用のエンジンは、実行ファイルを <実行ファイルのフォルダー>\docker.exe、すべてのコマンドの先頭に付ける引数を -H npipe:////./pipe/koya_docker、
+      種類を docker、rootless でない（判定のコマンドを出さない）、Windows コンテナ用である、とする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ほかの Docker（Rancher Desktop・Docker Desktop）とパイプ・データ・設定・PID ファイルがぶつからないよう、すべて koya 専用にする。
+      サービス（SYSTEM で動く）の実行ファイルを、一般のユーザーが書き換えられない Program Files に置く。版を上げるときは、ハッシュも実物から計算し直して書き換える
+    touches:
+      context: engine
+      elements: [WindowsDaemon, INV-0309, POL-0315, POL-0313, POL-0314]
+  - id: REQ-0011-02
+    ears: >-
+      Windows 以外（Linux・macOS。WSL の中を含む）で動く koya で次のどれかを実行したとき、システムは、エラー「--win（Windows コンテナ）は Windows 版の koya でだけ使えます（WSL の中の koya からは使えません）」で終わらなければならない。
+      (1) koya run --win・koya build --win・koya win setup（ホストのビルド番号を取る段で失敗する）。
+      (2) koya ls・koya stop・koya rm・koya attach・koya container（ls・list・stop・rm）・koya image（ls・list・rm・prune）に --win を付けたもの（サービスの状態を問い合わせる段で失敗する）。
+      (3) koya profiles --win（ホストのビルド番号を取る段で失敗する。ベースイメージの決め方は profile の INV-0112）。
+      (4) koya win uninstall（ホストのビルド番号を取る段で失敗する）。
+      それぞれのサブコマンドで、このエラーに先立つ検査（オプションの読み方と --win と --linux の検査は FEAT-0001、koya run の検査と設定ファイルの読み込みとホストのユーザーの決定は FEAT-0004、
+      koya attach の位置引数の数と作業ディレクトリの取得は FEAT-0006、koya profiles の位置引数と koya image の位置引数・-f・-a の検査は FEAT-0003）は、Windows のときと同じに行う。
+      Windows 以外で動く koya で koya win _install・koya win _start・koya win _uninstall を実行したときは、エラー「管理者として実行してください」で終わらなければならない（管理者でないと判定するため）。
+      Windows 以外で動く koya で koya win status を実行したときは、エラーにせず、REQ-0011-14 の (2) のとおり 2 行を出して終了コード 0 で終わらなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。名前付きパイプとサービスの操作は Windows のものなので、WSL の中の Linux 版 koya からは使えない
+    touches:
+      context: engine
+      elements: [INV-0315, WindowsDaemon]
+  - id: REQ-0011-03
+    ears: >-
+      Windows コンテナ用のプロファイルのベースイメージを決めるとき、システムは、ホストの Windows のビルド番号（ntdll の RtlGetVersion で取る。互換モードの影響を受けない）から、
+      タグと分離方式を次の順に決めなければならない。
+      (1) ビルド番号が 26100 以上なら ltsc2025・process、20348 以上なら ltsc2022・process、ちょうど 17763 なら ltsc2019・process、17763 より大きければ（17764〜20347）ltsc2019・hyperv、17763 未満ならどちらも決めない。
+      (2) 環境変数 KOYA_WIN_BASE_TAG が空でなければ、タグをその値にする。
+      (3) 環境変数 KOYA_WIN_ISOLATION が空でなければ、その値が process でも hyperv でもないとき、エラー「KOYA_WIN_ISOLATION は process か hyperv です（<値>）」で終わる（<値> は FEAT-0001 の REQ-0001-03 と同じ strconv.Quote の規則で二重引用符で囲む）。process か hyperv なら、分離方式をその値にする。
+      (4) タグか分離方式が空なら、エラー「この Windows（ビルド <ビルド番号>）に合うベースイメージが分かりません。KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION で指定してください」で終わる。
+      ビルド番号を取れない（RtlGetVersion が 0 以外を返す）ときは、エラー「OS のバージョンを取得できません（0x<戻り値を小文字の 16 進で>）」で終わらなければならない（Windows 以外では REQ-0011-02 のエラー）。
+      決めたタグは、Windows コンテナ用のプロファイルのビルドの引数 BASE_TAG=<タグ> に、分離方式は、ビルドの --isolation <分離方式> と、同じ 1 回の実行の中で作るコンテナの --isolation <分離方式>（REQ-0011-15）に使わなければならない（ビルドの引数を使う条件、ハッシュへの入れ方、ビルドのコマンドの中の位置は FEAT-0003）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。プロセス分離では、ホストとイメージのビルドが合っている必要があるため（Windows 11 は Windows Server 2022 のイメージをプロセス分離で動かせる。Windows 10 1903 以降は合うイメージが無いので Hyper-V 分離で動かす）。
+      クライアント版の Windows の既定は hyperv なので、ビルドとコンテナの作成の両方に --isolation を付ける
+    touches:
+      context: profile
+      elements: [INV-0112]
+      flows: [FLOW-0003]
+  - id: REQ-0011-04
+    ears: >-
+      Windows のサービスの状態を調べるとき、システムは、advapi32 の OpenSCManagerW（接続の権限）でサービスの管理につなぎ、OpenServiceW（状態の問い合わせの権限）でサービスを開き、
+      QueryServiceStatus の dwCurrentState を状態の値として読まなければならない。
+      OpenServiceW がエラー 1060（ERROR_SERVICE_DOES_NOT_EXIST）で失敗したときは、エラーにせず、サービスが無いとする。
+      サービスの管理につなげないときは、エラー「サービス管理につなげません: <Windows のエラーの文>」、OpenServiceW がほかのエラーで失敗したときと、QueryServiceStatus が失敗したときは、Windows のエラーの文そのままのエラーにしなければならない。
+      状態の値は、1 を停止、4 を起動中とし、それ以外（起動や停止の途中）は起動中でないとして扱う。
+      Windows の「コンテナー」機能が有効かは、サービス vmcompute があるかで判定する（サービスの状態を調べる処理がエラーなら、そのエラー）。無ければ、エラーを次の文（AC-0011-10 の 9 行）にする。
+      管理者かは、自分のプロセスのトークンの TokenElevation が 0 でなければ管理者とし、トークンを開けない・読めないときは管理者でないとする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。sc.exe の出力は言語で変わりうるため、API で調べる。vmcompute（Host Compute Service）の有無は管理者の権限なしで分かる。
+      「コンテナー」機能を有効にするには管理者の権限と再起動が要るので、koya は手順を表示するだけにする
+    touches:
+      context: engine
+      elements: [WindowsDaemon, INV-0310, INV-0311]
+  - id: REQ-0011-05
+    ears: >-
+      koya run --win・koya build --win・koya win setup でデーモンを使える状態にするとき、システムは、次の順に進めなければならない。
+      (1) プロファイルから受け取るベースイメージ（タグと分離方式）が決まっていることを確かめる（決め方は REQ-0011-03・profile の INV-0112）。決まらなければ、そのエラーで終わる。
+      (2) 「コンテナー」機能を確かめる（REQ-0011-04）。エラーならそのエラーで終わる。
+      (3) サービス koya-docker の状態を調べる（エラーならそのエラーで終わる）。あわせて、<実行ファイルのフォルダー>\docker.exe の情報を取れるか（Go の os.Stat が成功するか）を調べる。
+      (4) サービスが無いか docker.exe の情報を取れないときは、標準エラーに「koya: Windows コンテナ用のデーモン（Docker 29.9.3）を入れます。管理者権限の確認が出ます」と改行を出し、
+      win _install --user <ユーザー> を昇格して実行する（REQ-0011-08）。
+      サービスがあり docker.exe もあり、状態の値が 4 でないときは、標準エラーに「koya: Windows コンテナ用のデーモンを起動します。管理者権限の確認が出ます」と改行を出し、win _start を昇格して実行する。
+      状態の値が 4 なら、何も出さず、昇格もしない。
+      昇格はどれも、koya がすでに管理者かどうかによらず行う。昇格がエラーなら、そのエラーで終わる。
+      (5) Windows コンテナ用のエンジン（REQ-0011-01）に version --format {{.Server.Os}} を出力を受け取る形で出し、成功したら、出力の前後の空白を Go の strings.TrimSpace で取ったものが windows ならデーモンを使える状態とし、
+      windows でなければエラー「koya のデーモンが Windows コンテナ用になっていません（<前後の空白を取った出力>）」で終わる。
+      失敗したら、(5) を始めた時刻から 90 秒を過ぎていればエラー「Windows コンテナ用のデーモンが応答しません: <失敗のエラーの文（FEAT-0001 の REQ-0001-10 の (1)）>」で終わり、過ぎていなければ 1 秒待って (5) の問い合わせをやり直す。
+      <ユーザー> は、環境変数 USERDOMAIN と USERNAME が両方空でなければ <USERDOMAIN>\<USERNAME>、そうでなければ USERNAME の値（空のこともある）とする。
+      dockerd.exe があり docker.exe だけが無いときも (4) で win _install を実行するが、win _install は取得をしないので（REQ-0011-10）、(5) は docker.exe を実行できずに失敗し続け、90 秒でエラーになる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。dockerd は管理者の権限が要るので、Windows サービスとして登録し、毎回 UAC を出さずに済むようにする。
+      docker.exe の有無を今の版のパスで見るので、koya の Docker の版を上げた直後も入れ直しになる。入れた・起動した・すでに起動中だった、のどの場合も、デーモンが応答するまで待つ
+    touches:
+      context: engine
+      elements: [WindowsDaemon, INV-0310, INV-0311, INV-0312, INV-0313, POL-0315]
+  - id: REQ-0011-06
+    ears: >-
+      koya win setup を実行したとき、システムは、デーモンを使える状態にし（REQ-0011-05）、成功したら標準エラーに「koya: Windows コンテナ用のデーモンを使えます」と改行を出して、終了コード 0 で終わらなければならない。
+      失敗したら、そのエラーで終わらなければならない（--log の扱いは FEAT-0001 の REQ-0001-15）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。koya run --win でも自動で行うが、先に入れておけるようにする
+    touches:
+      context: engine
+      elements: [WindowsDaemon, INV-0313]
+  - id: REQ-0011-07
+    ears: >-
+      koya ls・koya stop・koya rm・koya attach・koya container（ls・list・stop・rm）・koya image（ls・list・rm・prune）・koya profiles に --win を付けたとき、システムは、デーモンを入れも起動もせず、
+      サービス koya-docker の状態だけを調べて（docker.exe の有無は見ず、応答も待たない）、次のとおりにしなければならない。
+      状態を調べる処理がエラーなら、そのエラー（サービスの管理につなげないときは REQ-0011-04 の「サービス管理につなげません: <Windows のエラーの文>」）。サービスが無ければ、エラー「Windows コンテナ用のデーモンが入っていません（koya run --win か koya win setup で入れます）」。
+      状態の値が 4 でなければ、エラー「Windows コンテナ用のデーモンが止まっています（koya win setup で起動します）」。
+      状態の値が 4 なら、Windows コンテナ用のエンジン（REQ-0011-01）を使う。
+      koya profiles --win では、サービスを調べるのに先立って、プロファイルから受け取るベースイメージが決まることを確かめ（決め方は REQ-0011-03・profile の INV-0112。決まらなければ、そのエラーで終わる）、サービスのエラーはエラーにせずイメージの状態を出さない（FEAT-0003）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。一覧や削除のために、管理者の権限の確認を出したくないため
+    touches:
+      context: engine
+      elements: [INV-0313, WindowsDaemon]
+  - id: REQ-0011-08
+    ears: >-
+      デーモンの操作を昇格して実行するとき（引数 <引数...> は _install --user <ユーザー>、_start、_uninstall のどれか）、システムは、次の順に進めなければならない。
+      (1) 自分の実行ファイルのパス（Go の os.Executable）を取る。取れなければ、そのエラーで終わる。
+      (2) 一時フォルダー（Go の os.CreateTemp の既定）に、名前が koya-win-<任意の文字列>.log の空のファイルを作って閉じる。作れなければ、そのエラーで終わる。このファイルは、(5) までが終わったら（成功でも失敗でも）消す（消すのに失敗しても無視する）。
+      (3) 子の引数を、win、<引数...>、--log、<ログのパス> の順に並べる。
+      (4) powershell.exe を、引数 -NoProfile、-NonInteractive、-Command、<スクリプト> で実行し、終わるまで待つ。PowerShell の標準出力と標準エラーは、koya の標準エラーにつなぐ。
+      <スクリプト> は「$p = Start-Process -FilePath <実行ファイルのパスの PS 文字列> -ArgumentList <子の引数をつないだものの PS 文字列> -Verb RunAs -Wait -PassThru; exit $p.ExitCode」。
+      PS 文字列は、文字列を ' で囲み、中の ' を '' にしたもの。子の引数をつないだものは、子の引数を 1 つずつ次の規則で直して空白 1 つでつないだもの（Windows の CommandLineToArgvW の規則）：
+      空でなく、空白・タブ・改行・垂直タブ（\v）・" のどれも含まなければそのまま。そうでなければ " で囲み、中の " のすぐ左に続く \ の数を 2 倍に 1 を足した数にして " を置き、末尾に続く \ の数を 2 倍にし、それ以外の \ はそのまま置く。
+      (5) ログのファイルを読み、読めて中身が空でなければ、その中身を koya の標準エラーにそのまま書く。
+      (6) PowerShell の実行が失敗した（起動できない、0 以外で終わった。昇格の確認を拒否したとき、昇格した koya がエラーで終わったときを含む）ら、
+      エラー「管理者権限での実行に失敗しました（確認を拒否した場合もこうなります）: <Go の実行の失敗の文（例：exit status 1）>」で終わる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。昇格したプロセスの出力は別のウィンドウに出て消えるため、ログのファイルに書かせて、呼び出した側が表示する
+    touches:
+      context: engine
+      elements: [INV-0311, WindowsDaemon]
+  - id: REQ-0011-09
+    ears: >-
+      koya win uninstall を実行したとき、システムは、次の順に進めなければならない。
+      (1) ホストのビルド番号を取る（REQ-0011-03 と同じ処理。ベースイメージは決めない）。取れなければ、そのエラーで終わる。
+      (2) 管理者（REQ-0011-04）なら、その場でデーモンを解除する（画面の文では「外す」。REQ-0011-13）。
+      (3) 管理者でなければ、標準エラーに「koya: Windows コンテナ用のデーモンを外します。管理者権限の確認が出ます」と改行を出し、win _uninstall を昇格して実行する（REQ-0011-08）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: engine
+      elements: [WindowsDaemon, INV-0311]
+  - id: REQ-0011-10
+    ears: >-
+      koya win _install を実行したとき（--user の値を <ユーザー> とする。付けなければ空）、システムは、次の順に進めなければならない。どの段も、エラーならそのエラーで終わる。
+      (1) 管理者でなければ、エラー「管理者として実行してください」。
+      (2) 「コンテナー」機能を確かめる（REQ-0011-04）。
+      (3) <実行ファイルのフォルダー>\dockerd.exe の情報を取れなければ（新しく入れるとき）、標準エラーに「koya: https://download.docker.com/win/static/stable/x86_64/docker-29.9.3.zip を取ってきます」と改行を出し、
+      zip を取得して照合し（REQ-0011-11）、実行ファイルのフォルダーに展開する（REQ-0011-11。展開のエラーは「<実行ファイルのフォルダー> に展開できません: <展開のエラーの文>」）、
+      標準エラーに「koya: <実行ファイルのフォルダー> に展開しました」と改行を出す。dockerd.exe の情報を取れれば、取得も展開もしない。
+      (4) 設定のフォルダー（<PD>\koya）を、無ければ 0755 で作る（途中のフォルダーも作る）。
+      (5) 設定のファイル daemon.json の情報を取ったときに「無い」というエラーなら、{} と改行の 3 バイトを 0644 で書く（あれば書き換えない。ほかのエラーなら何もしない）。
+      (6) サービス koya-docker の状態を調べる。
+      (7) サービスがあり、(3) で新しく入れたときは、サービスの登録を解除する（REQ-0011-13 の (a)）。そのうえでサービスが無いものとして進む。
+      (8) サービスが無ければ、<実行ファイルのフォルダー>\dockerd.exe を、引数 --register-service、--service-name、koya-docker、-H、npipe:////./pipe/koya_docker、--data-root、<データ>、--exec-root、<exec-root>、--pidfile、<PID ファイル>、--config-file、<設定>
+      （<ユーザー> が空でなければ、続けて --group、<ユーザー>）で実行して、標準出力と標準エラーをまとめて受け取る。
+      失敗したら、エラー「サービス koya-docker を登録できません: <Go の実行の失敗の文>」に改行と受け取った出力を続けた文で終わる。
+      成功したら、標準エラーに「koya: サービス koya-docker を登録しました（パイプにつなげるユーザー: <ユーザー>）」と改行を出す。
+      (9) サービスを起動する（REQ-0011-12 と同じ処理）。
+      (8) でサービスを登録し、(9) で失敗したときは、登録したサービスを解除せずにそのエラーで終わる（サービスは登録済みで止まったまま残る。engine の WindowsDaemon の install_failed_left_not_running。
+      次にデーモンを使える状態にする経路では、REQ-0011-05 のとおりサービスを起動する）。
+      (7) で古いサービスの登録を解除するとき、(a-2) で 60 秒を過ぎたか (a-3) で失敗したときも、サービスを登録し直さずにそのエラーで終わる
+      （古いサービスは登録済みで、起動中でないまま残る。engine の WindowsDaemon の install_failed_left_not_running）。
+      (7) で (a-1) の停止の依頼に失敗したときも、サービスを登録し直さずにそのエラーで終わる（古いサービスは起動中のまま残る。engine の WindowsDaemon の install_failed_left_running）。
+      版を上げても、古い docker-<旧版> のフォルダーはここでは消さない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。既定のパイプの ACL は管理者だけなので、--group で koya を実行したユーザーにつなぐことを許す。
+      ほかの dockerd の設定（%ProgramData%\docker）を読まないよう、専用の設定のファイルを使う。koya の Docker の版を上げたときは、別の版の dockerd.exe を指しているサービスを登録し直す
+    touches:
+      context: engine
+      elements: [WindowsDaemon, INV-0309, INV-0310, INV-0311, INV-0314]
+  - id: REQ-0011-11
+    ears: >-
+      デーモンの zip を取得するとき、システムは、取得元（REQ-0011-01）を HTTP の GET で、全体のタイムアウト 10 分で取得しなければならない。
+      つなげないなどで要求が失敗したら、エラー「<取得元> を取ってこられません: <Go の HTTP のエラーの文>」、
+      応答のステータスが 200 でなければ、エラー「<取得元> を取ってこられません: <ステータスの行（例：404 Not Found）>」、本文を読めなければ、その読み込みのエラーで終わる。
+      取得したら、全体の SHA-256 を小文字の 16 進にし、固定の値（REQ-0011-01）と違えば、エラー「docker-29.9.3.zip のチェックサムが合いません（期待: <固定の値>、実際: <計算した値>）」で終わる。
+      展開するとき、システムは、zip として読めなければそのエラー、展開先のフォルダーを 0755 で作れなければそのエラーで終わり、
+      zip の中の項目のうち、フォルダーでなく、パスの最後の部分（/ で分けた最後）を小文字にしたものが .exe で終わるものだけを、パスの最後の部分の名前（大文字・小文字はそのまま）で展開先のフォルダーの直下に取り出さなければならない（zip の中の順に。同じ名前は後ろのもので上書きする）。
+      1 つずつ、zip の項目を開き、<名前>.tmp を作って書き出して閉じ、<名前> に名前を変える。書き出しか閉じるのに失敗したら、<名前>.tmp を消してそのエラーで終わる。項目を開けない・<名前>.tmp を作れない・名前を変えられないときは、そのエラーで終わる（<名前>.tmp は消さない）。
+      取り出した名前を小文字にしたものに dockerd.exe、docker.exe がこの順に無ければ、最初に無いものについてエラー「docker-29.9.3.zip に <dockerd.exe か docker.exe> がありません」で終わる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。公式が .sha256 を出していない版もあるため、版と SHA-256 を koya に固定して照合する
+    touches:
+      context: engine
+      elements: [INV-0309, WindowsDaemon]
+  - id: REQ-0011-12
+    ears: >-
+      koya win _start を実行したとき、システムは、次の順に進めなければならない。
+      (1) 管理者でなければ、エラー「管理者として実行してください」で終わる。
+      (2) サービスの管理につなぎ、サービス koya-docker を起動の権限で開いて StartServiceW を呼ぶ。エラー 1056（すでに起動中）は成功とする。
+      つなげない・開けない・起動に失敗したら、エラー「サービス koya-docker を起動できません: <エラーの文>」で終わる（<エラーの文> は、つなげないときは REQ-0011-04 の「サービス管理につなげません: <Windows のエラーの文>」、開けない・起動に失敗したときは Windows のエラーの文）。
+      (3) サービスの状態を調べ、エラーならそのエラーで終わり、状態の値が 4 なら成功で終わる。4 でなければ、(3) を始めた時刻から 60 秒を過ぎていれば、
+      エラー「サービス koya-docker の状態が変わりません（状態: <いちばん新しく読んだ状態の値の 10 進。サービスが無ければ 0>）」で終わり、過ぎていなければ 0.5 秒待って (3) をやり直す
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: engine
+      elements: [WindowsDaemon, INV-0311]
+  - id: REQ-0011-13
+    ears: >-
+      koya win _uninstall を実行したとき、システムは、次の順に進めなければならない。どの段も、エラーならそのエラーで終わる。
+      (1) 管理者でなければ、エラー「管理者として実行してください」。
+      (2) サービス koya-docker の状態を調べ、サービスがあれば、サービスの登録を解除する（下の (a)）。
+      (3) <PF>\koya の直下で名前が docker-* に合うもの（Go の filepath.Glob。パターンのエラーは無視する）を、名前の順にすべて中身ごと消す。
+      (4) <PF>\koya を消そうとする（空でなければ消えない。失敗は無視する）。
+      (5) 標準エラーに「koya: <PF>\koya の下の dockerd.exe などを消しました。イメージとコンテナは <データ> に残っています」と改行を出す。データ（<PD>\koya\docker）は消さない。
+      サービスの登録を解除するときは、(a) の手順で行う。
+      (a-1) サービスの管理につなぎ、サービスを停止の権限で開いて ControlService で停止を頼む。エラー 1062（動いていない）は成功とする。つなげない・開けない・失敗したら、エラー「サービス koya-docker を止められません: <エラーの文>」（<エラーの文> は REQ-0011-12 の (2) と同じく、つなげないときは「サービス管理につなげません: <Windows のエラーの文>」）。
+      (a-2) REQ-0011-12 の (3) と同じ手順で、状態の値が 1（停止）になるまで 0.5 秒ごとに 60 秒まで待つ（エラーの文も同じ）。
+      (a-3) sc.exe を引数 delete、koya-docker で実行して、標準出力と標準エラーをまとめて受け取る。失敗したら、エラー「サービス koya-docker の登録を外せません: <Go の実行の失敗の文>」に改行と受け取った出力を続けた文。
+      (a-4) 標準エラーに「koya: サービス koya-docker の登録を外しました」と改行を出す。
+      (a-2) で 60 秒を過ぎたか (a-3) で失敗したときは、(3)〜(5) を行わずにそのエラーで終わる（起動中だったサービスは、起動中でないまま登録済みで残る。engine の WindowsDaemon の uninstall_failed_left_not_running）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。dockerd.exe --unregister-service ではなく sc.exe を使い、dockerd.exe が消えていても解除できるようにする。どの版の dockerd.exe も消す
+    touches:
+      context: engine
+      elements: [WindowsDaemon, INV-0311, INV-0314]
+  - id: REQ-0011-14
+    ears: >-
+      koya win status を実行したとき、システムは、標準出力に次の行をこの順に出し、終了コード 0 で終わらなければならない（どの行も、末尾は改行）。
+      (1) 「Docker の版（固定）: 29.9.3」。
+      (2) ホストのビルド番号を取れなければ「ホスト: <エラーの文>」を出し、ここで終える（それより後ろの行は出さない）。
+      取れて、プロファイルが決めるベースイメージ（REQ-0011-03・profile の INV-0112）が決まらなければ「ホストのビルド: <ビルド番号>（<エラーの文>）」、決まれば「ホストのビルド: <ビルド番号> → ベースイメージ windows/server:<タグ>、分離: <分離方式>」。
+      (3) 「コンテナー」機能の確かめ（REQ-0011-04）が成功すれば「コンテナー機能: 有効」、エラー（調べる処理のエラーを含む）なら「コンテナー機能: 無効」。
+      (4) サービス koya-docker を調べる処理がエラーなら「サービス koya-docker: <エラーの文>」、サービスが無ければ「サービス koya-docker: 未登録」、
+      状態の値が 4 なら「サービス koya-docker: 起動中（npipe:////./pipe/koya_docker）」、それ以外なら「サービス koya-docker: 停止中」。
+      (5) 「実行ファイル: <実行ファイルのフォルダー>」。
+      (6) 「データ: <データ>」
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: engine
+      elements: [WindowsDaemon, INV-0310]
+  - id: REQ-0011-15
+    ears: >-
+      Windows コンテナを作るとき、システムは、Windows コンテナ用のエンジンに、run、-d、--name、<名前>、--entrypoint、powershell.exe、追加の目印ごとに --label と <目印>（使い捨ての隔離環境の koya.oneshot=true など）、<作成の引数>、<イメージ>、
+      -NoLogo、-NoProfile、-Command、while ($true) { Start-Sleep -Seconds 3600 } を、この順に 1 つのコマンドとして出さなければならない（--init は付けない。<イメージ> は localhost/koya/<プロファイル>:latest）。
+      <作成の引数> は、次の順に並べる。
+      (1) --label koya.managed=true、--label koya.profile=<プロファイル>、--label koya.workdir=<ホストの作業ディレクトリ>、--label koya.hash=<プロファイルの内容のハッシュ>、--label koya.opts=<作成時の設定の文字列（FEAT-0004）>。
+      (2) --hostname koya-<プロファイル>。(3) -e KOYA_PROFILE=<プロファイル>。
+      (4) 永続ホームを使うときは、-v <永続ホームのホストのディレクトリ>:<ホーム>、-e USERPROFILE=<ホーム>、-e HOME=<ホーム>、-e APPDATA=<ホーム>\AppData\Roaming、-e LOCALAPPDATA=<ホーム>\AppData\Local（<ホーム> は Windows コンテナ用のユーザー（REQ-0011-17）のホーム）。
+      (5) -v <ホストの作業ディレクトリ>:<コンテナの中の作業ディレクトリ>（--ro を付けたときは続けて :ro。z は付けない）と、-w <コンテナの中の作業ディレクトリ>（REQ-0011-16）。
+      (6) 分離方式（REQ-0011-03）が空でなければ --isolation <分離方式>。(7) ネットワークの指定（--net）が空でなければ --network <値>。
+      (8) 利用者の -e を書いた順に -e <値>。(9) 利用者の -p を書いた順に -p <値>。(10) 利用者の -v を書いた順に -v <値>（共有フォルダーでもそのまま）。
+      ユーザーの引数は付けない（動かすユーザーは ContainerAdministrator のまま）。コンテナを作るコマンドが失敗したら、そのエラーで終わる（コンテナを消さない）。
+      永続ホームを使うときは、作るのに成功したらすぐに、exec、<名前>、reg.exe、add、HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders、/v、<値の名前>、/t、REG_EXPAND_SZ、/d、<値>、/f を、
+      <値の名前> と <値> の組 AppData と <ホーム>\AppData\Roaming、Local AppData と <ホーム>\AppData\Local、Personal と <ホーム>\Documents の順に、終わったかだけを見る形で 1 つずつ出す（cmd.exe を通さない）。
+      どれかが失敗したら、残りは出さずに rm -f <名前> を出し（その失敗は無視する）、エラー「永続ホームのフォルダの設定に失敗しました: <失敗のエラーの文>」で終わる（environment の INV-0008・INV-0009 の (3)）。
+      Windows コンテナにはホストのユーザーを登録しない（作成時の表示・作成・ユーザーのフォルダーの設定の順と、登録をしないことは FEAT-0004 の REQ-0004-27）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows コンテナには --init が無い。ホームを先にマウントし、作業ディレクトリがホームの下にあっても上から重ねられるようにする。
+      Windows の API（SHGetKnownFolderPath）でフォルダーの場所をたずねるツールのために、ユーザーのフォルダーの設定を永続ホームに向ける（ホームそのもの FOLDERID_Profile は差し替えられない）。引用符の受け渡しで崩れないよう、reg.exe に引数を直接渡す
+    touches:
+      context: engine
+      elements: [POL-0305, POL-0301]
+  - id: REQ-0011-16
+    ears: >-
+      Windows コンテナの中のパスを決めるとき、システムは、ホストのパスの / を \ に変え、末尾の \ をすべて取り、
+      それが ASCII の英字 1 文字と : で始まれば、ドライブ文字が c か C なら C: に残りを続けたもの、ほかのドライブなら C:\mnt\<小文字のドライブ文字> に残りを続けたものにしなければならない（残りの大文字・小文字は変えない）。
+      ドライブ文字で始まらなければ、/ を \ に変えて末尾の \ を取ったものをそのまま使う（作成の引数の -v・-w に使う。Windows コンテナに入る exec の -w と TERM の扱いは FEAT-0004 の REQ-0004-32）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows コンテナの中には C: のドライブしか無いため
+    touches:
+      context: environment
+      elements: [POL-0005, INV-0003]
+      flows: [FLOW-0001]
+  - id: REQ-0011-17
+    ears: >-
+      koya run --win でホストのユーザーを Windows コンテナ用のユーザー（名前とホーム。動かすユーザーは ContainerAdministrator のまま）に置き換えるとき（いつ置き換えるかは FEAT-0004 の REQ-0004-09）、システムは、名前とホームを次のとおり決めなければならない。
+      ホストのユーザー名（Go の user.Current の Username。取れなければ環境変数 USERNAME）が \ を含めば、最後の \ より右を取る。
+      その中の < > : " / \ | ? * と、U+0020 未満の文字を _ に変え、前後の半角の空白と . をすべて取る。空なら user にする。
+      それが administrator・containeradministrator・containeruser・public・default・default user・all users のどれか（大文字・小文字は区別しない）と同じなら、先頭に koya- を付ける。
+      ホームは C:\Users\<名前> とする（名前の大文字・小文字は変えない）。
+      このホームは、永続ホームのマウント先と環境変数とユーザーのフォルダーの設定（REQ-0011-15）、永続ホームの下に作るディレクトリ（FEAT-0004 の REQ-0004-11）に使う
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows コンテナでは、中身のあるフォルダー（C:\Users\ContainerAdministrator など）にはマウントできず、別のユーザーで exec するとプロジェクトに書き込めないので、
+      ユーザーは ContainerAdministrator のまま、イメージに無い C:\Users\<名前> にマウントする
+    touches:
+      context: environment
+      elements: [INV-0008, INV-0005]
+      flows: [FLOW-0002]
+  - id: REQ-0011-18
+    ears: >-
+      Windows コンテナでセッションを使うとき（koya run --win のセッション、koya attach --win、koya ls --win の SESSIONS の列）、システムは、
+      セッションのソフトに psmux を使い、Windows コンテナ用のエンジン（REQ-0011-01。すべてのコマンドの先頭に -H npipe:////./pipe/koya_docker を付ける）に、
+      FEAT-0006 の Windows コンテナのスクリプトを pwsh.exe に渡す exec を出さなければならない。
+      スクリプト（共通の前処理・新規の処理・つなぐ処理・一覧のスクリプト）、その組み立て、セッションの名前を引用したもの、コマンドの配列の式は FEAT-0006 の REQ-0006-08・REQ-0006-09・REQ-0006-12・REQ-0006-13 を正とし、ここでは定めない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows コンテナでは tmux の代わりに psmux を使う。セッションの振る舞いの持ち主は FEAT-0006 で、ここでは Windows コンテナ用のエンジンに出すことだけを書く
+    touches:
+      context: environment
+      elements: [INV-0016]
+acceptance:
+  - id: AC-0011-01
+    requirement: REQ-0011-01
+    given: >-
+      Windows の koya で、環境変数 ProgramFiles が D:\PF、ProgramData が D:\PD である（置き場所を求める関数の単体の検査）
+    when: >-
+      デーモンの置き場所を求める
+    then: >-
+      実行ファイルのフォルダーは D:\PF\koya\docker-29.9.3、デーモンの実行ファイルは D:\PF\koya\docker-29.9.3\dockerd.exe、エンジンの実行ファイルは D:\PF\koya\docker-29.9.3\docker.exe、
+      データは D:\PD\koya\docker、exec-root は D:\PD\koya\exec-root、PID ファイルは D:\PD\koya\docker.pid、設定は D:\PD\koya\daemon.json である。
+      取得元は https://download.docker.com/win/static/stable/x86_64/docker-29.9.3.zip である
+  - id: AC-0011-02
+    requirement: REQ-0011-01
+    given: >-
+      Windows の koya で、環境変数 ProgramFiles と ProgramData がどちらも空である（置き場所を求める関数の単体の検査）
+    when: >-
+      デーモンの置き場所を求め、その置き場所から Windows コンテナ用のエンジンを作る
+    then: >-
+      実行ファイルのフォルダーは C:\Program Files\koya\docker-29.9.3、データは C:\ProgramData\koya\docker、設定は C:\ProgramData\koya\daemon.json である。
+      エンジンは、実行ファイルが C:\Program Files\koya\docker-29.9.3\docker.exe、先頭に付ける引数が -H と npipe:////./pipe/koya_docker の 2 つ、種類が docker、rootless でない、Windows コンテナ用である。
+      エンジンを作るときに、rootless の判定のコマンド（info）を出さない
+  - id: AC-0011-03
+    requirement: REQ-0011-02
+    given: >-
+      Linux の koya である。PATH に、渡された引数を記録する偽の podman がある。作業ディレクトリはホームでも最上位でもない
+    when: >-
+      koya ls --win、koya stop --win、koya rm --win、koya container ls --win、koya image ls --win、koya image rm --win web、koya image prune --win、
+      koya attach --win、koya profiles --win、koya build --win、koya run --win --no-gpu、koya win setup、koya win uninstall をそれぞれ実行する
+    then: >-
+      どれも、標準エラーに「koya: --win（Windows コンテナ）は Windows 版の koya でだけ使えます（WSL の中の koya からは使えません）」と出て、終了コードは 1 である。
+      偽の podman には何も出さない（koya run --win も、イメージのビルドやコンテナの作成をしない）
+  - id: AC-0011-04
+    requirement: REQ-0011-02
+    given: >-
+      Linux の koya である
+    when: >-
+      koya ls --win --linux を実行する。また、koya image rm --win（プロファイルも -a も無い）と koya profiles --win extra を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: --win と --linux は同時に指定できません」と出る（Windows かを確かめる前に検査する）。
+      2 つ目は「koya: 消すプロファイルを指定するか、-a を付けてください」、空行、koya image の使い方（FEAT-0001 の AC-0001-10）が出る。
+      3 つ目は「koya: 使い方: koya profiles [--linux | --win]」と出る。どれも終了コードは 1 である
+  - id: AC-0011-05
+    requirement: REQ-0011-02
+    given: >-
+      Linux の koya である
+    when: >-
+      koya win _install --user u、koya win _start、koya win _uninstall をそれぞれ実行する
+    then: >-
+      どれも、標準エラーに「koya: 管理者として実行してください」と出て、終了コードは 1 である
+  - id: AC-0011-06
+    requirement: REQ-0011-02
+    given: >-
+      Linux の koya である
+    when: >-
+      koya win status を実行する
+    then: |
+      標準出力に次の 2 行がそのまま出て（末尾は改行 1 つ）、標準エラーには何も出ず、終了コードは 0 である。
+        Docker の版（固定）: 29.9.3
+        ホスト: --win（Windows コンテナ）は Windows 版の koya でだけ使えます（WSL の中の koya からは使えません）
+  - id: AC-0011-07
+    requirement: REQ-0011-03
+    given: >-
+      環境変数 KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION が空である（ビルド番号からベースイメージを決める関数の単体の検査。どの OS でもよい）
+    when: >-
+      ビルド番号 26100、26099、22631、20348、20347、19045、17764、17763、17762、14393 のそれぞれでベースイメージを決める
+    then: >-
+      26100 は ltsc2025・process、26099・22631・20348 は ltsc2022・process、20347・19045・17764 は ltsc2019・hyperv、17763 は ltsc2019・process である。
+      17762 は「この Windows（ビルド 17762）に合うベースイメージが分かりません。KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION で指定してください」、
+      14393 は「この Windows（ビルド 14393）に合うベースイメージが分かりません。KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION で指定してください」のエラーになる
+  - id: AC-0011-08
+    requirement: REQ-0011-03
+    given: >-
+      ビルド番号からベースイメージを決める関数の単体の検査（どの OS でもよい）
+    when: >-
+      (a) KOYA_WIN_BASE_TAG=ltsc2019、KOYA_WIN_ISOLATION=hyperv で、ビルド番号 14393。
+      (b) KOYA_WIN_BASE_TAG=ltsc2022、KOYA_WIN_ISOLATION は空で、ビルド番号 26100。
+      (c) KOYA_WIN_BASE_TAG=ltsc2019 だけで、ビルド番号 14393。
+      (d) KOYA_WIN_ISOLATION=bogus で、ビルド番号 26100。
+      (e) KOYA_WIN_ISOLATION=Process で、ビルド番号 26100。
+      それぞれでベースイメージを決める
+    then: >-
+      (a) は ltsc2019・hyperv、(b) は ltsc2022・process である。
+      (c) は「この Windows（ビルド 14393）に合うベースイメージが分かりません。KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION で指定してください」のエラーになる。
+      (d) は「KOYA_WIN_ISOLATION は process か hyperv です（"bogus"）」、(e) は「KOYA_WIN_ISOLATION は process か hyperv です（"Process"）」のエラーになる（大文字・小文字を区別する）
+  - id: AC-0011-09
+    requirement: REQ-0011-03
+    given: >-
+      Windows の koya で、ベースイメージが ltsc2022・process に決まった（ベースイメージから Windows コンテナ用のプロファイルの置き場所とコンテナの作り方を作る処理の単体の検査）
+    when: >-
+      Windows コンテナ用のプロファイルの置き場所を作り、コンテナの作り方を作る
+    then: >-
+      プロファイルのビルドの引数は BASE_TAG=ltsc2022 の 1 つ、ビルドに足すオプションは --isolation と process の 2 つである。
+      コンテナの作り方の分離方式は process で、作成の引数に --isolation process が入る（REQ-0011-15）
+  - id: AC-0011-10
+    requirement: REQ-0011-04
+    given: >-
+      Windows の koya で、サービス vmcompute が無い（サービスの状態を調べる処理を差し替えた単体の検査）
+    when: >-
+      「コンテナー」機能を確かめる
+    then: |
+      エラーの文は、次の 9 行（末尾に改行は無い）である。
+        Windows の「コンテナー」機能が有効になっていません。
+        管理者の PowerShell で次を実行し、Windows を再起動してから、もう一度実行してください:
+
+          Enable-WindowsOptionalFeature -Online -FeatureName Containers -All
+          # Hyper-V 分離も使う場合（Windows 10 など）は、さらに次も:
+          Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V -All
+
+        Windows の Home エディションでは使えません（Pro / Enterprise / Education が必要です）
+  - id: AC-0011-11
+    requirement: REQ-0011-04
+    given: >-
+      Windows の koya で、Windows の API を差し替えた単体の検査。OpenServiceW が、サービス koya-docker にはエラー 1060、サービス x にはエラー 5（アクセスが拒否されました）を返す。
+      別の検査では、OpenSCManagerW がエラー 5 を返す
+    when: >-
+      それぞれでサービスの状態を調べる
+    then: >-
+      koya-docker は、エラーにならず、サービスが無いとなる。x は、エラー 5 の Windows のエラーの文そのままのエラーになる。
+      OpenSCManagerW が失敗したときは、エラーの文が「サービス管理につなげません: 」に Windows のエラー 5 の文を続けたものになる
+  - id: AC-0011-12
+    requirement: REQ-0011-05
+    given: >-
+      Windows の koya で、OS の操作を差し替えた単体の検査。ビルド番号は 26100、サービス vmcompute はある、サービス koya-docker は無い、環境変数 USERDOMAIN が DOM、USERNAME が taro。
+      昇格して実行する処理は引数を記録して成功し、Windows コンテナ用のエンジンは version --format {{.Server.Os}} に「windows」と改行を返す
+    when: >-
+      デーモンを使える状態にする
+    then: >-
+      標準エラーに「koya: Windows コンテナ用のデーモン（Docker 29.9.3）を入れます。管理者権限の確認が出ます」と改行が出て、
+      昇格して実行する処理に _install、--user、DOM\taro が渡り、その後でエンジンに -H npipe:////./pipe/koya_docker version --format {{.Server.Os}} が 1 回出る。
+      エラーにならず、Windows コンテナ用のエンジンが返る
+  - id: AC-0011-13
+    requirement: REQ-0011-05
+    given: >-
+      AC-0011-12 と同じ差し替えで、サービス koya-docker はあり状態の値は 1、<実行ファイルのフォルダー>\docker.exe はある
+    when: >-
+      デーモンを使える状態にする
+    then: >-
+      標準エラーに「koya: Windows コンテナ用のデーモンを起動します。管理者権限の確認が出ます」と改行が出て、昇格して実行する処理に _start だけが渡る。
+      その後でエンジンに version --format {{.Server.Os}} が出る
+  - id: AC-0011-14
+    requirement: REQ-0011-05
+    given: >-
+      AC-0011-12 と同じ差し替えで、サービス koya-docker はあり状態の値は 4。別の検査では、状態の値は 4 だが <実行ファイルのフォルダー>\docker.exe が無い
+    when: >-
+      それぞれでデーモンを使える状態にする
+    then: >-
+      docker.exe があるときは、標準エラーに何も出さず、昇格して実行する処理は呼ばれず、エンジンに version --format {{.Server.Os}} が出る。
+      docker.exe が無いときは、「koya: Windows コンテナ用のデーモン（Docker 29.9.3）を入れます。管理者権限の確認が出ます」が出て、昇格して実行する処理に _install、--user、DOM\taro が渡る
+  - id: AC-0011-15
+    requirement: REQ-0011-05
+    given: >-
+      AC-0011-12 と同じ差し替えで、(a) USERDOMAIN が空、USERNAME が taro。(b) USERDOMAIN が DOM、USERNAME が空
+    when: >-
+      それぞれでデーモンを使える状態にする（サービス koya-docker は無い）
+    then: >-
+      (a) は昇格して実行する処理に _install、--user、taro が渡る。(b) は _install、--user と空の文字列が渡る
+  - id: AC-0011-16
+    requirement: REQ-0011-05
+    given: >-
+      AC-0011-12 と同じ差し替えで、(a) ビルド番号が 14393 で、KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION が空。(b) ビルド番号は 26100 で、サービス vmcompute が無い。
+      (c) サービス koya-docker は無く、昇格して実行する処理が「管理者権限での実行に失敗しました（確認を拒否した場合もこうなります）: exit status 1」のエラーを返す。
+      (d) サービス vmcompute はあり、サービス koya-docker の状態を調べる処理が「サービス管理につなげません: x」のエラーを返す
+    when: >-
+      それぞれでデーモンを使える状態にする
+    then: >-
+      (a) は「この Windows（ビルド 14393）に合うベースイメージが分かりません。KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION で指定してください」のエラーになり、サービスの状態を調べない。
+      (b) は AC-0011-10 のエラーになり、サービス koya-docker の状態を調べず、昇格もしない。
+      (c) は昇格して実行する処理のエラーそのままになり、エンジンに version を出さない。
+      (d) は「サービス管理につなげません: x」のエラーになり、昇格もせず、エンジンに version を出さない
+  - id: AC-0011-17
+    requirement: REQ-0011-05
+    given: >-
+      AC-0011-12 と同じ差し替えで、サービス koya-docker は状態の値 4、docker.exe はある。時計と待つ処理を差し替える（実時間では待たない）。
+      (a) エンジンが version --format {{.Server.Os}} に「linux」と改行を返す。
+      (b) エンジンが version に、2 回は標準エラーに「pipe not found」と出して終了コード 1 で失敗し、3 回目に「windows」を返す。
+      (c) エンジンが version に、いつも標準エラーに「pipe not found」と出して終了コード 1 で失敗する
+    when: >-
+      それぞれでデーモンを使える状態にする
+    then: >-
+      (a) は「koya のデーモンが Windows コンテナ用になっていません（linux）」のエラーになり、version は 1 回だけ出る。
+      (b) はエラーにならず、version が 3 回出て、問い合わせの間には 1 秒ずつ待つ。
+      (c) は、始めてから 90 秒を過ぎて失敗した問い合わせのあとで、「Windows コンテナ用のデーモンが応答しません: docker.exe version: pipe not found」のエラーになる
+  - id: AC-0011-18
+    requirement: REQ-0011-06
+    given: >-
+      Windows の koya で、デーモンを使える状態にする処理を差し替えた検査。(a) 成功する。(b) 「Windows コンテナ用のデーモンが応答しません: x」のエラーを返す
+    when: >-
+      koya win setup を実行する
+    then: >-
+      (a) は、標準エラーの最後の行が「koya: Windows コンテナ用のデーモンを使えます」で、終了コードは 0 である。
+      (b) は、標準エラーに「koya: Windows コンテナ用のデーモンが応答しません: x」と出て、「koya: Windows コンテナ用のデーモンを使えます」は出ず、終了コードは 1 である
+  - id: AC-0011-19
+    requirement: REQ-0011-07
+    given: >-
+      Windows の koya で、サービスの状態を調べる処理を差し替えた単体の検査。(a) サービス koya-docker が無い。(b) 状態の値が 1。(c) 状態の値が 2（起動の途中）。
+      (d) 状態の値が 4 で、<実行ファイルのフォルダー>\docker.exe は無い。(e) 状態を調べる処理が「サービス管理につなげません: x」のエラーを返す
+    when: >-
+      それぞれで、入れも起動もしない経路のエンジンを求める
+    then: >-
+      (a) は「Windows コンテナ用のデーモンが入っていません（koya run --win か koya win setup で入れます）」、
+      (b) と (c) は「Windows コンテナ用のデーモンが止まっています（koya win setup で起動します）」のエラーになる。
+      (d) はエラーにならず、Windows コンテナ用のエンジンが返る（docker.exe の有無を見ず、version を出さない）。(e) は「サービス管理につなげません: x」のエラーになる。どれも昇格して実行する処理は呼ばれない
+  - id: AC-0011-20
+    requirement: REQ-0011-08
+    given: >-
+      昇格のスクリプトを作る関数の単体の検査（どの OS でもよい）
+    when: >-
+      実行ファイル C:\Users\o'neil\koya.exe と、子の引数 win、_install、--user、DOM\taro、--log、C:\T\a b.log でスクリプトを作る
+    then: >-
+      スクリプトは「$p = Start-Process -FilePath 'C:\Users\o''neil\koya.exe' -ArgumentList 'win _install --user DOM\taro --log "C:\T\a b.log"' -Verb RunAs -Wait -PassThru; exit $p.ExitCode」である
+  - id: AC-0011-21
+    requirement: REQ-0011-08
+    given: >-
+      引数を Windows のコマンドラインの形に直す関数の単体の検査（どの OS でもよい）
+    when: >-
+      abc、空の文字列、a b、C:\Program Files\x、a"b、dir\ （末尾に空白）、end\、sp ace\、a\\"b、タブを含む a<TAB>b、垂直タブを含む a<VT>b をそれぞれ直す
+    then: >-
+      abc は abc、空は ""、a b は "a b"、C:\Program Files\x は "C:\Program Files\x"、a"b は "a\"b"、dir\ （末尾に空白）は "dir\ "、end\ は end\（そのまま）、
+      sp ace\ は "sp ace\\"、a\\"b は "a\\\\\"b"、a<TAB>b は " で囲んだ a<TAB>b、a<VT>b は " で囲んだ a<VT>b になる
+  - id: AC-0011-22
+    requirement: REQ-0011-08
+    given: >-
+      powershell.exe を実行する部分を差し替えた単体の検査（どの OS でもよい）。差し替えたものは、渡された引数を記録し、-Command のスクリプトの中の --log の後ろのパスのファイルに「koya: x」と改行を書いて、決めた終了コードで終わったことにする
+    when: >-
+      _start を昇格して実行する。差し替えたものは (a) 終了コード 0、(b) 終了コード 1 で終わる
+    then: >-
+      実行するのは powershell.exe で、引数は -NoProfile、-NonInteractive、-Command、<スクリプト> が渡り、スクリプトの -ArgumentList の文字列は「win _start --log <ログのパス>」で、ログのファイル名は koya-win- で始まり .log で終わる。
+      (a)・(b) とも、標準エラーに「koya: x」と改行が出て、終わったあとログのファイルは残っていない。
+      (a) はエラーにならない。(b) は「管理者権限での実行に失敗しました（確認を拒否した場合もこうなります）: exit status 1」のエラーになる
+  - id: AC-0011-23
+    requirement: REQ-0011-09
+    given: >-
+      Windows の koya で、OS の操作を差し替えた単体の検査。(a) 管理者である。(b) 管理者でない（昇格して実行する処理は引数を記録して成功する）。
+      (c) ビルド番号を取る処理が「OS のバージョンを取得できません（0xc0000001）」のエラーを返す
+    when: >-
+      koya win uninstall の処理を行う
+    then: >-
+      (a) は、「koya: Windows コンテナ用のデーモンを外します。管理者権限の確認が出ます」は出ず、その場でデーモンを解除する処理（REQ-0011-13）を行い、昇格して実行する処理は呼ばれない。
+      (b) は、標準エラーに「koya: Windows コンテナ用のデーモンを外します。管理者権限の確認が出ます」と改行が出て、昇格して実行する処理に _uninstall だけが渡り、その場では解除しない。
+      (c) は「OS のバージョンを取得できません（0xc0000001）」のエラーになり、管理者かを調べず、解除も昇格もしない
+  - id: AC-0011-24
+    requirement: REQ-0011-10
+    given: >-
+      Windows の koya で、OS の操作・HTTP の通信・外部のコマンドを差し替えた単体の検査。管理者である、サービス vmcompute がある、<実行ファイルのフォルダー> も設定のフォルダーも無い、サービス koya-docker は無い。
+      取得元は、docker/dockerd.exe と docker/docker.exe を含む zip を返し、照合に使う期待値を、作った zip の SHA-256 に差し替える。dockerd.exe の実行は成功し、サービスの起動は成功してすぐ状態の値が 4 になる。
+      ProgramFiles・ProgramData は既定（空）
+    when: >-
+      koya win _install --user DOM\taro の処理を行う
+    then: |
+      標準エラーに次の 3 行がこの順に出て、ほかの行は出ない。
+        koya: https://download.docker.com/win/static/stable/x86_64/docker-29.9.3.zip を取ってきます
+        koya: C:\Program Files\koya\docker-29.9.3 に展開しました
+        koya: サービス koya-docker を登録しました（パイプにつなげるユーザー: DOM\taro）
+      C:\ProgramData\koya\daemon.json の中身は「{}」と改行の 3 バイトである。
+      dockerd.exe には、--register-service --service-name koya-docker -H npipe:////./pipe/koya_docker --data-root C:\ProgramData\koya\docker --exec-root C:\ProgramData\koya\exec-root --pidfile C:\ProgramData\koya\docker.pid --config-file C:\ProgramData\koya\daemon.json --group DOM\taro の 16 個の引数がこの順に渡る。
+      そのあとサービス koya-docker を起動し、エラーにならない
+  - id: AC-0011-25
+    requirement: REQ-0011-10
+    given: >-
+      AC-0011-24 と同じ差し替えで、(a) <実行ファイルのフォルダー>\dockerd.exe があり、サービス koya-docker もあり、daemon.json に「{"debug":true}」がある。
+      (b) dockerd.exe が無く、サービス koya-docker がある（古い版のサービス）。(c) dockerd.exe があり、サービスは無く、--user を付けない。
+      (d) サービスは無く、dockerd.exe の登録の実行が終了コード 1 で終わり、出力が「access denied」である
+    when: >-
+      それぞれで koya win _install の処理を行う
+    then: >-
+      (a) は取得も展開も登録もせず、daemon.json を書き換えず、サービスの登録を解除せずに、サービスを起動する。
+      (b) は取得と展開のあと、サービスを止めて停止を待ち、sc.exe に delete と koya-docker を渡して、標準エラーに「koya: サービス koya-docker の登録を外しました」が出て、それから登録する。
+      (c) は dockerd.exe の引数の最後が --config-file C:\ProgramData\koya\daemon.json で、--group を付けず、「koya: サービス koya-docker を登録しました（パイプにつなげるユーザー: ）」が出る。
+      (d) は「サービス koya-docker を登録できません: exit status 1」、改行、「access denied」をつないだ文のエラーになり、サービスを起動しない
+  - id: AC-0011-26
+    requirement: REQ-0011-10
+    given: >-
+      Windows の koya で、AC-0011-24 と同じ差し替え。(a) 管理者でない。(b) 管理者だが、サービス vmcompute が無い。
+      (c) 取得元が、項目が docker/docker.exe だけの zip を返す（照合に使う期待値は、その zip の SHA-256 に差し替える）。ProgramFiles は既定（空）
+    when: >-
+      それぞれで koya win _install の処理を行う
+    then: >-
+      (a) は「管理者として実行してください」のエラーになり、ほかに何もしない。(b) は AC-0011-10 のエラーになり、取得しない。
+      (c) は「C:\Program Files\koya\docker-29.9.3 に展開できません: docker-29.9.3.zip に dockerd.exe がありません」のエラーになり、「koya: … に展開しました」は出ず、サービスを登録しない
+  - id: AC-0011-27
+    requirement: REQ-0011-11
+    given: >-
+      HTTP の通信を差し替えた単体の検査（取得する URL は固定の取得元のまま）。(a) 応答が 404 Not Found。(b) 応答が 200 で、本文が「x」の 1 バイト。(c) 通信がエラー boom を返す（つなげない）
+    when: >-
+      それぞれで zip を取得する
+    then: >-
+      (a) は「https://download.docker.com/win/static/stable/x86_64/docker-29.9.3.zip を取ってこられません: 404 Not Found」のエラーになる。
+      (b) は「docker-29.9.3.zip のチェックサムが合いません（期待: 7c4ff7bbb31579046cd34dd8b91f7cbd3ab3482a1a85330170be726ef792d751、実際: 2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881）」のエラーになる。
+      (c) は「https://download.docker.com/win/static/stable/x86_64/docker-29.9.3.zip を取ってこられません: Get "https://download.docker.com/win/static/stable/x86_64/docker-29.9.3.zip": boom」のエラーになる
+  - id: AC-0011-28
+    requirement: REQ-0011-11
+    given: >-
+      zip を展開する関数の単体の検査（どの OS でもよい）。zip の項目は docker/（フォルダー）、docker/dockerd.exe（中身「bin:docker/dockerd.exe」）、docker/docker.exe、docker/README.md、docker/sub/DOCKER-PROXY.EXE
+    when: >-
+      空のフォルダーに展開する。また、項目が docker/docker.exe だけの zip と、項目が docker/README.md だけの zip を、それぞれ別の空のフォルダーに展開する
+    then: >-
+      1 つ目は、エラーにならず、フォルダーの直下に dockerd.exe（中身「bin:docker/dockerd.exe」）、docker.exe、DOCKER-PROXY.EXE の 3 つだけがあり、README.md も .tmp で終わるファイルも無い。
+      2 つ目は「docker-29.9.3.zip に dockerd.exe がありません」、3 つ目も「docker-29.9.3.zip に dockerd.exe がありません」のエラーになる
+  - id: AC-0011-29
+    requirement: REQ-0011-12
+    given: >-
+      Windows の koya で、Windows の API と時計と待つ処理を差し替えた単体の検査（実時間では待たない）。管理者である。
+      (a) StartServiceW が成功し、状態の値が 2、2、4 の順に返る。(b) StartServiceW がエラー 1056 を返し、状態の値は 4。
+      (c) StartServiceW がエラー 1058（サービスが無効）を返す。(d) StartServiceW は成功し、状態の値がいつも 2。(e) 管理者でない。
+      (f) OpenSCManagerW がエラー 5 を返す
+    when: >-
+      それぞれで koya win _start の処理を行う
+    then: >-
+      (a) は、状態を 3 回読み、間に 0.5 秒ずつ待って、エラーにならない。(b) はエラーにならない。
+      (c) は「サービス koya-docker を起動できません: 」に Windows のエラー 1058 の文を続けた文のエラーになる。
+      (d) は、始めてから 60 秒を過ぎて読んだあとで「サービス koya-docker の状態が変わりません（状態: 2）」のエラーになる。
+      (e) は「管理者として実行してください」のエラーになり、StartServiceW を呼ばない。
+      (f) は「サービス koya-docker を起動できません: サービス管理につなげません: 」に Windows のエラー 5 の文を続けた文のエラーになる
+  - id: AC-0011-30
+    requirement: REQ-0011-13
+    given: >-
+      Windows の koya で、OS の操作と外部のコマンドを差し替えた単体の検査。管理者である。サービス koya-docker があり、停止を頼むとすぐ状態の値が 1 になる。sc.exe は成功する。
+      <PF>\koya の下に docker-28.0.0 と docker-29.9.3 のフォルダー（中にファイルあり）だけがあり、<PD>\koya\docker にファイルがある。ProgramFiles・ProgramData は既定（空）
+    when: >-
+      koya win _uninstall の処理を行う
+    then: |
+      ControlService で停止を頼み、sc.exe に delete と koya-docker が渡り、標準エラーに次の 2 行がこの順に出る。
+        koya: サービス koya-docker の登録を外しました
+        koya: C:\Program Files\koya の下の dockerd.exe などを消しました。イメージとコンテナは C:\ProgramData\koya\docker に残っています
+      docker-28.0.0 と docker-29.9.3 は中身ごと消え、C:\Program Files\koya も消える。C:\ProgramData\koya\docker のファイルは残る。エラーにならない
+  - id: AC-0011-31
+    requirement: REQ-0011-13
+    given: >-
+      AC-0011-30 と同じ差し替えで、(a) サービス koya-docker が無く、<PF>\koya の下に docker-28.0.0 と notes.txt がある。
+      (b) サービスがあり、ControlService がエラー 1062 を返し、状態の値は 1、sc.exe が終了コード 1 で終わり出力が「[SC] DeleteService FAILED 1072」である。
+      (c) サービスがあり、ControlService がエラー 5 を返す。(d) 管理者でない。
+      (e) サービスがあり、OpenSCManagerW が、1 回目（状態の問い合わせ）は成功し、2 回目（停止）はエラー 5 を返す
+    when: >-
+      それぞれで koya win _uninstall の処理を行う
+    then: >-
+      (a) は停止も sc.exe もせず、docker-28.0.0 を消し、notes.txt と C:\Program Files\koya は残り、標準エラーに「koya: C:\Program Files\koya の下の dockerd.exe などを消しました。イメージとコンテナは C:\ProgramData\koya\docker に残っています」が出る。
+      (b) は「サービス koya-docker の登録を外せません: exit status 1」、改行、「[SC] DeleteService FAILED 1072」をつないだ文のエラーになり、フォルダーを消さない。
+      (c) は「サービス koya-docker を止められません: 」に Windows のエラー 5 の文を続けた文のエラーになる。
+      (d) は「管理者として実行してください」のエラーになり、何も消さない。
+      (e) は「サービス koya-docker を止められません: サービス管理につなげません: 」に Windows のエラー 5 の文を続けた文のエラーになり、何も消さない
+  - id: AC-0011-32
+    requirement: REQ-0011-14
+    given: >-
+      Windows の koya で、OS の操作を差し替えた単体の検査。ビルド番号は 26100、KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION は空、サービス vmcompute はある、サービス koya-docker は状態の値 4、ProgramFiles・ProgramData は既定（空）
+    when: >-
+      koya win status の文を作る
+    then: |
+      次の 6 行（末尾は改行 1 つ）である。
+        Docker の版（固定）: 29.9.3
+        ホストのビルド: 26100 → ベースイメージ windows/server:ltsc2025、分離: process
+        コンテナー機能: 有効
+        サービス koya-docker: 起動中（npipe:////./pipe/koya_docker）
+        実行ファイル: C:\Program Files\koya\docker-29.9.3
+        データ: C:\ProgramData\koya\docker
+  - id: AC-0011-33
+    requirement: REQ-0011-14
+    given: >-
+      AC-0011-32 と同じ差し替えで、(a) ビルド番号は 14393、サービス vmcompute は無い、サービス koya-docker は無い。
+      (b) サービス koya-docker の状態の値が 1。(c) サービス koya-docker を調べる処理が「サービス管理につなげません: x」のエラーを返す（サービス vmcompute を調べる処理も同じエラー）
+    when: >-
+      それぞれで koya win status の文を作る
+    then: >-
+      (a) の 2〜4 行目は「ホストのビルド: 14393（この Windows（ビルド 14393）に合うベースイメージが分かりません。KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION で指定してください）」「コンテナー機能: 無効」「サービス koya-docker: 未登録」で、5・6 行目は AC-0011-32 と同じである。
+      (b) の 4 行目は「サービス koya-docker: 停止中」である。
+      (c) の 3 行目は「コンテナー機能: 無効」、4 行目は「サービス koya-docker: サービス管理につなげません: x」である
+  - id: AC-0011-34
+    requirement: REQ-0011-15
+    given: >-
+      どの OS でもよい。Windows コンテナ用のエンジン（偽物。先頭に付ける引数 -H npipe:////./pipe/koya_docker。渡された引数を記録して成功する）を使う（コンテナを作る処理の単体の検査）。
+      コンテナの作り方は、名前 koya-node-app-0123abcd、プロファイル node、ホストの作業ディレクトリ D:\src\app、ハッシュ 0123456789abcdef、
+      作成時の設定はネットワーク none・--ro・-e B=2 と -e A=1（この順）・-p 8080:80・-v C:\data:C:\data・永続ホーム D:\koya\home-win\node、
+      Windows コンテナ用のユーザーは名前 taro・ホーム C:\Users\taro、分離方式 process
+    when: >-
+      Windows コンテナを作る
+    then: >-
+      エンジンに、最初に次の引数が 1 つのコマンドとして（-H npipe:////./pipe/koya_docker に続けて）この順に出る。
+      run -d --name koya-node-app-0123abcd --entrypoint powershell.exe --label koya.managed=true --label koya.profile=node --label koya.workdir=D:\src\app --label koya.hash=0123456789abcdef
+      --label koya.opts=net=none;ro;e=A=1;e=B=2;p=8080:80;v=C:\data:C:\data;home=D:\koya\home-win\node --hostname koya-node -e KOYA_PROFILE=node
+      -v D:\koya\home-win\node:C:\Users\taro -e USERPROFILE=C:\Users\taro -e HOME=C:\Users\taro -e APPDATA=C:\Users\taro\AppData\Roaming -e LOCALAPPDATA=C:\Users\taro\AppData\Local
+      -v D:\src\app:C:\mnt\d\src\app:ro -w C:\mnt\d\src\app --isolation process --network none -e B=2 -e A=1 -p 8080:80 -v C:\data:C:\data
+      localhost/koya/node:latest -NoLogo -NoProfile -Command と、最後の 1 つの引数「while ($true) { Start-Sleep -Seconds 3600 }」。
+      続けて、exec koya-node-app-0123abcd reg.exe add と「HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders」/v に、
+      AppData /t REG_EXPAND_SZ /d C:\Users\taro\AppData\Roaming /f、「Local AppData」/t REG_EXPAND_SZ /d C:\Users\taro\AppData\Local /f、Personal /t REG_EXPAND_SZ /d C:\Users\taro\Documents /f
+      を続けたコマンドが、この順に 3 つ出る（「」で囲んだものは 1 つの引数）。--init と --user は出ない
+  - id: AC-0011-35
+    requirement: REQ-0011-15
+    given: >-
+      AC-0011-34 と同じ Windows コンテナ用のエンジン（偽物）。(a) 永続ホームなし・オプションなし・分離方式は空・追加の目印 koya.oneshot=true で作る。
+      (b) AC-0011-34 と同じ作り方で、2 つ目の reg.exe の exec だけが、標準エラーに「denied」と出して終了コード 1 で終わる。
+      (c) 永続ホームありで、run が標準エラーに「no such image」と出して終了コード 125 で終わる
+    when: >-
+      それぞれで Windows コンテナを作る
+    then: >-
+      (a) は「run -d --name <名前> --entrypoint powershell.exe --label koya.oneshot=true --label koya.managed=true --label koya.profile=<プロファイル> --label koya.workdir=<作業ディレクトリ> --label koya.hash=<ハッシュ> --label koya.opts= --hostname koya-<プロファイル> -e KOYA_PROFILE=<プロファイル> -v <作業ディレクトリ>:<コンテナの中の作業ディレクトリ> -w <コンテナの中の作業ディレクトリ> <イメージ> -NoLogo -NoProfile -Command」と常駐のスクリプトだけが出て、reg.exe の exec は出ない（koya.opts= の値は空）。
+      (b) は 3 つ目の reg.exe の exec を出さずに rm -f koya-node-app-0123abcd が出て、「永続ホームのフォルダの設定に失敗しました: docker.exe exec: denied」のエラーになる（実行ファイルのファイル名が docker.exe のとき）。
+      (c) は「docker.exe run: no such image」のエラーになり、reg.exe の exec も rm も出ない
+  - id: AC-0011-38
+    requirement: REQ-0011-18
+    given: >-
+      セッションの一覧を求める処理の単体の検査（どの OS でもよい）。Windows コンテナ用のエンジン（偽物。先頭に付ける引数 -H npipe:////./pipe/koya_docker。渡された引数を記録する）を使い、
+      exec には「main」タブ「1」改行「work」タブ「0」改行を返す
+    when: >-
+      コンテナ koya-base-app-0123abcd のセッションの一覧を求める
+    then: >-
+      Windows コンテナ用のエンジン（偽物）が受け取る引数は、-H、npipe:////./pipe/koya_docker、exec、koya-base-app-0123abcd、pwsh.exe、-NoLogo、-NoProfile、-EncodedCommand、<Base64> で、
+      <Base64> を Base64 から戻して UTF-16LE として読むと、FEAT-0006 の AC-0006-21 の一覧のスクリプトとちょうど一致する。
+      セッションは main（つながっている）と work（つながっていない）の 2 つになる
+  - id: AC-0011-39
+    requirement: REQ-0011-16
+    given: >-
+      Windows コンテナの中のパスを求める関数の単体の検査（どの OS でもよい）
+    when: >-
+      C:\Users\me\src、c:\work\、D:\src\app、d:/src/app/、E:、\\server\share\x、foo/bar をそれぞれ直す
+    then: >-
+      C:\Users\me\src は C:\Users\me\src、c:\work\ は C:\work、D:\src\app は C:\mnt\d\src\app、d:/src/app/ は C:\mnt\d\src\app、E: は C:\mnt\e、
+      \\server\share\x は \\server\share\x、foo/bar は foo\bar になる
+  - id: AC-0011-40
+    requirement: REQ-0011-17
+    given: >-
+      Windows コンテナ用のユーザー（名前とホーム）を決める関数の単体の検査（どの OS でもよい）
+    when: >-
+      ホストのユーザー名 DOM\Taro.Yamada、a<b>c、「 .x. 」（前後に空白と .）、...、Administrator、DOM\Default User、タブ 1 文字に続く name をそれぞれ使う
+    then: >-
+      Windows コンテナ用のユーザーの名前とホームは、DOM\Taro.Yamada は Taro.Yamada と C:\Users\Taro.Yamada、a<b>c は a_b_c と C:\Users\a_b_c、「 .x. 」は x と C:\Users\x、
+      ... は user と C:\Users\user、Administrator は koya-Administrator と C:\Users\koya-Administrator、DOM\Default User は koya-Default User と C:\Users\koya-Default User、
+      タブに続く name は _name と C:\Users\_name になる
+  - id: AC-0011-41
+    requirement: REQ-0011-10
+    given: >-
+      Windows の koya で、AC-0011-24 と同じ差し替え。<実行ファイルのフォルダー>\dockerd.exe があり、サービス koya-docker は無く、dockerd.exe の登録の実行は成功する。
+      サービスの起動（StartServiceW）は、(a) エラー 1053 を返す、(b) 成功するが状態の値が 1 のまま変わらない（時計を差し替えて 60 秒を過ぎさせる）
+    when: >-
+      それぞれで koya win _install --user DOM\taro の処理を行う
+    then: >-
+      どちらも、標準エラーに「koya: サービス koya-docker を登録しました（パイプにつなげるユーザー: DOM\taro）」が出て、
+      (a) は「サービス koya-docker を起動できません: <エラー 1053 の Windows のエラーの文>」、(b) は「サービス koya-docker の状態が変わりません（状態: 1）」のエラーになる。
+      どちらも、停止を頼まず、sc.exe を実行せず（登録したサービスを解除しない）、登録済みで止まったサービスが残る

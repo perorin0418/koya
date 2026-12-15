@@ -1,0 +1,708 @@
+format: sdh/feature@1
+id: FEAT-0012
+title: 本体の更新（self-update）と新しい版のお知らせ・古い実行ファイルの片付け
+requirements:
+  - id: REQ-0012-01
+    ears: >-
+      koya を起動したとき、システムは、引数の解釈（--verbose を取り除くことを含む）とサブコマンドの振り分けに先立って、条件によらず（引数が無くても、知らないサブコマンドでも、version・help でも）、
+      本体の更新に古い実行ファイルの片付け（REQ-0012-18）を 1 回頼まなければならない。
+      片付けの結果は、利用者に何も出さず、終了コードにも影響させない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。入れ替えのときに退避した古い実行ファイルを、どのサブコマンドで起動しても次の起動で片付けるため
+    touches:
+      context: environment
+      elements: [POL-0011, POL-0016]
+  - id: REQ-0012-18
+    ears: >-
+      入口から古い実行ファイルの片付けを頼まれたとき、システムは、Windows の koya では、今の実行ファイルのパス（Go の os.Executable を filepath.EvalSymlinks でシンボリックリンクをたどった先）に .old を付けたファイル
+      （<実行ファイル>.old。例：C:\Tools\koya.exe なら C:\Tools\koya.exe.old）を消さなければならない（Go の os.Remove。中身のあるフォルダーは消さない）。
+      パスが分からないとき・消せないとき・ファイルが無いときは何もせず、エラーを返さない。
+      Windows 以外の koya では、何もしない（<実行ファイル>.old があっても消さない）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows では実行中のファイルを上書きできないので、本体の更新は元のファイルを .old に退避して置き換える（REQ-0012-16）。その古い実行ファイルを片付けるため
+    touches:
+      context: update
+      elements: [INV-0408]
+  - id: REQ-0012-02
+    ears: >-
+      --verbose を取り除いた引数（FEAT-0001 の REQ-0001-02）にサブコマンドがあるとき、システムは、サブコマンドを振り分けるのに先立って、新しい版のお知らせを本体の更新に問い合わせるかを決めなければならない。
+      次のどれかに当たれば、問い合わせず、新しい版のお知らせも出さない。
+      (1) 引数が無い（koya だけ、または koya --verbose だけ。使い方を出して終わる）。
+      (2) サブコマンド（第 1 引数）が self-update・version・--version・help・-h・--help のどれか。
+      (3) サブコマンドが win で、2 つ目の引数があり、それが _ で始まる（_install・_start・_uninstall など。koya が管理者権限で自分自身を実行するとき）。
+      (4) 環境変数 KOYA_NO_UPDATE_CHECK が空でない（値は問わない。0 でも当たる）。
+      (5) 標準エラーが端末（environment の POL-0005。キャラクターデバイス）でない。パイプ・通常のファイルは当たり、/dev/null は端末なので当たらない。標準エラーの Stat に失敗したときも当たる。
+      判定は (2)(3)(4)(5) の順に行う。
+      どれにも当たらなければ（知らないサブコマンド、win の 2 つ目の引数が無いか _ で始まらないとき、各サブコマンドの -h を含む）、本体の更新に問い合わせ（REQ-0012-03〜05）、お知らせの文が返れば、標準エラーに「koya: <お知らせの文>」と改行を出し、
+      それに続けてサブコマンドを振り分けなければならない（知らないサブコマンドなら、新しい版のお知らせの行に続けて FEAT-0001 の REQ-0001-03 のエラーの行が出る）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。標準エラーが端末（POL-0005）のときだけ確かめ、スクリプトから呼ばれたときに出力を汚したり待たせたりしないため。
+      self-update・version・help は版そのものを扱うか一覧を出すだけなので確かめない。win の _ で始まるものは、管理者権限で動く自分自身の子なので確かめない
+    touches:
+      context: environment
+      elements: [POL-0011, POL-0016]
+  - id: REQ-0012-03
+    ears: >-
+      入口から新しい版のお知らせを問い合わせられたとき、システムは、今の版（update の INV-0402。FEAT-0001 の REQ-0001-04 の <版>）が REQ-0012-09 の読み方で読めないとき（dev など）、または版の確認の記録の場所が決まらないときは、
+      版の確認の問い合わせをせず、記録を読み書きせず、お知らせの文を返さない（何も出さない）としなければならない。
+      版の確認の記録の場所は、キャッシュの置き場所（Go の os.UserCacheDir が返すフォルダー）の下の koya/update-check.json とする。
+      キャッシュの置き場所は、Linux など（Windows・macOS 以外）では環境変数 XDG_CACHE_HOME が空でなければその値（絶対パスでなければ決まらない）、空なら環境変数 HOME に /.cache を付けたもの（HOME も空なら決まらない）、
+      macOS では HOME に /Library/Caches を付けたもの（HOME が空なら決まらない）、Windows では環境変数 LocalAppData の値（空なら決まらない）とする。キャッシュの置き場所が決まらないときを「記録の場所が決まらない」とする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。開発版などは比べられないので確かめない
+    touches:
+      context: update
+      elements: [POL-0402, INV-0409, INV-0403, INV-0402]
+  - id: REQ-0012-04
+    ears: >-
+      入口から新しい版のお知らせを問い合わせられ、REQ-0012-03 に当たらないとき、システムは次のとおりにしなければならない。
+      (1) 版の確認の記録のファイルを読み、JSON のオブジェクト {"checked_at":"<RFC 3339 の時刻>","latest":"<タグ>"} として解釈する。項目名は大文字と小文字を区別せずに照らし（"Latest" も latest）、同じ項目が複数あれば後ろのものを使い、知らない項目は無視する。
+      ファイルが無い・読めない・JSON として読めない（構文の誤り）ときは、記録が無い（確認した時刻はゼロの時刻、latest は空）ものとする。
+      JSON としては読めて、一番外側がオブジェクトでないとき（[]・"x"・1 など）も、どの値も読まず、記録が無いものとする。
+      checked_at・latest が null のときは、その項目を付けないのと同じとし（checked_at ならゼロの時刻、latest なら空のまま）、続きの項目を読む。
+      JSON としては読めて値の型だけが合わないときは、Go 1.24 の encoding/json の Unmarshal の振る舞い（JSON v2 を使わない実装）のとおり、latest の型が違えば latest だけを無視して（空として）残りを読み、
+      checked_at が RFC 3339 の文字列として読めなければ（数・形の違う文字列など）、そこで読むのをやめて、それより手前で読めた値だけを使う（確認した時刻はゼロの時刻）。どちらもエラーにしない。
+      (2) 今の時刻から記録の確認した時刻を引いた差が 6 時間以上か、負（記録の時刻が今より後。時計が戻ったとき）なら、版の確認の問い合わせ（GitHub に最新のリリースを調べること。REQ-0012-07・REQ-0012-08 と同じ取得先と見出しで、タイムアウトは 3 秒）をする。
+      差が 0 以上 6 時間未満なら、問い合わせず、記録を書き換えない。
+      (3) 問い合わせたときは、成否にかかわらず確認した時刻を今の時刻にし、問い合わせが成功したとき（200 で、本文の Unmarshal がエラーを返さないとき）だけ latest を返ってきた tag_name（空でもそのまま）に書き換える。
+      取得が失敗したとき、本文の Unmarshal がエラーを返すとき（構文の誤り・型の不一致を含む。{"tag_name":1} も当たる）は、前の latest を残す。
+      (4) 書き換えた記録を、{"checked_at":"<時刻>","latest":"<タグ>"} の形（空白も改行も無く、checked_at、latest の順。<時刻> は Go の time.Time の JSON の形で、RFC 3339 に秒の小数を末尾の 0 を落として付け、時差は今の地域のもの）にし、
+      記録のファイルのフォルダーを権限 0755 で作り（あれば作らない。途中のフォルダーも作る）、ファイルを権限 0644 で書く（あれば中身を置き換える。権限は umask で減る）。
+      フォルダーを作れない・書けないときは、何も出さずに無視する
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。GitHub への問い合わせは 1 日に数回にし、それ以外の起動では前回の結果を使う。
+      問い合わせに失敗しても確認した時刻は記録し、オフラインのときに毎回待たされないようにする。起動を遅くしないよう待ち時間を短くする。
+      新しい Go で encoding/json の既定の実装が変わることがあるので、旧版（Go 1.24）の振る舞いをここに書いて固定する
+    touches:
+      context: update
+      elements: [POL-0402, INV-0409, INV-0404]
+  - id: REQ-0012-05
+    ears: >-
+      REQ-0012-04 を終えた時点で、記録の latest が REQ-0012-09 の読み方で読め、今の版がそれより古い（3 つの数を比べて小さい）とき、システムは、
+      お知らせの文「新しい版があります: <今の版> → <latest>（koya self-update で更新できます）」を入口に返さなければならない（入口が「koya: 」を付けて標準エラーに 1 行出す。REQ-0012-02）。
+      latest が空か読めないとき、今の版が latest と同じか新しいときは、お知らせの文を返さない。
+      <今の版> と <latest> は、読み方で捨てる部分（先頭の v・- と + から右）も含めて、元の文字列のまま出す
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: update
+      elements: [POL-0402, INV-0403]
+  - id: REQ-0012-06
+    ears: >-
+      サブコマンドが self-update のとき、システムは、残りの引数を、オプション --check・--force（どちらも真偽）として FEAT-0001 の REQ-0001-07 の規則で、位置引数をはさんでも最後まで読まなければならない。
+      ヘルプを求めたとき（-h・-help・--h・--help。位置引数より右にあっても）は、self-update の使い方（AC-0012-17 の文）を標準出力に出して終了コード 0 で終わる。
+      読めないとき（位置引数より右にあっても）は、エラー「<flag パッケージのエラーの文>」、空行、self-update の使い方を、この順でつないだ文で終わる。
+      最後まで読めて、位置引数が 1 つでもあるときは、self-update の使い方の文そのものをエラーの文にして終わる（標準エラーには「koya: 」に続けて使い方の文が出て、使い方の末尾の改行に、エラーの行の改行が続く）。
+      これらのときは、GitHub に問い合わせない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。名前を upgrade にしなかったのは、イメージやコンテナの更新と区別するため
+    touches:
+      context: update
+      elements: [POL-0401]
+  - id: REQ-0012-07
+    ears: >-
+      self-update のオプションを読み終えたとき（--check・--force の有無によらず）、システムは、今の版と比べるのに先立って、最新のリリースを調べなければならない。
+      調べ方は、<API の基点>repos/perorin0418/koya/releases/latest を GET し、本文を JSON として読み（読み方とエラーの文は、Go 1.24 の encoding/json の Unmarshal（JSON v2 を使わない実装）の振る舞いと文に固定する。新しい Go で既定の実装が変わっても、これに合わせる）、tag_name を最新のタグとし、assets の各要素（リリースの添付）の name を添付の名前、browser_download_url をその取得先とする
+      （項目名は大文字と小文字を区別せずに照らす。同じ name の添付が複数あれば、後ろの要素の取得先を使う。知らない項目は無視する）。
+      <API の基点> は、main パッケージの文字列の変数 main.apiBase の値とし、その初期値（本番の値）を https://api.github.com/ とする（したがって本番の取得先は https://api.github.com/repos/perorin0418/koya/releases/latest）。
+      受入基準では、ビルドのときに -ldflags "-X main.apiBase=<偽の API のサーバーの URL>/"（偽の API のサーバーは Go の net/http/httptest で立てたもの。その URL に / を付けたもの）を付けて差し替えて確かめる。
+      この差し替えは受入基準のためだけのもので、利用者が使うオプション・環境変数としては足さない。
+      取得が失敗したとき（REQ-0012-08 の 200 以外を含む）は、エラー「最新リリースを調べられません: <取得のエラーの文>」で終わる。
+      本文の Unmarshal がエラーを返すとき（構文の誤り・型の不一致を含む。{"tag_name":1} も当たる）は、エラー「最新リリースの情報を読めません: <Go 1.24 の encoding/json のエラーの文>」で終わる。
+      tag_name が無い・空のときは、最新のタグを空とする（エラーにしない）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。リリースの配布物は GitHub Releases に添付する
+    touches:
+      context: update
+      elements: [INV-0404]
+  - id: REQ-0012-08
+    ears: >-
+      本体の更新と新しい版のお知らせが HTTP で GET するとき（最新のリリース・checksums.txt・配布物のどれも）、システムは、すべての要求に見出し User-Agent: koya-self-update を付けなければならない。
+      取得先の URL が <API の基点>（本番は https://api.github.com/）で始まるときだけ、Accept: application/vnd.github+json と、環境変数 GITHUB_TOKEN が空でなければ Authorization: Bearer <GITHUB_TOKEN の値> を付ける（それ以外の URL、たとえば配布物の取得には付けない）。
+      本番の <API の基点> は https://api.github.com/ で固定（REQ-0012-07）なので、本番ではこの条件は update の INV-0404 の条件（取得先の URL の文字列が https://api.github.com/ で始まる）と同じになる。
+      受入基準で <API の基点> を偽の API のサーバーに差し替えたときは、偽の API のサーバー（http:// でポート付きの URL）への要求にも Accept と Authorization が付く（差し替えは受入基準のためだけ）。
+      リダイレクトは Go の http.Client の既定どおりたどる（9 回までたどり、10 回目のリダイレクトでは要求を出さずに、Go の http.Client の既定の CheckRedirect が返すエラーの文（Get "<10 回目のリダイレクト先の URL>": に続けて、10 回のリダイレクトで止めたことを示す英語の文。正確な文は AC-0012-22）とする）。
+      応答の状態が 200 以外なら、エラー「<URL>: <状態>」とする（<URL> はリダイレクトで移った URL でなく、最初に要求した URL。<状態> は Go の Response.Status。例：404 Not Found）。
+      つながらないとき・タイムアウトのときは Go の http.Client のエラーの文（例：Get "<URL>": context deadline exceeded (Client.Timeout exceeded while awaiting headers)）とする。
+      200 なら本文をすべて読む（大きさの上限は設けない）。
+      タイムアウト（要求を出す時から本文を読み終える時まで）は、self-update の取得では 2 分、版の確認の問い合わせでは 3 秒とする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。GITHUB_TOKEN は、API の回数制限に引っかかったとき用（任意）
+    touches:
+      context: update
+      elements: [INV-0404, INV-0409]
+  - id: REQ-0012-09
+    ears: >-
+      版を読むとき、システムは、(1) 先頭の v を 1 つだけ除き（V は除かない）、(2) 最初の - か + から右をすべて捨て、(3) 残りを . で分けて、ちょうど 3 つになり、どれも Go の strconv.Atoi で整数として読めるときだけ、読めるとしなければならない（01 は 1 と読む。空の部分・数字以外の文字・int に収まらない数があれば読めない）。
+      2 つの版を比べるときは、どちらかが読めなければ「比べられない」とし、どちらも読めれば 3 つの数を左から順に比べ、最初に違う数の大小で決め、3 つとも同じなら同じとする（捨てた部分は比べないので、v0.4.0-dev と v0.4.0 は同じ、v1.2.3 と 1.2.3 は同じ）。
+      Go の疑似版（v0.0.0-<日時>-<コミット>）は 0.0.0 として読める
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。本体の更新（POL-0401）と新しい版のお知らせ（POL-0402）の両方がこの読み方を使う
+    touches:
+      context: update
+      elements: [INV-0403]
+  - id: REQ-0012-10
+    ears: >-
+      最新のリリースを調べ終えたとき、システムは、今の版（update の INV-0402。FEAT-0001 の REQ-0001-04 の <版>）と最新のタグを REQ-0012-09 で比べ、次のとおりにしなければならない。<今の版> と <タグ> は元の文字列のまま出す。
+      (1) --check があるとき（--force があっても）は、比べられなければ「今の版: <今の版>（開発版のため比べられません）、最新版: <タグ>」（今の版が読めてタグが読めないときも同じ文）、
+      今の版が古ければ「新しい版があります: <今の版> → <タグ>（koya self-update で更新できます）」、それ以外（同じか新しい）なら「最新です（<今の版>）」を、改行を付けて標準出力に出し、入れ替えずに終了コード 0 で終わる。
+      (2) --check も --force も無いときは、比べられなければ、エラー「今の koya の版（<今の版>）が分からないため、更新するか判断できません。最新版 <タグ> に入れ替えるなら --force を付けてください」で終わる。
+      今の版が同じか新しければ「最新です（<今の版>）」と改行を標準出力に出し、入れ替えずに終了コード 0 で終わる。今の版が古ければ REQ-0012-11 の入れ替えを行う。
+      (3) --force があり --check が無いときは、比べた結果によらず（比べられなくても、同じでも、今の版の方が新しくても）REQ-0012-11 の入れ替えを行う
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。版が分からない開発版を、利用者の意図なしに入れ替えないため
+    touches:
+      context: update
+      elements: [POL-0401, INV-0402]
+  - id: REQ-0012-11
+    ears: >-
+      入れ替えを行うとき、システムは、(1) 今の実行ファイルのパスを求め（REQ-0012-18 と同じく、Go の os.Executable を filepath.EvalSymlinks でシンボリックリンクをたどった先。失敗したら、エラー「今の実行ファイルの場所が分かりません: <Go のエラーの文>」で終わる）、
+      (2) 標準エラーに「koya: <タグ> を取ってきます」と改行を出し、(3) 配布物を取って確かめ、実行ファイルを取り出し（REQ-0012-12〜14）、(4) (1) のパスの実行ファイルを入れ替え（REQ-0012-15〜17）、
+      (5) 標準出力に「koya を更新しました: <今の版> → <タグ>（<(1) のパス>）」と改行を出して終了コード 0 で終わる、を (1)〜(5) の順に行わなければならない。
+      (3)(4) が失敗したときは、そのエラーの文で終わる（(2) の行は出たまま）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: update
+      elements: [POL-0401, INV-0407]
+  - id: REQ-0012-12
+    ears: >-
+      配布物を取るとき、システムは、配布物の名前を「koya_<タグから先頭の v を 1 つ除いたもの>_<GOOS>_<GOARCH>」に、GOOS が windows なら .zip、それ以外なら .tar.gz を付けたものとしなければならない（GOOS・GOARCH は今動いている koya の Go の runtime.GOOS・runtime.GOARCH。例：タグ v0.4.0、linux・amd64 なら koya_0.4.0_linux_amd64.tar.gz、windows・amd64 なら koya_0.4.0_windows_amd64.zip）。
+      その名前の添付がリリースの添付に無ければ、エラー「<タグ> には <GOOS>/<GOARCH> 向けのファイル（<配布物の名前>）がありません」で終わる。
+      リリースの添付に checksums.txt が無ければ、エラー「<タグ> に checksums.txt がないため、中身を確かめられません」で終わる。
+      確かめる順は、配布物、checksums.txt の順とし、どちらかで終わるときは何も取得しない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。リリースのスクリプトが作る名前（FEAT-0013）と一致させるため
+    touches:
+      context: update
+      elements: [INV-0401, INV-0405]
+  - id: REQ-0012-13
+    ears: >-
+      配布物と checksums.txt がリリースの添付にあるとき、システムは、(1) checksums.txt を取得し（失敗したら、エラー「checksums.txt を取ってこられません: <取得のエラーの文>」で終わる）、
+      (2) checksums.txt を行ごとに（Go の bufio.Scanner の既定の行の読み方。1 行が 64 KiB を超えたら、そこで読むのをやめる）読み、空白（Go の strings.Fields の区切り）で分けてちょうど 2 つになる行のうち、
+      2 つ目から先頭の * を 1 つ除いたものが配布物の名前と同じ最初の行の 1 つ目を小文字にしたものを期待値とし、そのような行が無ければ、エラー「checksums.txt に <配布物の名前> がありません」で終わり、
+      (3) 配布物を取得し（失敗したら、エラー「<配布物の名前> を取ってこられません: <取得のエラーの文>」で終わる）、
+      (4) 配布物の SHA-256 を小文字の 16 進にしたものが期待値と違えば、エラー「<配布物の名前> のチェックサムが合いません（期待: <期待値>、実際: <計算した値>）」で終わる、を (1)〜(4) の順に行わなければならない。
+      これらのどれかで終わるとき、実行ファイルには触れない（一時ファイルも作らない）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。checksums.txt は sha256sum の出力の形（<ハッシュ>  <名前>、バイナリの印の * 付きも読む）
+    touches:
+      context: update
+      elements: [INV-0405]
+  - id: REQ-0012-14
+    ears: >-
+      チェックサムが合ったとき、システムは、配布物から実行ファイルを取り出さなければならない。
+      項目の名前の「最後の部分」は、Go の path.Base の規則（/ で区切る。末尾の / をすべて落とし、残りの最後の / より右を取る）で求める。
+      配布物の名前が .zip で終わるときは、zip の項目を並びの順に見て、最後の部分が koya.exe で、フォルダー（Go の archive/zip でフォルダーと読めるもの）でない最初の項目の中身を取り出す。
+      それ以外は gzip で圧縮した tar として、項目を並びの順に見て、通常のファイル（Go の archive/tar の TypeReg）で、最後の部分が koya の最初の項目の中身を取り出す（シンボリックリンク・フォルダーは選ばない）。
+      当てはまる項目が無ければ、エラー「<配布物の名前> の中に <koya.exe か koya> がありません」で終わる。
+      zip・gzip・tar として読めないとき、項目を開けないとき、選んだ項目の中身を読むときに失敗したとき（zip の CRC が合わない、tar が途中で切れているなど）は、
+      Go の archive/zip・compress/gzip・archive/tar・io のエラーの文をそのままエラーの文にして終わる（例：zip: not a valid zip file、gzip: invalid header、zip: checksum error、unexpected EOF）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。配布物は、フォルダー <名前>/ の中に実行ファイルを入れたもの（INV-0401）
+    touches:
+      context: update
+      elements: [INV-0406]
+  - id: REQ-0012-15
+    ears: >-
+      取り出した実行ファイルで入れ替えるとき、システムは、(1) 入れ替える先（REQ-0012-11 の (1) のパス）の権限を調べ（Go の os.Stat。失敗したら、そのエラーの文で終わる）、
+      (2) 同じフォルダーに、名前が .koya-update-<数字> の一時ファイルを作り（Go の os.CreateTemp(<フォルダー>, ".koya-update-*")。失敗したら REQ-0012-17 の文で終わる）、
+      (3) 取り出した中身を書いて閉じ（失敗したら、そのエラーの文で終わる）、
+      (4) 一時ファイルの権限を、元のファイルの権限のビット（0777 の部分）に 0111 を足したものにする（例：0644 なら 0755、0600 なら 0711。失敗したら、そのエラーの文で終わる）、を (1)〜(4) の順に行い、
+      (5) Windows 以外の koya では、一時ファイルの名前を入れ替える先のパスへ変える（Go の os.Rename。失敗したら REQ-0012-17 の文で終わる）、Windows の koya では REQ-0012-16 のとおりにしなければならない。
+      一時ファイルは、成否にかかわらず、終えるときに消そうとする（名前を変え終えていれば、もう無いので何も起きない。消せなくても無視する）。
+      (1)〜(5) のどこで失敗したときも、入れ替える先のファイルは元のまま残る。ただし、Windows で REQ-0012-16 の (3) と、.old を戻すことがどちらも失敗したときを除く（そのときは入れ替える先が無く、<入れ替える先>.old が残る）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。同じフォルダーに一時ファイルを書いてから名前を変えるので、途中で失敗しても元のファイルは壊れない
+    touches:
+      context: update
+      elements: [INV-0407]
+  - id: REQ-0012-16
+    ears: >-
+      Windows の koya で一時ファイルの名前を変えるとき、システムは、入れ替える先（REQ-0012-11 の (1) のパス。REQ-0012-18 が片付けで .old を付ける実行ファイルと同じ）について、
+      (1) <入れ替える先>.old を消し（結果は見ない）、(2) 入れ替える先の名前を <入れ替える先>.old へ変え（失敗したら REQ-0012-17 の文で終わる）、
+      (3) 一時ファイルの名前を入れ替える先のパスへ変える、を (1)〜(3) の順に行わなければならない。
+      (3) が失敗したときは、<入れ替える先>.old の名前を入れ替える先のパスへ戻し（結果は見ない）、(3) のエラーの文（REQ-0012-17 の案内は付けない）で終わる。
+      成功したときは、<入れ替える先>.old を残す（次の起動で REQ-0012-18 が消す）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows では実行中のファイルを上書きできないが、名前は変えられるため
+    touches:
+      context: update
+      elements: [INV-0407, INV-0408]
+  - id: REQ-0012-17
+    ears: >-
+      一時ファイルを作れなかったとき（REQ-0012-15 の (2)）、Windows 以外で一時ファイルの名前を変えられなかったとき（REQ-0012-15 の (5)）、Windows で入れ替える先の名前を変えられなかったとき（REQ-0012-16 の (2)）、
+      システムは、そのエラーが権限のエラー（Go の errors.Is(err, os.ErrPermission)）なら、エラー「<入れ替える先のフォルダー> に書き込めません。管理者権限で実行するか（例: sudo koya self-update）、書き込める場所に置いた koya で実行してください: <Go のエラーの文>」で終わり、
+      権限のエラーでなければ、Go のエラーの文をそのままエラーの文にして終わらなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。/usr/local/bin など書き込めない場所に置いている場合は sudo koya self-update を使ってもらうため
+    touches:
+      context: update
+      elements: [INV-0407]
+acceptance:
+  - id: AC-0012-01
+    requirement: REQ-0012-01
+    given: >-
+      片付けを頼んだ回数を数えられる koya（単体の検査。片付けの処理を、呼ばれた回数を数えるものに差し替える）がある
+    when: >-
+      koya（引数なし）、koya --verbose、koya version、koya help、koya foo、koya --verbose foo をそれぞれ実行する
+    then: >-
+      どの実行でも、片付けはちょうど 1 回、--verbose を取り除くことと、サブコマンドを振り分けることより先に頼まれる。出力と終了コードは、片付けを頼まないときと同じである
+  - id: AC-0012-02
+    requirement: REQ-0012-18
+    given: >-
+      片付けの処理に、OS の名前と今の実行ファイルのパスを渡して確かめる（単体の検査）。一時フォルダー <D> に、koya.exe と koya.exe.old（中身は何でもよい）がある
+    when: >-
+      OS を windows、実行ファイルを <D>/koya.exe にして片付ける
+    then: >-
+      <D>/koya.exe.old は無くなり、<D>/koya.exe は残る。エラーは返らず、何も出ない
+  - id: AC-0012-38
+    requirement: REQ-0012-18
+    given: >-
+      AC-0012-02 と同じ単体の検査である。一時フォルダー <D> に koya.exe がある
+    when: >-
+      (a) OS を windows にし、<D>/koya.exe.old が無いまま片付ける。
+      (b) OS を windows にし、<D>/koya.exe.old を中身のあるフォルダー（中に a.txt）にして片付ける（消せないとき）。
+      (c) OS を windows にし、実行ファイルのパスが分からない（求めるとエラーになる）ようにして片付ける。
+      (d) OS を linux、実行ファイルを <D>/koya にし、<D>/koya.old を置いて片付ける
+    then: >-
+      どれもエラーは返らず、何も出ない。(b) のフォルダー <D>/koya.exe.old と a.txt は残る。(d) の <D>/koya.old は消されずに残る
+  - id: AC-0012-03
+    requirement: REQ-0012-02
+    given: >-
+      版 v0.3.0 を埋め込み、<API の基点> を偽の API のサーバーに差し替えた koya（-ldflags "-X main.version=v0.3.0 -X main.apiBase=<偽の API のサーバーの URL>/" でビルドしたもの。REQ-0012-07）がある。偽の API のサーバーは、受けた要求を数え、
+      /repos/perorin0418/koya/releases/latest に 200 と {"tag_name":"v0.4.0","assets":[]} を返す。環境変数 XDG_CACHE_HOME は空の一時フォルダー、KOYA_NO_UPDATE_CHECK は空である。
+      koya の標準エラーを疑似端末（pty）につなぐ
+    when: >-
+      koya foo を実行する
+    then: |
+      偽の API のサーバーは要求を 1 回受ける。標準エラーに次の 2 行がこの順に出て、終了コードは 1 である。
+        koya: 新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）
+        koya: "foo" というコマンドはありません（koya help で一覧を表示）
+  - id: AC-0012-04
+    requirement: REQ-0012-02
+    given: >-
+      AC-0012-03 と同じ koya・偽の API のサーバー・環境変数で、koya の標準エラーを疑似端末につなぐ
+    when: >-
+      次をそれぞれ、XDG_CACHE_HOME を空の一時フォルダーにし直して実行する。
+      koya、koya --verbose、koya self-update -h、koya version、koya --version、koya help、koya -h、koya --help、koya --verbose help、koya win _x
+    then: >-
+      どの実行でも、偽の API のサーバーは要求を受けず、標準エラーに「koya: 新しい版があります」で始まる行は出ず、XDG_CACHE_HOME の下に koya/update-check.json はできない（koya win _x は「koya: koya win _x というコマンドはありません（koya help win）」で終了コード 1 になる）
+  - id: AC-0012-05
+    requirement: REQ-0012-02
+    given: >-
+      AC-0012-03 と同じ koya・偽の API のサーバー・環境変数である
+    when: >-
+      次をそれぞれ、XDG_CACHE_HOME を空の一時フォルダーにし直して実行する。
+      (a) 標準エラーを疑似端末につなぎ、KOYA_NO_UPDATE_CHECK=0 で koya foo。
+      (b) 標準エラーをパイプにつないで koya foo。
+      (c) 標準エラーを通常のファイルに向けて koya foo。
+      (d) 標準エラーを /dev/null に向けて koya foo。
+      (e) 標準エラーを疑似端末につないで koya win（2 つ目の引数なし）。
+      (f) 標準エラーを疑似端末につないで koya ls -h
+    then: >-
+      (a)(b)(c) では、偽の API のサーバーは要求を受けず、koya/update-check.json はできず、標準エラーには「koya: "foo" というコマンドはありません（koya help で一覧を表示）」の 1 行だけが出る。
+      (d) では、偽の API のサーバーは要求を 1 回受け、koya/update-check.json ができる（/dev/null は端末なので、問い合わせる）。
+      (e)(f) では、偽の API のサーバーは要求を 1 回受け、標準エラーに「koya: 新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）」の 1 行が出て、標準出力に、それぞれ Windows コンテナの説明・koya ls の使い方が出て、終了コードは 0 である
+  - id: AC-0012-06
+    requirement: REQ-0012-03
+    given: >-
+      AC-0012-03 と同じ偽の API のサーバーで、koya の標準エラーを疑似端末につなぐ。KOYA_NO_UPDATE_CHECK は空である
+    when: >-
+      (a) 版を埋め込まずに -buildvcs=false を付けてビルドした koya（版は dev）で、XDG_CACHE_HOME を空の一時フォルダーにして koya foo を実行する。
+      (b) 版 v0.3.0 を埋め込んだ koya で、XDG_CACHE_HOME を相対パス cache にして koya foo を実行する。
+      (c) 版 v0.3.0 を埋め込んだ koya で、XDG_CACHE_HOME と HOME を空にして koya foo を実行する
+    then: >-
+      どれも、偽の API のサーバーは要求を受けず、どのフォルダーにも koya/update-check.json はできず、標準エラーには「koya: "foo" というコマンドはありません（koya help で一覧を表示）」の 1 行だけが出る
+  - id: AC-0012-07
+    requirement: REQ-0012-04
+    given: >-
+      AC-0012-03 と同じ koya・偽の API のサーバーで、koya の標準エラーを疑似端末につなぐ。umask は 022 である。XDG_CACHE_HOME は空の一時フォルダー <C> である
+    when: >-
+      koya foo を実行する
+    then: >-
+      <C>/koya が権限 0755 で、<C>/koya/update-check.json が権限 0644 ででき、その中身は、末尾に改行の無い 1 行で、
+      正規表現「^\{"checked_at":"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d*[1-9])?(Z|[+-]\d{2}:\d{2})","latest":"v0\.4\.0"\}$」に合い、checked_at の時刻は koya を実行した間の時刻である
+  - id: AC-0012-08
+    requirement: REQ-0012-04
+    given: >-
+      AC-0012-03 と同じ koya で、偽の API のサーバーは /repos/perorin0418/koya/releases/latest に {"tag_name":"v0.9.0","assets":[]} を返す。koya の標準エラーを疑似端末につなぐ。
+      XDG_CACHE_HOME は一時フォルダー <C> で、<C>/koya/update-check.json に、checked_at を今より 1 時間前、latest を v0.4.0 にした記録を置く
+    when: >-
+      koya foo を実行する
+    then: >-
+      偽の API のサーバーは要求を受けない。標準エラーの最初の行は「koya: 新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）」である（記録の latest を使う）。
+      update-check.json の中身は置いたときのまま変わらない
+  - id: AC-0012-09
+    requirement: REQ-0012-04
+    given: >-
+      AC-0012-08 と同じ koya・偽の API のサーバー（v0.9.0 を返す）で、koya の標準エラーを疑似端末につなぐ。XDG_CACHE_HOME は一時フォルダー <C> である
+    when: >-
+      <C>/koya/update-check.json に、(a) checked_at を今より 6 時間 1 分前、(b) checked_at を今より 1 時間後、にした記録（latest は v0.4.0）をそれぞれ置き、
+      (c) 中身を「not json」にしたファイルを置き、(d) 中身を {"latest":"v0.4.0"} にしたファイルを置き、(e) 中身を {"latest":"v0.4.0","checked_at":123} にしたファイルを置いて、それぞれ koya foo を実行する
+    then: >-
+      どれも、偽の API のサーバーは要求を 1 回受け、標準エラーの最初の行は「koya: 新しい版があります: v0.3.0 → v0.9.0（koya self-update で更新できます）」で、
+      update-check.json の checked_at は koya を実行した間の時刻に、latest は v0.9.0 に書き換わる
+  - id: AC-0012-39
+    requirement: REQ-0012-04
+    given: >-
+      AC-0012-08 と同じ koya・偽の API のサーバー（v0.9.0 を返す）で、koya の標準エラーを疑似端末につなぐ。XDG_CACHE_HOME は一時フォルダー <C> で、<T> は今より 1 時間前の時刻の RFC 3339 の文字列である
+    when: >-
+      <C>/koya/update-check.json に、(a) {"latest":1,"checked_at":"<T>"}、(b) {"Checked_At":"<T>","LATEST":"v0.4.0"}、(c) {"checked_at":"2000-01-01T00:00:00Z","latest":"v0.4.0","checked_at":"<T>"}、
+      (d) {"checked_at":"bad","latest":"v0.4.0"} をそれぞれ置き、koya foo を実行する（(d) だけは、偽の API のサーバーが 500 を返すようにする）
+    then: >-
+      (a) は、偽の API のサーバーは要求を受けず（checked_at は読め、latest だけ無視する）、標準エラーに「koya: 新しい版があります」で始まる行は出ない。
+      (b)(c) は、偽の API のサーバーは要求を受けず、標準エラーの最初の行は「koya: 新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）」である（大文字小文字を区別せず照らし、同じ項目は後ろを使う）。
+      (d) は、偽の API のサーバーは要求を 1 回受け（checked_at で読むのをやめるので、確認した時刻はゼロの時刻で、latest も読まない）、問い合わせが失敗するので、update-check.json の latest は空（"latest":""）のまま書かれ、標準エラーに「koya: 新しい版があります」で始まる行は出ない。
+      どれも、終了コードは 1（知らないサブコマンドのエラー）で、記録の読み方についてのエラーは出ない
+  - id: AC-0012-43
+    requirement: REQ-0012-04
+    given: >-
+      AC-0012-08 と同じ koya で、偽の API のサーバーは /repos/perorin0418/koya/releases/latest への要求を数え、500 を返す。koya の標準エラーを疑似端末につなぐ。
+      XDG_CACHE_HOME は一時フォルダー <C> で、<T> は今より 1 時間前の時刻の RFC 3339 の文字列である
+    when: >-
+      <C>/koya/update-check.json に、(a) {"checked_at":null,"latest":"v0.4.0"}、(b) []、(c) "x"、(d) [{"checked_at":"<T>","latest":"v0.4.0"}]、(e) {"checked_at":"<T>","latest":null} をそれぞれ置き、koya foo を実行する
+    then: >-
+      (a) は、偽の API のサーバーは要求を 1 回受け（checked_at は付けないのと同じでゼロの時刻）、続きの latest は読まれるので、標準エラーの最初の行は「koya: 新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）」で、
+      update-check.json の latest は v0.4.0 のまま書かれる。
+      (b)(c)(d) は、偽の API のサーバーは要求を 1 回受け（一番外側がオブジェクトでないので、どの値も読まず、記録が無いものとする）、標準エラーに「koya: 新しい版があります」で始まる行は出ず、
+      update-check.json の latest は空（"latest":""）で書かれる。
+      (e) は、偽の API のサーバーは要求を受けず（checked_at は読める）、標準エラーに「koya: 新しい版があります」で始まる行は出ない（latest は空のまま）。
+      どれも、終了コードは 1（知らないサブコマンドのエラー）で、記録の読み方についてのエラーは出ない
+  - id: AC-0012-10
+    requirement: REQ-0012-04
+    given: >-
+      AC-0012-03 と同じ koya で、偽の API のサーバーは /repos/perorin0418/koya/releases/latest に、(a) 500 を、(b) 200 と {"tag_name":1} を返す。koya の標準エラーを疑似端末につなぐ。
+      XDG_CACHE_HOME は一時フォルダー <C> で、<C>/koya/update-check.json に、checked_at を今より 7 時間前、latest を v0.4.0 にした記録を置く
+    when: >-
+      (a)(b) それぞれで、koya foo を実行し、続けてすぐにもう一度 koya foo を実行する
+    then: >-
+      どちらも、1 回目は、偽の API のサーバーは要求を 1 回受け、標準エラーの最初の行は「koya: 新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）」で、
+      update-check.json の checked_at は 1 回目を実行した間の時刻に書き換わり、latest は v0.4.0 のまま残る。問い合わせの失敗は標準エラーに出ない。
+      2 回目は、偽の API のサーバーは要求を受けず（合わせて 1 回のまま）、同じお知らせの行が出る
+  - id: AC-0012-11
+    requirement: REQ-0012-04
+    given: >-
+      AC-0012-03 と同じ koya で、偽の API のサーバーは /repos/perorin0418/koya/releases/latest への応答を 10 秒待たせてから返す。koya の標準エラーを疑似端末につなぐ。
+      XDG_CACHE_HOME は一時フォルダー <C> で、<C>/koya/update-check.json に、checked_at を今より 7 時間前、latest を v0.4.0 にした記録を置く
+    when: >-
+      koya foo を実行し、始めてから終わるまでの時間を測る
+    then: >-
+      3 秒以上 8 秒未満で終わり、標準エラーの最初の行は「koya: 新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）」で、
+      update-check.json の checked_at は書き換わり、latest は v0.4.0 のまま残る。終了コードは 1（知らないサブコマンドのエラー）である
+  - id: AC-0012-12
+    requirement: REQ-0012-04
+    given: >-
+      AC-0012-03 と同じ koya で、偽の API のサーバーは /repos/perorin0418/koya/releases/latest に 200 と {"assets":[]}（tag_name なし）を返す。koya の標準エラーを疑似端末につなぐ。
+      XDG_CACHE_HOME は一時フォルダー <C> で、<C>/koya/update-check.json に、checked_at を今より 7 時間前、latest を v0.4.0 にした記録を置く
+    when: >-
+      koya foo を実行する
+    then: >-
+      update-check.json の latest は空（"latest":""）に書き換わり、標準エラーには「koya: 新しい版があります」で始まる行は出ない
+  - id: AC-0012-13
+    requirement: REQ-0012-04
+    given: >-
+      AC-0012-03 と同じ koya・偽の API のサーバーで、koya の標準エラーを疑似端末につなぐ。XDG_CACHE_HOME は、書き込めない（権限 0555 の）一時フォルダーである。koya は root でなく動く
+    when: >-
+      koya foo を実行する
+    then: >-
+      偽の API のサーバーは要求を 1 回受け、記録は書かれない。標準エラーには、次の 2 行だけがこの順に出て（記録を書けなかったことは出ない）、終了コードは 1 である。
+      「koya: 新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）」
+      「koya: "foo" というコマンドはありません（koya help で一覧を表示）」
+  - id: AC-0012-14
+    requirement: REQ-0012-05
+    given: >-
+      <API の基点> を偽の API のサーバーに差し替えた koya（-ldflags "-X main.apiBase=<偽の API のサーバーの URL>/" でビルドしたもの。REQ-0012-07）で、偽の API のサーバーは /repos/perorin0418/koya/releases/latest への要求を数える。koya の標準エラーを疑似端末につなぐ。XDG_CACHE_HOME は一時フォルダー <C> で、
+      <C>/koya/update-check.json に、checked_at を今より 1 時間前にし、latest を次の値にした記録を置く
+    when: >-
+      版を埋め込んだ koya で、(今の版, latest) を (v0.3.0, v0.3.0)、(v0.5.0, v0.4.0)、(v0.3.0, "")、(v0.3.0, nightly)、(v0.4.0-dev, v0.4.0)、(v0.3.0-rc1, v0.4.0+meta) にして、それぞれ koya foo を実行する
+    then: >-
+      どれも偽の API のサーバーは要求を受けない。
+      (v0.3.0-rc1, v0.4.0+meta) だけ、標準エラーの最初の行が「koya: 新しい版があります: v0.3.0-rc1 → v0.4.0+meta（koya self-update で更新できます）」になる（元の文字列のまま出す）。
+      ほかの組では、標準エラーに「koya: 新しい版があります」で始まる行は出ない（(v0.4.0-dev, v0.4.0) は同じ版として扱う）
+  - id: AC-0012-15
+    requirement: REQ-0012-06
+    given: >-
+      AC-0012-03 と同じ koya・偽の API のサーバーである
+    when: >-
+      koya self-update -h、koya self-update -help、koya self-update --h、koya self-update --help、koya self-update foo -h をそれぞれ実行する
+    then: >-
+      どれも、標準出力に self-update の使い方（AC-0012-17 の文）がそのまま出て、終了コードは 0 である。偽の API のサーバーは要求を受けない
+  - id: AC-0012-16
+    requirement: REQ-0012-06
+    given: >-
+      AC-0012-03 と同じ koya・偽の API のサーバーである
+    when: >-
+      koya self-update -x を実行する。また、koya self-update foo -x を実行する
+    then: |
+      どちらも、標準エラーに次の文が出て、終了コードは 1 である。偽の API のサーバーは要求を受けない。
+        koya: flag provided but not defined: -x
+
+        使い方: koya self-update [--check] [--force]
+
+        GitHub Releases から koya の最新版を取ってきて、今の実行ファイルと入れ替えます。
+
+          --check   新しい版があるかを確かめるだけで、入れ替えない
+          --force   最新版と同じ版や、版が分からない（開発版の）場合も入れ替える
+
+      （最後の行の後に、使い方の末尾の改行と、エラーの行の改行の 2 つが続く）
+  - id: AC-0012-17
+    requirement: REQ-0012-06
+    given: >-
+      AC-0012-03 と同じ koya・偽の API のサーバーである
+    when: >-
+      koya self-update foo を実行する。また、koya self-update --check foo を実行する
+    then: |
+      どちらも、標準エラーに次の文が出て、終了コードは 1 である。偽の API のサーバーは要求を受けない。
+        koya: 使い方: koya self-update [--check] [--force]
+
+        GitHub Releases から koya の最新版を取ってきて、今の実行ファイルと入れ替えます。
+
+          --check   新しい版があるかを確かめるだけで、入れ替えない
+          --force   最新版と同じ版や、版が分からない（開発版の）場合も入れ替える
+
+      （最後の行の後に、使い方の末尾の改行と、エラーの行の改行の 2 つが続く）。
+      self-update の使い方とは、この文の「koya: 」を除いた 1 行目から最後の行までと、末尾の改行 1 つである
+  - id: AC-0012-18
+    requirement: REQ-0012-07
+    given: >-
+      版 v0.3.0 を埋め込み、<API の基点> を偽の API のサーバーに差し替えた koya（-ldflags "-X main.version=v0.3.0 -X main.apiBase=<偽の API のサーバーの URL>/" でビルドしたもの。REQ-0012-07）がある。偽の API のサーバーは、受けた要求のパスを記録し、
+      /repos/perorin0418/koya/releases/latest に 200 と {"Tag_Name":"v0.4.0","name":"x","assets":[]} を返す
+    when: >-
+      koya self-update --check を実行する
+    then: >-
+      偽の API のサーバーは /repos/perorin0418/koya/releases/latest への GET を 1 回だけ受ける。標準出力に「新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）」と改行が出て、終了コードは 0 である（項目名の大文字小文字は区別しない）。
+      また、本番の koya（差し替えていないもの）の <API の基点> は https://api.github.com/ で、最新のリリースの取得先は https://api.github.com/repos/perorin0418/koya/releases/latest である（単体の検査で値を確かめる）
+  - id: AC-0012-40
+    requirement: REQ-0012-07
+    given: >-
+      AC-0012-26 と同じ koya・偽の配布のサーバーで、偽の API のサーバーはタグ v0.4.0 を返し、assets を
+      [{"name":"checksums.txt","browser_download_url":"http://127.0.0.1:1/a"},{"name":"checksums.txt","browser_download_url":"<偽の配布のサーバーの checksums.txt の URL>"},{"name":"koya_0.4.0_<GOOS>_<GOARCH>.tar.gz","browser_download_url":"<偽の配布のサーバーの配布物の URL>"}] とする
+    when: >-
+      koya self-update を実行する
+    then: >-
+      後ろの checksums.txt の取得先を使い、入れ替えが成功する（標準出力に「koya を更新しました: v0.3.0 → v0.4.0（<D>/koya）」と改行が出て、終了コードは 0 で、<D>/koya の中身は「NEWBIN」になる）
+  - id: AC-0012-19
+    requirement: REQ-0012-07
+    given: >-
+      AC-0012-18 と同じ koya で、偽の API のサーバーは、(a) /repos/perorin0418/koya/releases/latest に 404 を返す、(b) 200 と本文「xyz」を返す、(c) 200 と {"assets":[]}（tag_name なし）を返す、(d) 200 と {"tag_name":1} を返す
+    when: >-
+      それぞれで koya self-update --check を実行する
+    then: >-
+      (a) は、標準エラーに「koya: 最新リリースを調べられません: <偽の API のサーバーの URL>/repos/perorin0418/koya/releases/latest: 404 Not Found」と出て、終了コードは 1 である。
+      (b) は、標準エラーに「koya: 最新リリースの情報を読めません: invalid character 'x' looking for beginning of value」と出て、終了コードは 1 である。
+      (c) は、標準出力に「今の版: v0.3.0（開発版のため比べられません）、最新版: 」と改行が出て、終了コードは 0 である。
+      (d) は、標準エラーに「koya: 最新リリースの情報を読めません: 」で始まる 1 行が出て（それより右の Go の文は照らさない）、終了コードは 1 である
+  - id: AC-0012-20
+    requirement: REQ-0012-08
+    given: >-
+      版 v0.3.0 を埋め込み、<API の基点> を偽の API のサーバーに差し替えた koya（-ldflags "-X main.version=v0.3.0 -X main.apiBase=<偽の API のサーバーの URL>/" でビルドしたもの。REQ-0012-07）がある。koya が置かれたフォルダーは書き込める。
+      偽の API のサーバーと、それとは別の偽の配布のサーバーは、受けた要求の見出しを記録する。偽の API のサーバーは {"tag_name":"v0.4.0","assets":[...]} を返し、
+      assets に配布物 koya_0.4.0_<GOOS>_<GOARCH>.tar.gz と checksums.txt を、偽の配布のサーバーの URL で載せる（中身は AC-0012-26 と同じく正しいもの）
+    when: >-
+      環境変数 GITHUB_TOKEN を abc にして koya self-update を実行する。また、元の実行ファイルに戻し、GITHUB_TOKEN を空にして koya self-update を実行する
+    then: >-
+      どちらも、すべての要求に User-Agent: koya-self-update が付く。
+      GITHUB_TOKEN が abc のとき、偽の API のサーバーへの要求には Accept: application/vnd.github+json と Authorization: Bearer abc が付き（偽の API のサーバーの URL は http:// でポート付きだが、差し替えた <API の基点> で始まるので付く。REQ-0012-08）、偽の配布のサーバーへの要求（checksums.txt と配布物）には Accept も Authorization も付かない。
+      GITHUB_TOKEN が空のとき、偽の API のサーバーへの要求には Accept: application/vnd.github+json が付き、Authorization は付かない
+  - id: AC-0012-21
+    requirement: REQ-0012-08
+    given: >-
+      AC-0012-18 と同じ koya で、偽の API のサーバーは /repos/perorin0418/koya/releases/latest への応答を 5 秒待たせてから、200 と {"tag_name":"v0.4.0","assets":[]} を返す
+    when: >-
+      koya self-update --check を実行する
+    then: >-
+      3 秒で打ち切られずに、標準出力に「新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）」と改行が出て、終了コードは 0 である。
+      また、self-update の取得のタイムアウトは 2 分、版の確認の問い合わせのタイムアウトは 3 秒である（単体の検査で値を確かめる）
+  - id: AC-0012-22
+    requirement: REQ-0012-08
+    given: >-
+      AC-0012-20 と同じ koya・偽のサーバーで、偽の配布のサーバーは、checksums.txt の URL への要求に、302 と Location（同じサーバーの /r1 の絶対 URL）を返し、/r<i> には /r<i+1> の絶対 URL への 302 を返し、/r<N> で checksums.txt の中身を返す
+    when: >-
+      (a) N を 9（リダイレクト 9 回）、(b) N を 10（リダイレクト 10 回）にして、それぞれ koya self-update を実行する
+    then: >-
+      (a) は、リダイレクトをたどって checksums.txt を取り、入れ替えが成功する（標準出力に「koya を更新しました: v0.3.0 → v0.4.0（<実行ファイルのパス>）」と改行が出て、終了コードは 0 である）。
+      (b) は、偽の配布のサーバーは /r10 への要求を受けず、標準エラーの 2 行目は「koya: checksums.txt を取ってこられません: Get "<偽の配布のサーバーの URL>/r10": stopped after 10 redirects」で、終了コードは 1 で、実行ファイルは元のままである
+  - id: AC-0012-41
+    requirement: REQ-0012-08
+    given: >-
+      AC-0012-20 と同じ koya・偽のサーバーで、偽の配布のサーバーは、checksums.txt の URL（パス /sums）への要求に、/gone への 302 を返し、/gone には 404 を返す
+    when: >-
+      koya self-update を実行する
+    then: >-
+      標準エラーの 2 行目は「koya: checksums.txt を取ってこられません: <偽の配布のサーバーの URL>/sums: 404 Not Found」（リダイレクト先でなく、最初に要求した URL）で、終了コードは 1 である
+  - id: AC-0012-23
+    requirement: REQ-0012-09
+    given: >-
+      版を比べる関数がある（単体の検査）
+    when: >-
+      次の組を比べる。(v0.3.0, v0.4.0)、(v0.10.0, v0.9.9)、(v1.2.3, 1.2.3)、(v0.4.0-dev+abc, v0.4.0)、(v0.4.0+abc, v0.4.0)、(v01.2.3, v1.2.3)、(v0.0.0-20240101000000-abcdef123456, v0.0.1)、
+      (dev, v0.4.0)、(v0.4.0, nightly)、(V1.2.3, v1.2.3)、(vv1.2.3, v1.2.3)、(v1.2, v1.2.0)、(v1.2.3.4, v1.2.3)、(v1..3, v1.0.3)、(v1.2.x, v1.2.0)、(v1.2.99999999999999999999, v1.2.0)、("", v1.2.3)
+    then: >-
+      順に、古い、新しい、同じ、同じ、同じ、同じ、古い、
+      比べられない、比べられない、比べられない、比べられない、比べられない、比べられない、比べられない、比べられない、比べられない、比べられない、である（「古い」は 1 つ目が 2 つ目より古いこと）
+  - id: AC-0012-24
+    requirement: REQ-0012-10
+    given: >-
+      <API の基点> を偽の API のサーバーに差し替えた koya（-ldflags "-X main.apiBase=<偽の API のサーバーの URL>/" でビルドしたもの。REQ-0012-07）で、偽の API のサーバーは /repos/perorin0418/koya/releases/latest に {"tag_name":"<タグ>","assets":[...]} を返し、assets には正しい配布物と checksums.txt（AC-0012-26 と同じ）を載せる。偽の配布のサーバーは受けた要求を数える
+    when: >-
+      版を埋め込んだ koya で、(今の版, タグ) と付けるオプションを次のようにして実行する。
+      (a) (v0.3.0, v0.4.0) で --check。(b) (v0.4.0, v0.4.0) で --check。(c) (v0.5.0, v0.4.0) で --check。(d) (dev, v0.4.0) で --check（埋め込まずに -buildvcs=false でビルドした koya）。
+      (e) (v0.3.0, nightly) で --check。(f) (v0.3.0, v0.4.0) で --check --force
+    then: >-
+      どれも終了コードは 0 で、実行ファイルは変わらず、偽の配布のサーバーは要求を受けず、標準エラーには何も出ない。標準出力には、次の文と改行が出る。
+      (a)「新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）」。
+      (b)「最新です（v0.4.0）」。(c)「最新です（v0.5.0）」。
+      (d)「今の版: dev（開発版のため比べられません）、最新版: v0.4.0」。
+      (e)「今の版: v0.3.0（開発版のため比べられません）、最新版: nightly」。
+      (f)「新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）」
+  - id: AC-0012-25
+    requirement: REQ-0012-10
+    given: >-
+      AC-0012-24 と同じ偽のサーバーである
+    when: >-
+      オプションを付けずに、(a) (dev, v0.4.0)、(b) (v0.4.0, v0.4.0)、(c) (v0.5.0, v0.4.0) で koya self-update を実行する
+    then: >-
+      (a) は、標準エラーに「koya: 今の koya の版（dev）が分からないため、更新するか判断できません。最新版 v0.4.0 に入れ替えるなら --force を付けてください」と出て、終了コードは 1 である。
+      (b) は標準出力に「最新です（v0.4.0）」、(c) は「最新です（v0.5.0）」と改行が出て、終了コードは 0 である。
+      どれも、実行ファイルは変わらず、偽の配布のサーバーは要求を受けず、標準エラーに「koya: v0.4.0 を取ってきます」は出ない
+  - id: AC-0012-26
+    requirement: REQ-0012-10
+    given: >-
+      Linux の koya で、版 v0.3.0 を埋め込み <API の基点> を差し替えた koya（-ldflags "-X main.version=v0.3.0 -X main.apiBase=<偽の API のサーバーの URL>/" でビルドしたもの。REQ-0012-07）を、書き込める一時フォルダー <D> に権限 0755 で置いた（実行ファイルは <D>/koya）。
+      偽の配布のサーバーは、koya_0.4.0_<GOOS>_<GOARCH>.tar.gz（tar の中は、フォルダー koya_0.4.0_<GOOS>_<GOARCH>/ と、その中の通常のファイル koya（中身は「NEWBIN」））と、
+      その SHA-256 を「<ハッシュ>  koya_0.4.0_<GOOS>_<GOARCH>.tar.gz」の行で書いた checksums.txt を返す。偽の API のサーバーは、タグ v0.4.0 で、その 2 つを assets に載せる
+    when: >-
+      koya self-update を実行する
+    then: >-
+      標準エラーに「koya: v0.4.0 を取ってきます」と改行が出て、標準出力に「koya を更新しました: v0.3.0 → v0.4.0（<D>/koya）」と改行が出て、終了コードは 0 である。
+      <D>/koya の中身は「NEWBIN」になり、権限は 0755 である。<D> に .koya-update- で始まるファイルは残らず、<D>/koya.old もできない。
+      偽の配布のサーバーは checksums.txt、配布物の順に 1 回ずつ要求を受ける
+  - id: AC-0012-27
+    requirement: REQ-0012-10
+    given: >-
+      AC-0012-26 と同じ偽のサーバーで、koya を <D>/koya に置く
+    when: >-
+      (a) 版 v0.4.0 を埋め込んだ koya で koya self-update --force、(b) 版 v0.5.0 を埋め込んだ koya で koya self-update --force、
+      (c) 埋め込まずに -buildvcs=false でビルドした koya（dev）で koya self-update --force をそれぞれ実行する
+    then: >-
+      どれも <D>/koya の中身は「NEWBIN」になり、終了コードは 0 である。
+      標準出力には、それぞれ「koya を更新しました: v0.4.0 → v0.4.0（<D>/koya）」「koya を更新しました: v0.5.0 → v0.4.0（<D>/koya）」「koya を更新しました: dev → v0.4.0（<D>/koya）」と改行が出る
+  - id: AC-0012-28
+    requirement: REQ-0012-11
+    given: >-
+      AC-0012-26 と同じ偽のサーバーで、koya の実体を <D>/real/koya に置き、シンボリックリンク <D>/bin/koya を <D>/real/koya に向ける。
+      <D>/real は書き込め、<D>/bin は書き込めない（権限 0555）。koya は root でなく動く
+    when: >-
+      <D>/bin/koya self-update を実行する
+    then: >-
+      入れ替えが成功し（一時ファイルを <D>/bin に作ろうとすれば書き込めずに失敗するので、<D>/real に作ったことが分かる）、<D>/real/koya の中身が「NEWBIN」になり、<D>/bin/koya はシンボリックリンクのまま <D>/real/koya を向く。
+      標準出力に「koya を更新しました: v0.3.0 → v0.4.0（<D>/real/koya）」と改行が出て、終了コードは 0 である。<D>/real に .koya-update- で始まるファイルは残らない
+  - id: AC-0012-29
+    requirement: REQ-0012-12
+    given: >-
+      配布物の名前を作る関数がある（単体の検査）
+    when: >-
+      (タグ, GOOS, GOARCH) を (v0.4.0, linux, amd64)、(v0.4.0, darwin, arm64)、(v0.4.0, windows, amd64)、(0.4.0, linux, arm64)、(vv1.0.0, linux, amd64) にして名前を作る
+    then: >-
+      順に、koya_0.4.0_linux_amd64.tar.gz、koya_0.4.0_darwin_arm64.tar.gz、koya_0.4.0_windows_amd64.zip、koya_0.4.0_linux_arm64.tar.gz、koya_v1.0.0_linux_amd64.tar.gz である
+  - id: AC-0012-30
+    requirement: REQ-0012-12
+    given: >-
+      AC-0012-26 と同じ koya（v0.3.0）で、偽の API のサーバーはタグ v0.4.0 を返し、assets は (a) checksums.txt だけ、(b) koya_0.4.0_<GOOS>_<GOARCH>.tar.gz だけ、(c) どちらも無い、とする。偽の配布のサーバーは受けた要求を数える
+    when: >-
+      それぞれで koya self-update を実行する
+    then: >-
+      (a)(c) は、標準エラーに「koya: v0.4.0 を取ってきます」に続けて「koya: v0.4.0 には <GOOS>/<GOARCH> 向けのファイル（koya_0.4.0_<GOOS>_<GOARCH>.tar.gz）がありません」が出る（linux・amd64 の機械なら「koya: v0.4.0 には linux/amd64 向けのファイル（koya_0.4.0_linux_amd64.tar.gz）がありません」）。
+      (b) は、「koya: v0.4.0 を取ってきます」に続けて「koya: v0.4.0 に checksums.txt がないため、中身を確かめられません」が出る。
+      どれも終了コードは 1 で、偽の配布のサーバーは要求を受けず、<D>/koya は元のままである
+  - id: AC-0012-31
+    requirement: REQ-0012-13
+    given: >-
+      AC-0012-26 と同じ koya・偽の API のサーバーで、偽の配布のサーバーは受けた要求を数え、次のように返す。
+      (a) checksums.txt に 404。(b) checksums.txt の中身が「<ハッシュ>  koya_0.4.0_other.tar.gz」と「<ハッシュ> x koya_0.4.0_<GOOS>_<GOARCH>.tar.gz」の 2 行（名前の合う行は 3 つに分かれる）。
+      (c) checksums.txt は正しく、配布物に 404。(d) checksums.txt の期待値が配布物の SHA-256 と違う（64 個の 0）
+    when: >-
+      それぞれで koya self-update を実行する
+    then: >-
+      どれも、標準エラーの 1 行目は「koya: v0.4.0 を取ってきます」で、2 行目は次のとおりで、終了コードは 1 である。<D>/koya は元のままで、<D> に .koya-update- で始まるファイルは無い。
+      (a)「koya: checksums.txt を取ってこられません: <checksums.txt の URL>: 404 Not Found」（配布物は要求しない）。
+      (b)「koya: checksums.txt に koya_0.4.0_<GOOS>_<GOARCH>.tar.gz がありません」（配布物は要求しない）。
+      (c)「koya: koya_0.4.0_<GOOS>_<GOARCH>.tar.gz を取ってこられません: <配布物の URL>: 404 Not Found」。
+      (d)「koya: koya_0.4.0_<GOOS>_<GOARCH>.tar.gz のチェックサムが合いません（期待: 0000000000000000000000000000000000000000000000000000000000000000、実際: <配布物の SHA-256 の小文字の 16 進>）」
+  - id: AC-0012-32
+    requirement: REQ-0012-13
+    given: >-
+      checksums.txt から配布物の名前の期待値を探す関数がある（単体の検査）
+    when: >-
+      次の checksums.txt の中身から koya_0.4.0_linux_amd64.tar.gz を探す。
+      (a)「ABCDEF  *koya_0.4.0_linux_amd64.tar.gz」の 1 行。(b)「111  koya_0.4.0_linux_amd64.tar.gz」と「222  koya_0.4.0_linux_amd64.tar.gz」の 2 行。
+      (c)「333  koya_0.4.0_linux_amd64.tar.gz.sig」の 1 行。(d)「444\tkoya_0.4.0_linux_amd64.tar.gz」（タブで区切る）の 1 行
+    then: >-
+      (a) は abcdef（* を除いて名前が合い、小文字にする）、(b) は 111（最初の行）、(c) は見つからない、(d) は 444 である
+  - id: AC-0012-33
+    requirement: REQ-0012-14
+    given: >-
+      配布物から実行ファイルを取り出す関数がある（単体の検査）
+    when: >-
+      次の配布物から取り出す。
+      (a) koya_0.4.0_linux_amd64.tar.gz：項目 d/README.md（中身 readme）、d/koya（通常のファイル、中身 BIN）の順。
+      (b) koya_0.4.0_linux_amd64.tar.gz：項目 d/koya（シンボリックリンク）、e/koya（通常のファイル、中身 BIN2）の順。
+      (c) koya_0.4.0_windows_amd64.zip：項目 koya.exe/（フォルダー）、d/koya.exe（中身 WIN）の順。
+      (d) koya_0.4.0_linux_amd64.tar.gz：項目 d/README.md だけ。
+      (e) koya_0.4.0_windows_amd64.zip：項目 d/koya（中身 BIN）だけ。
+      (f) koya_0.4.0_linux_amd64.tar.gz という名前で、中身が gzip でないもの（「this is not gzip data」）。
+      (g) koya_0.4.0_windows_amd64.zip という名前で、中身が zip でないもの（「plain」）。
+      (h) koya_0.4.0_windows_amd64.zip：項目 d/koya.exe（中身 WIN）の、記録した CRC-32 を中身と合わないものに書き換えたもの
+    then: >-
+      (a) は BIN、(b) は BIN2、(c) は WIN を返す。
+      (d) はエラー「koya_0.4.0_linux_amd64.tar.gz の中に koya がありません」、(e) はエラー「koya_0.4.0_windows_amd64.zip の中に koya.exe がありません」、
+      (f) はエラー「gzip: invalid header」、(g) はエラー「zip: not a valid zip file」、(h) はエラー「zip: checksum error」である
+  - id: AC-0012-34
+    requirement: REQ-0012-15
+    given: >-
+      実行ファイルを入れ替える関数がある（Linux での単体の検査）。一時フォルダー <D> に、中身「old」で権限 0644 のファイル <D>/koya と、中身「old」で権限 0600 のファイル <D>/koya2 がある。umask は 022 である
+    when: >-
+      <D>/koya を中身「new」で、<D>/koya2 を中身「new2」で入れ替える。また、無いファイル <D>/none を入れ替える
+    then: >-
+      <D>/koya は中身「new」・権限 0755、<D>/koya2 は中身「new2」・権限 0711 になる。<D> に .koya-update- で始まるファイルは残らない。
+      <D>/none は、エラー「stat <D>/none: no such file or directory」で、<D> に .koya-update- で始まるファイルはできない
+  - id: AC-0012-35
+    requirement: REQ-0012-16
+    given: >-
+      実行ファイルを入れ替える関数に、OS の名前を渡して確かめる（単体の検査）。一時フォルダー <D> に、中身「OLDEXE」の koya.exe と、中身「OLDOLD」の koya.exe.old がある
+    when: >-
+      OS を windows にして、<D>/koya.exe を中身「NEWEXE」で入れ替える
+    then: >-
+      エラーは返らない。<D>/koya.exe の中身は「NEWEXE」、<D>/koya.exe.old の中身は「OLDEXE」である（前からあった「OLDOLD」は消えた）。<D> に .koya-update- で始まるファイルは残らない。
+      続けて、OS を windows、実行ファイルを <D>/koya.exe にして片付け（REQ-0012-18）を行うと、<D>/koya.exe.old は無くなる
+  - id: AC-0012-42
+    requirement: REQ-0012-16
+    given: >-
+      AC-0012-35 と同じ単体の検査で、名前を変える処理を差し替えられる。一時フォルダー <D> に、中身「OLDEXE」の koya.exe がある
+    when: >-
+      OS を windows にして <D>/koya.exe を中身「NEWEXE」で入れ替える。そのとき、(a) 一時ファイルを koya.exe へ変える名前の変更だけを、エラー「rename tmp koya.exe: access is denied」で失敗させる。
+      (b) それに加えて、koya.exe.old を koya.exe へ戻す名前の変更も失敗させる
+    then: >-
+      (a) は、エラー「rename tmp koya.exe: access is denied」（書き込めないときの案内は付かない）が返り、<D>/koya.exe の中身は「OLDEXE」に戻り、<D>/koya.exe.old は無い。
+      (b) は、同じエラーが返り、<D>/koya.exe は無く、<D>/koya.exe.old の中身は「OLDEXE」である。
+      どちらも <D> に .koya-update- で始まるファイルは残らない
+  - id: AC-0012-36
+    requirement: REQ-0012-17
+    given: >-
+      Linux の koya で、AC-0012-26 と同じ偽のサーバーで、koya を一時フォルダー <D> に <D>/koya として置き、<D> の権限を 0555 にする（書き込めない）。koya は root でなく動く
+    when: >-
+      koya self-update を実行する
+    then: >-
+      標準エラーの 1 行目は「koya: v0.4.0 を取ってきます」で、2 行目は正規表現
+      「^koya: <D> に書き込めません。管理者権限で実行するか（例: sudo koya self-update）、書き込める場所に置いた koya で実行してください: open <D>/\.koya-update-\d+: permission denied$」（<D> はそのパスをそのまま正規表現にしたもの）に合い、
+      終了コードは 1 である。<D>/koya は元のままである
+  - id: AC-0012-37
+    requirement: REQ-0012-17
+    given: >-
+      権限のエラーかで文を分ける関数がある（単体の検査）
+    when: >-
+      フォルダー /x と、(a) os.ErrPermission に当たるエラー（syscall.EACCES を包んだ *os.LinkError。文は「rename a b: permission denied」）、(b) 権限のエラーでないエラー（syscall.ENOSPC を包んだ *os.LinkError。文は「rename a b: no space left on device」）を渡す
+    then: >-
+      (a) は「/x に書き込めません。管理者権限で実行するか（例: sudo koya self-update）、書き込める場所に置いた koya で実行してください: rename a b: permission denied」、
+      (b) は「rename a b: no space left on device」をそのまま返す

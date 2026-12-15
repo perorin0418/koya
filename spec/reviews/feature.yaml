@@ -1,0 +1,69 @@
+format: sdh/review@1
+bundle: feature
+round: 1
+at: "2026-12-15T09:26:25Z"
+tool_version: 0.3.0
+files:
+    - path: spec/contexts/engine/model.yaml
+      blob: 187752c9c225b2c51ac06891871d6092349da703
+    - path: spec/contexts/environment/model.yaml
+      blob: 849f9964348b42f6efbcaf5021b45adf4a9b465b
+    - path: spec/contexts/profile/model.yaml
+      blob: e9cb1da93da12dc489138980985e8c0982341832
+    - path: spec/contexts/update/model.yaml
+      blob: 769cc338f94f9c9f2578558fd801dbf098dcb5e7
+    - path: spec/features/FEAT-0001.yaml
+      blob: ff03058131a0279044ea11e3362a2d71cf57bab2
+    - path: spec/features/FEAT-0002.yaml
+      blob: b492ee21e58343e90586624f2ef76d8602e4e1ef
+    - path: spec/features/FEAT-0003.yaml
+      blob: a26429020ee5bfc7966fc222c5ed1a0545fd3bed
+    - path: spec/features/FEAT-0004.yaml
+      blob: b10fd02a2cdb81f31e700494ef57fb99885cbf10
+    - path: spec/features/FEAT-0005.yaml
+      blob: f10f35d2e5f5bfc8cf7750c7e34eb0b73564ee91
+    - path: spec/features/FEAT-0006.yaml
+      blob: 5107263f60d859f58534d90d0c392a49bdd31686
+    - path: spec/features/FEAT-0007.yaml
+      blob: aaed6a21b890367b52fbf0549adf27cc2831065b
+    - path: spec/features/FEAT-0008.yaml
+      blob: b3018b08d8b20426c7e87cc56bfde1406e307a01
+    - path: spec/features/FEAT-0009.yaml
+      blob: f9eeb6ac080560229ba8fe57c9bbfe7c1a2613c6
+    - path: spec/features/FEAT-0010.yaml
+      blob: b1a1b4d58538f6d2fd66d79271350e085c7a91de
+    - path: spec/features/FEAT-0011.yaml
+      blob: a81bdf186df15cefaecaa81417a890ba139e7dfa
+    - path: spec/features/FEAT-0012.yaml
+      blob: 3d1b1a55ee1fa8996149583b5e3a71367d10b553
+    - path: spec/features/FEAT-0013.yaml
+      blob: 20c997ed50374d5e5c33017d33deb2e6d8758982
+    - path: spec/flows/FLOW-0001.yaml
+      blob: e4e1b30c7de1a75c360881d21d77d3a82c125fde
+    - path: spec/flows/FLOW-0002.yaml
+      blob: 1503513ac8601a16e688c97e4ceb91119e79e551
+    - path: spec/flows/FLOW-0003.yaml
+      blob: ed5c3d572cd9b80aae213bcf8c1412e0c29730e4
+    - path: spec/flows/FLOW-0004.yaml
+      blob: 02589f464863144d14aedd21f7c83a8782b2081d
+    - path: spec/flows/FLOW-0006.yaml
+      blob: 684bc0f8b8d2e6e568d23bf2f8fe8c3d93a87fef
+    - path: spec/flows/FLOW-0008.yaml
+      blob: e97a58614a17a688c04e83cabafa8b17ff008069
+    - path: spec/flows/FLOW-0009.yaml
+      blob: b8251a8b3eaf0af530d2066fb4bb4f7812bff548
+    - path: spec/flows/FLOW-0010.yaml
+      blob: ca52a2a59975c0c044b824de4022962b6ef2cc7e
+reviews:
+    - reviewer: spec-reviewer
+      findings:
+          - summary: FEAT-0003 の REQ-0003-15・19 の「Windows コンテナ用のデーモンでは付けない」を「Windows コンテナ用のエンジンでは付けない」にしたほうがよい
+            at: spec/features/FEAT-0003.yaml
+            resolution: declined
+            reason: 審査済みの engine の POL-0309 と同じ言い方にそろえている。付けるかどうかは、つなぐ先のデーモンの種類で決まるため
+          - summary: koya image rm などで同じ順位のコンテナの並びを決めたほうがよい
+            at: spec/features/FEAT-0003.yaml
+            resolution: declined
+            reason: 人が決めた：審査済みの engine の POL-0310 のとおり決めない（旧版は安定でない並べ替え）。受入基準はその順に頼らない形にした
+    - reviewer: domain-reviewer
+      findings: []

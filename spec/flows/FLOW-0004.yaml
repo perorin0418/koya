@@ -40,8 +40,9 @@ end_to_end:
   - id: E2E-0015
     statement: >-
       永続ホームを使うかは、--home・--no-home、設定ファイルの home.enable（プロファイル名の並びか all）、プロファイルが決める既定（ProfileDefaults。イメージの目印 koya.home。FLOW-0006 の E2E-0020）の順に決める。
+      home.enable の並びにプロファイルか all があれば使い、無ければ（空でも）次の候補（プロファイルが決める既定。E2E-0020）へ進む。
       ホストのディレクトリは、単位が shared（既定）なら <置き場所>/<プロファイル>、project なら <置き場所>/<コンテナの名前> にする（全プロジェクトのコンテナで同じプロファイルのディレクトリを共有する）。
-      単位は --home-scope、設定ファイルの home.scope の順に決め、shared か project 以外はエラーにする。
+      単位は --home-scope、設定ファイルの home.scope の順に決め（--home-scope= のように空の値は、付けなかったのと同じに扱う）、shared か project 以外はエラーにする。
       置き場所は、Linux コンテナは設定ファイルの home.linux.dir（旧名 home.dir。両方書いたらエラー）で、書いていなければ既定の $XDG_DATA_HOME/koya/home
       （XDG_DATA_HOME が空なら、Windows では %LOCALAPPDATA%\koya\home（LOCALAPPDATA も空なら ~/.local/share/koya/home）、ほかでは ~/.local/share/koya/home）。
       Windows コンテナは home.win.dir で、書いていなければ（空で書いたときも）Linux コンテナの置き場所を整えて末尾の区切り文字を取ったもの（Go の filepath.Clean）に -win を付けたもの（Linux コンテナの置き場所が空なら決まらない）。
@@ -63,7 +64,9 @@ end_to_end:
     statement: >-
       共有フォルダーのボリュームの名前は、作業ディレクトリのものが <コンテナの名前>-unc、追加のマウント（-v）のものが <コンテナの名前>-unc-<-v の番号（1 から）>。
       パスワードは、詳細ログでは password=*** と伏せて表示する。
-      ボリュームは、koya rm・koya image rm -f・--rm のコマンドの終わり・コンテナの作成の失敗のときに、コンテナと一緒に消す
+      ボリュームは、koya rm・koya image rm -f・--rm のコマンドの終わり・コンテナの作成の失敗のとき（environment の INV-0009 の範囲で）に、コンテナと一緒に消す。
+      ただし --rm では、koya が Ctrl-C 以外のシグナルで終わったとき、Ctrl-C を無視し始めるより手前で Ctrl-C で終わったとき、Windows の koya が Ctrl-C・Ctrl-Break で終わったとき（environment の INV-0012・INV-0013）は、コンテナもボリュームも残る（koya rm で消せる）。
+      また、コンテナを消した後に volume ls・volume rm が失敗したときは、パスワード入りのボリュームが残る。残ったボリュームは koya の一覧には出ず、同じ作業ディレクトリとプロファイルのコンテナをもう一度作るか消すまで残る。利用者はエンジンの volume rm でも消せる（environment の INV-0010）
     tolerance: 0
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。パスワードがボリュームの設定に残るので、要らなくなったら残さないため

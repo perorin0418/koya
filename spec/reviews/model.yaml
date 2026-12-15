@@ -1,17 +1,17 @@
 format: sdh/review@1
 bundle: model
 round: 1
-at: "2026-12-14T03:46:09Z"
-tool_version: 0.1.8
+at: "2026-12-15T07:51:19Z"
+tool_version: 0.3.0
 files:
     - path: spec/contexts/engine/model.yaml
-      blob: 0eaa194cec7fb7c4f93eaf2e846d4ce2a8bde5b5
+      blob: b467cf71c1cf89b574a898c6f64bf191c8b2ab88
     - path: spec/contexts/environment/model.yaml
-      blob: f2c97e6b4b4b4c9bb2e66d5443fd90a974468b35
+      blob: 849f9964348b42f6efbcaf5021b45adf4a9b465b
     - path: spec/contexts/profile/model.yaml
-      blob: e8bd58d99e1d545671b88add3f3f2afe9cc0050f
+      blob: 7a673a892b92e990c5422f4c2b60d6cbb6ae84f2
     - path: spec/contexts/update/model.yaml
-      blob: bcd1da144b468a91b35705ac644af70433a1cbfc
+      blob: 3b6e4a1d9effc44ca151db86db92821250c4b3fc
     - path: spec/field.yaml
       blob: 52a753cf613f1693e78341e71913bb2810ac04a3
     - path: spec/flows/FLOW-0001.yaml
@@ -21,17 +21,23 @@ files:
     - path: spec/flows/FLOW-0003.yaml
       blob: ed5c3d572cd9b80aae213bcf8c1412e0c29730e4
     - path: spec/flows/FLOW-0004.yaml
-      blob: 5919febc8197be6be2a1647d78c9ad155e69a112
+      blob: 02589f464863144d14aedd21f7c83a8782b2081d
     - path: spec/flows/FLOW-0005.yaml
-      blob: 3fa329ec978d96267cc42d04bbd8aab177d3fdb5
+      blob: cb0be15e3bbd60d92475326b4990d2e61df071e1
     - path: spec/flows/FLOW-0006.yaml
       blob: 684bc0f8b8d2e6e568d23bf2f8fe8c3d93a87fef
     - path: spec/flows/FLOW-0007.yaml
       blob: f03527ff8eac375519fc6b6c726f6ed601742f9b
+    - path: spec/flows/FLOW-0008.yaml
+      blob: e97a58614a17a688c04e83cabafa8b17ff008069
+    - path: spec/flows/FLOW-0009.yaml
+      blob: b8251a8b3eaf0af530d2066fb4bb4f7812bff548
+    - path: spec/flows/FLOW-0010.yaml
+      blob: ca52a2a59975c0c044b824de4022962b6ef2cc7e
     - path: spec/strategic/context-map.yaml
-      blob: d03d40e085089a11a56b445ebd665d07bee8711a
+      blob: 7326d26bb173279fe9f8a1c2ed4d2310543129f1
     - path: spec/strategic/glossary.yaml
-      blob: d221510825a7fe2e8b7ab29b1d0f3bdacf9e48d6
+      blob: 2ca6c76ca01bd09b0d4d98510d9cbc399e4790f7
 reviews:
     - reviewer: spec-reviewer
       findings: []
@@ -45,9 +51,25 @@ reviews:
             at: spec/strategic/context-map.yaml
             resolution: declined
             reason: イメージはプロファイル名で特定し、名前の規則は profile の INV-0109 にある。運ぶのは内容のハッシュ・プロファイルが決める既定・ベースイメージで足りる
+          - summary: 入口が版の表示・self-update の振り分け・古い実行ファイルの片付けも本体の更新に頼ることを、REL-0004 のコメントに書いたほうがよい
+            at: spec/strategic/context-map.yaml
+            resolution: declined
+            reason: 入口はサブコマンドを本体の更新の表示層に任せるだけで、区切りをまたぐ値は運ばない（POL-0016 に、版の値を入口は受け取らないと書いた）。関係の向き（update が上流）は今の REL-0004 で合っている
     - reviewer: flow-reviewer
       findings:
           - summary: FLOW-0007 の E2E-0021 に、ビルドの側（プロファイルからエンジンへ、REL-0002）の段が無い
             at: spec/flows/FLOW-0007.yaml
             resolution: declined
             reason: 流れの段は一本道で、前の段の区切りが上流の関係しか通れない。ビルドの側はプロファイルからエンジンへの一つの関係（REL-0002。carries に WindowsBase）で、FLOW-0007 のコメントに書いた
+          - summary: POL-0016 で、Windows で常駐のコンテナに入ったときの子のプロセスの終了コードが engine から environment へ戻るのに、REL-0005 に書かれていない
+            at: spec/contexts/environment/model.yaml
+            resolution: declined
+            reason: 終了コードはプロセスの終わり方で、業務の値ではない。engine の POL-0316 に、子の終了コードで koya を終えると書いてあり、POL-0016 はそれを参照している
+          - summary: POL-0016 で、--verbose の指定が environment から engine へ渡るのに、REL-0001 に書かれていない
+            at: spec/contexts/environment/model.yaml
+            resolution: declined
+            reason: プロセス全体のスイッチで、業務の値ではない。POL-0016 に engine の POL-0311 を参照して書いた
+          - summary: FLOW-0005 の carries を、配布物と checksums.txt の組（Release）にしたほうがよい
+            at: spec/flows/FLOW-0005.yaml
+            resolution: declined
+            reason: 流れが運べるのは値オブジェクトで、Release は集約なので carries に書けない（SPEC-ID）。checksums.txt を含むことは、FLOW-0005 の通しの約束と update の model に書いた

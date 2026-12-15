@@ -1,14 +1,16 @@
 format: sdh/glossary@1
 # code_name の Container で始まるもの（ContainerName・ContainerSpec・ContainerUser・ContainerTarget）は、
 # 隔離環境（Environment）を形づくるコンテナの属性を表すので、コンテナの名で呼ぶ。
+# DooD の code_name の HostRuntime は、旧版のコードの型の名前（container.HostRuntime）をそのまま使うので、用語（DooD）と違う名で呼ぶ。
+# DooD の結果の code_name の DoodResult は、旧版の型の名前ではなく、新しく付けた名前（旧版では container.HostRuntime と hostRuntimeHint の確かめに分かれている）。
 terms:
   - term: 隔離環境
     code_name: Environment
     meanings:
       - context: environment
         definition: >-
-          作業ディレクトリとプロファイルの組ごとに 1 つ作るコンテナ。koya rm で消すまで残り、入れたパッケージやファイルも次に入ったときに残る。
-          仕様の文では「コンテナ」「常駐のコンテナ」とも書く。--rm で毎回作って消すものは、使い捨ての隔離環境（使い捨てのコンテナ）と呼んで区別する
+          作業ディレクトリとプロファイルの組ごとに 1 つ作るコンテナ（エンジンがコンテナを置く先（デーモン・ストア）ごと。コンテナの名前には対象もエンジンも入らないので、Linux コンテナ用と Windows コンテナ用、別のエンジン、podman の rootless と rootful では、同じ名前のコンテナが別々にありうる。environment の INV-0001）。koya rm で消すまで残り、入れたパッケージやファイルも次に入ったときに残る。
+          仕様の文では「コンテナ」「常駐のコンテナ」「常駐の隔離環境」とも書く。--rm で毎回作って消すものは、使い捨ての隔離環境（使い捨てのコンテナ）と呼んで区別する
   - term: 対象
     code_name: ContainerTarget
     meanings:
@@ -22,14 +24,14 @@ terms:
     code_name: EntryPoint
     meanings:
       - context: environment
-        definition: koya のコマンドを受け取り、サブコマンドごとに各区切りの表示層へ振り分けるところ（cmd/koya）。起動のたびに新しい版のお知らせを出す
+        definition: koya のコマンドを受け取り、サブコマンドごとに各区切りの表示層へ振り分けるところ（cmd/koya）。起動のたびに、本体の更新に古い実行ファイルの片付けを頼み、新しい版のお知らせを出す
   - term: 既定のプロファイル
     code_name: DefaultProfile
     meanings:
       - context: environment
         definition: >-
           koya run・koya attach でプロファイルを省いたときに使うプロファイル。Linux コンテナでは、作業ディレクトリから最上位まで親をたどって最初に見つかる .koya ファイルのプロファイル名、
-          無ければ環境変数 KOYA_PROFILE、無ければ base。Windows コンテナでは、環境変数 KOYA_WIN_PROFILE、無ければ base（.koya ファイルは見ない）
+          無ければ環境変数 KOYA_PROFILE、無ければ base。Windows コンテナでは、環境変数 KOYA_WIN_PROFILE、無ければ base（.koya ファイルの内容は使わない。koya attach は読むだけ読む。POL-0001）
   - term: .koya ファイル
     code_name: KoyaFile
     meanings:
@@ -60,7 +62,7 @@ terms:
       - context: environment
         definition: >-
           コンテナの中でコマンドを動かすユーザー。Linux コンテナでは、ホストのユーザーを写したもの（名前・UID・GID・ホーム。FLOW-0002 の E2E-0005・E2E-0006）。
-          Windows コンテナでは、動かすユーザーはイメージの既定（ContainerAdministrator）のままで、運ぶのは永続ホームの置き場所 C:\Users\<名前> を決める名前とホームだけ（E2E-0007）
+          Windows コンテナでは、動かすユーザーはイメージの既定（ContainerAdministrator）のままで、運ぶのは永続ホームの置き場所 C:\Users\<名前> を決める名前とホームだけ（E2E-0007）。Windows では「Windows コンテナ用のユーザー（名前とホーム。動かすユーザーは ContainerAdministrator のまま）」とも呼ぶ
   - term: 作成時の設定
     code_name: CreationOptions
     meanings:
@@ -74,7 +76,7 @@ terms:
       - context: environment
         definition: >-
           隔離環境がエンジンに渡す、コンテナの作り方と操作の要求。作り方は、名前・イメージ・マウント（コンテナの中のパスまで決めたもの）・ユーザー・作成時の設定・目印・ホスト名・koya が入れる環境変数・
-          Windows コンテナの分離方式（WindowsBase）・GPU のデバイス・DooD を使うか・共有フォルダーのボリューム。
+          Windows コンテナの分離方式（WindowsBase）・GPU のデバイスとその所有 GID・DooD を使うかと、エンジンから受け取った DooD の結果（DoodResult。隔離環境は中身を決めず、そのまま添える）・共有フォルダーのボリューム。
           操作は、コンテナの起動・停止・削除・exec（ユーザーの登録の exec を含む）・一覧・状態の読み戻し
       - context: engine
         definition: 受け取ったコンテナの作り方と操作（起動・停止・削除・exec・一覧・状態の読み戻し）の要求。エンジンの種類ごとの引数に移して実行する
@@ -120,7 +122,7 @@ terms:
       - context: profile
         definition: >-
           プロファイルのフォルダーの下の通常のファイルすべて（下のフォルダーも含む。シンボリックリンク・デバイス・名前付きパイプ・ソケットは除く）と、ビルドの引数。
-          ビルドの要求でエンジンに渡すものであり、内容のハッシュを計算するもとになる
+          ファイルとビルドの引数（すべて）は内容のハッシュを計算するもとになる。ビルドの要求でエンジンに渡すのは、ファイルと、ビルドに渡す引数（Dockerfile が ARG で宣言したもの）
   - term: DooD
     code_name: HostRuntime
     meanings:
@@ -132,7 +134,7 @@ terms:
     code_name: ProfileImage
     meanings:
       - context: profile
-        definition: プロファイルからビルドしたイメージ。内容のハッシュ（親を含むプロファイルのファイルと、ビルドの引数から計算する）を目印 koya.hash に持ち、内容が変わったらビルドし直す
+        definition: プロファイルからビルドしたイメージ。内容のハッシュ（親を含むプロファイルのファイルと、ビルドの引数（すべて）から計算する）を目印 koya.hash に持ち、内容が変わったらビルドし直す
       - context: environment
         definition: コンテナを作るもとになるイメージ。コンテナが古い内容のイメージから作られたかを、内容のハッシュで見分ける
   - term: プロファイルが決める既定
@@ -157,24 +159,24 @@ terms:
     code_name: StaleImage
     meanings:
       - context: profile
-        definition: ビルドし直して名前が無くなった koya のイメージ。koya image prune で消す
+        definition: ビルドし直して名前が無くなった koya のイメージ。koya image prune で消す。古いコンテナ（作成時の内容のハッシュが今と違うコンテナ）とは違い、名前の無くなったイメージそのものを指す
   - term: ビルドの要求
     code_name: BuildSpec
     meanings:
       - context: profile
-        definition: プロファイルがエンジンに渡す、イメージの作り方（Dockerfile のフォルダー・イメージの名前・ビルドの引数・目印・キャッシュを使うか）と、イメージの一覧・削除・掃除の要求
+        definition: プロファイルがエンジンに渡す、イメージの作り方（Dockerfile のフォルダー・イメージの名前・ビルドに渡す引数（Dockerfile が ARG で宣言したもの）・目印・キャッシュを使うか）と、イメージの一覧・削除・掃除の要求
       - context: engine
         definition: 受け取ったイメージの作り方と、イメージの一覧・削除・掃除の要求。エンジンの種類ごとの引数に移して実行する
   - term: コンテナエンジン
     code_name: Engine
     meanings:
       - context: engine
-        definition: コンテナを動かすソフト（podman・docker・nerdctl、Windows コンテナ用に koya が入れる dockerd）。Linux コンテナは podman・docker・nerdctl の順に探し、環境変数 KOYA_RUNTIME で指定もできる
+        definition: コンテナを動かすソフト（podman・docker・nerdctl、Windows コンテナ用に koya が入れる dockerd）。Linux コンテナは podman・docker・nerdctl の順に探し、環境変数 KOYA_RUNTIME で指定もできる。利用者向けの文と旧版の文言では「ランタイム」とも書く
   - term: Windows コンテナ用のデーモン
     code_name: WindowsDaemon
     meanings:
       - context: engine
-        definition: Windows コンテナを動かすために koya が取得して登録する dockerd のサービス（koya-docker）。koya win で状態を見たり、解除したりする
+        definition: Windows コンテナを動かすために koya が取得して登録する dockerd のサービス（koya-docker）。koya win で使える状態にしたり（setup）、状態を見たり（status）、解除したり（uninstall。画面の文では「外す」）する
   - term: 詳細ログ
     code_name: VerboseLog
     meanings:
@@ -198,22 +200,22 @@ terms:
     code_name: UpdateCheck
     meanings:
       - context: update
-        definition: 新しい版が出ているかを最後に確かめた時刻と、そのときの最新のタグ。前回の確認から 6 時間以上たったとき（update の POL-0402）に GitHub に問い合わせて書き換え、キャッシュ（update-check.json）に置く
+        definition: 新しい版が出ているかを最後に確かめた時刻と、そのときの最新のタグ。前回の確認から 6 時間以上たったとき、または前回の時刻が今より後（時計が戻った）とき（update の POL-0402）に GitHub に問い合わせて書き換え、キャッシュ（update-check.json）に置く
   - term: 配布物
     code_name: ReleaseAsset
     meanings:
       - context: update
-        definition: リリースのスクリプトが作り、GitHub Releases に置く、OS・CPU ごとの koya の実行ファイルのアーカイブと checksums.txt。本体の更新が、今の OS・CPU 向けのものを探す
+        definition: リリースのスクリプトが作り、GitHub Releases に置く、OS・CPU ごとの koya の実行ファイルのアーカイブ（checksums.txt は含めない）。本体の更新が、今の OS・CPU 向けのものを探す
   - term: リリース
     code_name: Release
     meanings:
       - context: update
-        definition: 版（タグ）ごとの配布物の組
+        definition: 版（タグ）ごとの、配布物と checksums.txt（配布物すべての SHA-256）の組
   - term: 版
     code_name: Version
     meanings:
       - context: update
-        definition: koya の版の文字列（v<数>.<数>.<数>）。ビルドのときに埋め込み、埋め込みが無ければ Go のビルド情報、それも無ければ dev とする
+        definition: koya の版の文字列。ふつうは v<数>.<数>.<数>。リリースのスクリプトは形を確かめずにそのまま埋め込む（読めるかどうかは update の INV-0403）。ビルドのときに埋め込み、埋め込みが無ければ Go のビルド情報、それも無ければ dev とする
   - term: 内容のハッシュ
     code_name: ContentHash
     meanings:
@@ -228,10 +230,20 @@ terms:
     meanings:
       - context: engine
         definition: >-
-          エンジンが判定して差し出す事実。エンジンの種類、rootless か、Windows コンテナ用のデーモンか、共有フォルダーのボリュームを作れるか、DooD を使うときのその結果（種類・ソケット・コンテナの中のソケットの場所・警告・コンテナの中に要るクライアントがあるか・無いときに案内するパッケージ。engine の POL-0317）。
+          エンジンが判定して差し出す、エンジン（とホストのユーザー）で決まり、作るコンテナごとには変わらない事実。エンジンの種類、rootless か、Windows コンテナ用のデーモンか、共有フォルダーのボリュームを作れるか（engine の POL-0317）。
+          DooD の結果は、作るコンテナ 1 つについての結果なので含めない（DooD の結果 DoodResult）。
           コンテナの中で UID 0 として動かすかは、作成の要求（REL-0001）で受け取ったホストのユーザー（ContainerUser）の UID も使って判定する項目で、エンジンの性質に含める
       - context: environment
-        definition: ユーザーの登録の仕方、共有フォルダーを使えるか、DooD の結果（種類・ソケット・コンテナの中のソケットの場所・警告・コンテナの中に要るクライアントがあるか・案内するパッケージ）を決めるのに使う、エンジンの性質。隔離環境はエンジンの種類を見ない
+        definition: 隔離環境が使う、エンジンの性質。ユーザーの登録の仕方（コンテナの中で UID 0 として動かすか）、共有フォルダーのボリュームを作れるか、エンジンの種類。隔離環境はエンジンの種類で振る舞いを分けない（DooD の表示と案内の文を選ぶのに使うだけ）
+  - term: DooD の結果
+    code_name: DoodResult
+    meanings:
+      - context: engine
+        definition: >-
+          --dood でコンテナを作るときの、作るコンテナ 1 つについての結果で、作る前（ソケット・GID・nerdctl の置き場所・警告）と作った後（要るコマンドがあるか・案内するパッケージ）の 2 回に分けて差し出すもの。作る前は、作成の引数に要る値（ソケットのマウント元のパスとコンテナの中の場所、調べたときだけソケットの GID、nerdctl では nerdctl の置き場所（名前空間・スナップショッター・スナップショットの置き場所・データの置き場所・CNI の設定とプラグイン・本体のパス・パスの前に付ける /）。一度だけ調べて、隔離環境が作成の要求に添えて戻す）と警告（ソケットの GID を調べられなかったとき）。作った後は、
+          コンテナの中に要るコマンド（podman・docker ではクライアント、nerdctl では iptables）があるか・無いときに案内するパッケージ（engine の POL-0307・POL-0308・POL-0317）。既存のコンテナに入るときは値が無い
+      - context: environment
+        definition: 隔離環境が、作る前の知らせ（ソケット・警告）と作成の要求に添える値（ソケット・GID・nerdctl の置き場所）と、作った後の案内（要るコマンドが無いときのパッケージ）に使う、DooD の結果（environment の POL-0007）
   - term: コンテナの状態
     code_name: ContainerState
     meanings:
@@ -243,9 +255,9 @@ terms:
     code_name: ImageState
     meanings:
       - context: engine
-        definition: image inspect で読み戻す、イメージの目印 koya.hash・koya.home・koya.session と、koya のイメージの一覧
+        definition: image inspect で読み戻す、イメージの目印 koya.hash・koya.home・koya.session と、イメージの一覧（Windows コンテナ用のデーモンの一覧は koya のイメージに絞らないことがある。engine の POL-0309）
       - context: profile
-        definition: ビルドし直すか、イメージの状態（未ビルド・ビルド済み・要再ビルド）を決めるのに使う、読み戻したイメージの状態
+        definition: 読み戻したイメージの目印（koya.hash・koya.home・koya.session）とイメージの一覧（POL-0104・POL-0106 で使う）。ビルドし直すか、ビルドの状況を決めるのに使う
   - term: 使い捨ての隔離環境
     code_name: OneShotEnvironment
     meanings:
@@ -256,3 +268,37 @@ terms:
     meanings:
       - context: environment
         definition: セッションを見分ける名前。--session=<名前> か、コマンドの名前から決める（ピリオド・コロン・半角の空白は - に変える）
+  - term: ビルドの状況
+    code_name: BuildStatus
+    meanings:
+      - context: profile
+        definition: >-
+          koya profiles が出す、プロファイルのイメージのビルドの状況。未ビルド（イメージの目印 koya.hash が空）・ビルド済み（内容のハッシュと同じ）・要再ビルド（違う）の 3 つ。
+          読み戻したイメージの目印（イメージの状態 ImageState）とは呼び分ける（profile の POL-0107）
+  - term: 古い実行ファイル
+    code_name: OldExecutable
+    meanings:
+      - context: update
+        definition: Windows で本体の更新が、実行中のファイルを置き換えるために退避した <実行ファイル>.old。次に koya を起動したときに消す（update の INV-0408）
+      - context: environment
+        definition: 入口が起動のたびに、本体の更新に片付けを頼む <実行ファイル>.old（Windows だけ。environment の POL-0011・POL-0016）
+  - term: 古いコンテナ
+    code_name: StaleContainer
+    meanings:
+      - context: environment
+        definition: 作成時の目印 koya.hash が空でなく、プロファイルの今の内容のハッシュと違うコンテナ。入るときに作り直すよう知らせ、セッションを既定では使わない（environment の INV-0019・POL-0013）。名前の無くなったイメージ（古いイメージ）とは違い、コンテナを指す。イメージの側で対になるのは、ビルドの状況の「要再ビルド」
+  - term: GPU の方式
+    code_name: GpuMode
+    meanings:
+      - context: environment
+        definition: GPU を渡すかの方式。auto（見つかり、読み書きできれば渡す。既存のコンテナは作成時の koya.opts のとおり）・on（必ず渡す。見つからなければエラー）・off（渡さない）の 3 つ。設定ファイルの gpu と --gpu・--no-gpu・--win で決める（environment の POL-0006）
+  - term: 共有フォルダー
+    code_name: UncPath
+    meanings:
+      - context: environment
+        definition: Windows のホストの \\server\share\… の形のネットワーク上のパス。WSL のパス（サーバー名が大文字・小文字を区別せず wsl$ か wsl.localhost のもの）は含めない。共有フォルダーのボリュームでマウントする
+  - term: エンジンが動くマシン
+    code_name: EngineMachine
+    meanings:
+      - context: engine
+        definition: エンジンのデーモンが動く VM かホスト。旧版の文言では「ランタイムが動くマシン」とも書く。DooD のソケットの GID や nerdctl の置き場所は、koya が動くホストではなくここで調べる（engine の POL-0307・POL-0308）

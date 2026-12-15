@@ -1,0 +1,504 @@
+format: sdh/feature@1
+id: FEAT-0007
+title: コンテナの一覧・停止・削除（koya ls・koya stop・koya rm）
+requirements:
+  - id: REQ-0007-01
+    ears: |
+      サブコマンドが ls（別名 list。koya container ls・koya container list を含む。振り分けは FEAT-0001 の REQ-0001-03・REQ-0001-13）のとき、システムは、引数をオプション -a・--win・--linux（どれも真偽）として FEAT-0001 の REQ-0001-07 の規則で読まなければならない。
+      位置引数は受け付け、読み捨てなければならない（koya ls web は koya ls と同じ）。
+      ヘルプを求めたとき・読めないときに出す koya ls の使い方は、次の文（各行の末尾に改行。2 行目は空行）とする。
+        使い方: koya ls [-a] [--linux | --win]
+
+          -a        全ディレクトリのコンテナを表示する
+          --linux   Linux コンテナを表示する（既定）
+          --win     Windows コンテナを表示する
+      システムは、(1) オプションを読む、(2) --win と --linux の両方があれば FEAT-0001 の REQ-0001-11 のエラーで終わる、(3) エンジンを用意する（REQ-0007-09）、(4) -a が無ければ作業ディレクトリを決める、(5) 一覧を取る（REQ-0007-02）、の順に進めなければならない。
+      作業ディレクトリは、FEAT-0004 の REQ-0004-04 と同じに決め、取れなければ同じエラーの文で終わる（Linux で今のディレクトリが消されていれば「getwd: no such file or directory」）。
+      koya ls は作業ディレクトリの検査（ホームや最上位の拒否。environment の POL-0002）をしない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [POL-0012, Environment, POL-0002]
+  - id: REQ-0007-02
+    ears: |
+      koya ls・koya stop・koya rm で koya のコンテナの一覧を取るとき、システムは、次のとおりにしなければならない。
+      (1) ps -a -q --filter label=koya.managed=true を、出力を受け取る形で実行する。作業ディレクトリで絞るとき（koya ls の -a が無いとき、koya stop・koya rm は常に）は、引数の末尾に --filter label=koya.workdir=<作業ディレクトリ> を足す。
+      (2) (1) が失敗したら、そのエラーの文（FEAT-0001 の REQ-0001-10 の (1)。例：podman ps: <標準エラー>）で終わる。
+      (3) (1) の出力を空白（改行を含む）で分けたものを ID とする。ID が 1 つも無ければ、一覧は 0 件とし、(4) のコマンドは出さない。
+      (4) container inspect --format <書式> <ID> …（ID を (1) の出力の順にすべて並べる）を、出力を受け取る形で実行する。失敗したら、そのエラーの文で終わる。
+      <書式> は {{.Name}}、{{index .Config.Labels "koya.profile"}}、{{index .Config.Labels "koya.workdir"}}、{{.State.Status}}、{{index .Config.Labels "koya.hash"}}、{{index .Config.Labels "koya.opts"}} の 6 つを、この順にタブ文字 1 つでつないだもの。
+      (5) (4) の出力の末尾の \r と \n をすべて除き、\n で行に分ける。各行の末尾の \r を除き、タブで分けて、4 つより少ない行は捨てる。6 つより少なければ足りない分を空にし、6 つより多ければ 7 つ目から先を捨てる。値が <no value> なら空にする。
+      1 つ目を名前（先頭の / を 1 つ除く）、2 つ目をコンテナのプロファイル（koya.profile の値）、3 つ目を記録された作業ディレクトリ（koya.workdir の値）、4 つ目を状態の値（.State.Status）、5 つ目をハッシュ（koya.hash の値）、6 つ目を作成時の設定（koya.opts の値）とする。値の前後の空白は除かない。
+      (6) 記録された作業ディレクトリ（koya.workdir の値）の昇順に、それが同じならコンテナのプロファイルの昇順に並べる（Go の文字列の比較。バイトの順）。記録された作業ディレクトリもコンテナのプロファイルも同じものどうしの並びは決めない。
+      状態の値がちょうど running のものを起動中（集約 Environment・OneShotEnvironment の running）とし、それ以外の状態の値（created・exited・paused など）はすべて起動中でない（集約の stopped に当たる）とする。
+      使い捨ての隔離環境（koya run --rm のコンテナ）も同じ目印を持つので、存在する間は一覧に入る
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。koya のコンテナは目印で見分ける（environment の INV-0002）
+    touches:
+      context: engine
+      elements: [POL-0310, POL-0317]
+      flows: [FLOW-0010]
+  - id: REQ-0007-03
+    ears: |
+      koya ls の一覧が 0 件のとき、システムは、標準出力に何も出さず、標準エラーに、-a があれば「koya のコンテナはありません」、-a が無ければ「このディレクトリのコンテナはありません（koya ls -a で全ディレクトリ）」と改行を出し、終了コード 0 で終わらなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [Environment]
+  - id: REQ-0007-04
+    ears: |
+      koya ls の一覧が 1 件以上のとき、システムは、標準出力に、見出しの行と、一覧の並び（REQ-0007-02 の (6)）の順に 1 件 1 行を、表の形で出し、終了コード 0 で終わらなければならない。
+      列は、-a が無ければ PROFILE・STATUS・SESSIONS・NAME の 4 つ、-a があれば PROFILE・STATUS・SESSIONS・WORKDIR・NAME の 5 つとする。
+      見出しの行の各列は、列の名前そのもの（PROFILE など）とする。
+      各行の PROFILE はコンテナのプロファイル（koya.profile の値）、STATUS は状態の値（.State.Status）をそのまま（running・exited など）、SESSIONS は REQ-0007-05 の値、WORKDIR は記録された作業ディレクトリ（koya.workdir の値）、NAME は名前とする。
+      表の形は、各行の値をタブでつないで Go の text/tabwriter に、最小の幅 0・タブの幅 0・余白 2・埋める文字は半角の空白・フラグなしで渡して出したものとちょうど同じにする（これを正とする）。
+      値に制御文字（タブ・改行など）を含まないときは、つまり、最後の列（NAME）より左の各列は、その列の見出しと全行の値のうち、いちばん長いものの文字数（UTF-8 の文字の数）に 2 を足した幅になるよう、値の右を半角の空白で埋める。
+      最後の列は埋めず、各行の末尾は改行とする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [Environment]
+  - id: REQ-0007-05
+    ears: |
+      koya ls の各行の SESSIONS の値を決めるとき、システムは、次のとおりにしなければならない。
+      (1) 起動中でなければ - とし、エンジンには何も出さない。
+      (2) 起動中なら、そのコンテナのセッションの一覧を、FEAT-0006 の REQ-0006-12 のとおり求めて読む（exec の引数、Linux コンテナと Windows コンテナのスクリプト、exec が失敗したら 0 件にすること、行の読み方、「つながっている」の決め方は、REQ-0006-12 を正とする。エラーにはしない）。
+      (3) 一覧の各セッションを、一覧の順に、セッションの名前（つながっているものは、セッションの名前の右に * を付けたもの）にし、, でつないだもの（空白を入れない）を値とする。
+      (4) セッションが 0 件なら - とする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。* はクライアントがつながっているセッションの印。セッションは environment の INV-0016 のソフト（Linux コンテナは tmux、Windows コンテナは psmux）で動く
+    touches:
+      context: environment
+      elements: [INV-0016, Environment]
+  - id: REQ-0007-06
+    ears: |
+      サブコマンドが stop か rm（koya container stop・koya container rm を含む）のとき、システムは、引数を、stop ではオプション --win・--linux、rm ではオプション -f・--win・--linux（どれも真偽）として FEAT-0001 の REQ-0001-07 の規則で読み、位置引数をプロファイルの並び（0 個以上）にしなければならない。
+      ヘルプを求めたとき・読めないときに出す使い方は、stop では次の 1 行（末尾に改行）とする。
+        使い方: koya stop [--linux | --win] [プロファイル...]
+      rm では次の文（各行の末尾に改行。2 行目は空行）とする。
+        使い方: koya rm [-f] [--linux | --win] [プロファイル...]
+
+          -f        起動中でも削除する
+          --linux   Linux コンテナを対象にする（既定）
+          --win     Windows コンテナを対象にする
+      システムは、(1) オプションを読む、(2) --win と --linux の両方があれば FEAT-0001 の REQ-0001-11 のエラーで終わる、(3) エンジンを用意する（REQ-0007-09）、(4) 作業ディレクトリ（REQ-0007-01 と同じ決め方。取れなければ Go のそのエラーの文で終わる。Linux で今のディレクトリが消されていれば「getwd: no such file or directory」）を決め、操作するコンテナを選ぶ（REQ-0007-07）、(5) stop は REQ-0007-08、rm は REQ-0007-10・REQ-0007-11 を行う、の順に進めなければならない。
+      koya stop・koya rm は作業ディレクトリの検査（ホームや最上位の拒否。environment の POL-0002）をしない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [POL-0009, POL-0012, POL-0002]
+  - id: REQ-0007-07
+    ears: |
+      koya stop・koya rm で操作するコンテナを選ぶとき、システムは、作業ディレクトリで絞った一覧（REQ-0007-02。記録された作業ディレクトリ（koya.workdir の値）が作業ディレクトリとちょうど一致するもの）を取り、次のとおりにしなければならない。
+      (1) プロファイルを書かなかったとき：一覧が 0 件なら、エラー「このディレクトリのコンテナはありません」で終わる。1 件以上なら、一覧の全部を、一覧の並びのまま操作するコンテナにする。
+      (2) プロファイルを書いたとき：書いた順に、書いたプロファイルごとに、一覧の並びのまま、コンテナのプロファイル（koya.profile の値）がちょうど一致するもの（使い捨ての隔離環境を含む）をすべて、操作するコンテナの並びの末尾に足す。
+      一致するものが 1 つも無いプロファイルがあれば、エラー「このディレクトリに <そのプロファイル> のコンテナはありません」で終わり、エンジンに停止・削除のコマンドを 1 つも出さない（一致するものが無いプロファイルが 2 つ以上あっても、書いた順で最初のものだけをエラーの文に入れる）。
+      同じプロファイルを 2 回書けば、同じコンテナを 2 回足し、2 回操作する
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [POL-0009, INV-0012]
+  - id: REQ-0007-08
+    ears: |
+      koya stop で操作するコンテナが決まったとき、システムは、その並びの順に 1 つずつ次のとおりにしなければならない。
+      起動中かどうか（REQ-0007-02）は一覧を取ったときの値で決め、操作の途中で読み直さない。
+      (1) 起動中でなければ、何もせず、何も出さずに次へ進む。
+      (2) 起動中なら、stop -t 2 <名前> を、終わったかだけを見る形で実行する。失敗したら、そのエラーの文（FEAT-0001 の REQ-0001-10 の (1)。例：podman stop: <標準エラー>）で終わり、残りのコンテナは止めない。
+      (3) 成功したら、標準エラーに「停止しました: <コンテナのプロファイル> (<名前>)」と改行を出す（括弧は半角で、その左に半角の空白 1 つ）。
+      同じコンテナが 2 回並んでいれば（同じプロファイルを 2 回書いたとき）、1 回目で止めても 2 回目も起動中として扱い、stop -t 2 <名前> をもう 1 回出す（その成否はエンジンによる。成功すれば「停止しました」も 2 回出る）。
+      すべてを終えたら、終了コード 0 で終わる（どれも起動中でなければ、何も出さずに 0）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。止める猶予は 2 秒（environment の Environment の stop）
+    touches:
+      context: environment
+      elements: [POL-0009, Environment, INV-0012]
+  - id: REQ-0007-09
+    ears: |
+      koya ls・koya stop・koya rm でエンジンを用意するとき、システムは、--win が無ければ Linux コンテナ用のエンジンを FEAT-0001 の REQ-0001-12 の決め方で探さなければならない。
+      --win があれば、Windows コンテナ用のデーモンを入れも起動もしない経路（engine の INV-0313）でエンジンを求めなければならない。
+      Windows 以外で動く koya でのエラーは FEAT-0011 の REQ-0011-02、Windows でのサービスの状態の調べ方とエラー（サービスの状態を調べる処理のエラー・サービスが無い・状態の値が 4 でない）は FEAT-0011 の REQ-0011-07 を正とし、そのエラーの文で終わる。
+      --win のときも、一覧（REQ-0007-02）・セッション（REQ-0007-05）・停止（REQ-0007-08）・削除（REQ-0007-11）は、求めた Windows コンテナ用のエンジン（全コマンドの先頭に -H npipe:////./pipe/koya_docker を付ける。engine の POL-0315）に同じ引数で出す。
+      作業ディレクトリは、koya がパスを変換せず、Windows のパスのまま label=koya.workdir=<パス> として渡す
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。デーモンを入れたり起動したりするのは koya run --win・koya build --win・koya win setup だけ（engine の INV-0313。中身は FEAT-0011）
+    touches:
+      context: engine
+      elements: [INV-0313, INV-0315, POL-0315, POL-0312]
+  - id: REQ-0007-10
+    ears: |
+      koya rm で操作するコンテナが決まり、-f が無いとき、システムは、その中に起動中のもの（REQ-0007-02。一覧を取ったときの値で決め、読み直さない）が 1 つでもあれば、エラー「起動中のコンテナがあります: <起動中のもののコンテナのプロファイルを、操作するコンテナの並びの順に「, 」（コンマと半角の空白）でつないだもの>（koya stop で止めるか、-f を付けてください）」で終わり、
+      エンジンに削除のコマンドを 1 つも出してはならない（同じプロファイルが 2 回並んでいれば 2 回並ぶ）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。起動中のコンテナの中の作業を、-f なしでは消さないため
+    touches:
+      context: environment
+      elements: [POL-0009, Environment, INV-0012]
+  - id: REQ-0007-11
+    ears: |
+      koya rm で操作するコンテナを消すとき（-f があるか、起動中のものが無いとき）、システムは、その並びの順に 1 つずつ次のとおりにしなければならない。
+      (1) FEAT-0010 の REQ-0010-11 の手順で消す（コンテナの名前は <名前>）。
+      (2) (1) が失敗したら、そのエラーの文で終わり、残りのコンテナは消さない。
+      (3) (1) が成功したら、標準エラーに「削除しました: <コンテナのプロファイル> (<名前>)」と改行を出す（括弧は半角で、その左に半角の空白 1 つ）。
+      すべてを終えたら、終了コード 0 で終わる。
+      永続ホームとパッケージのキャッシュのディレクトリは消さない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。共有フォルダーのボリュームの設定にパスワードが残るので、コンテナと一緒に消す（作り方は FEAT-0010）。キャッシュはコンテナを作り直しても速くするのが目的のため残す
+    touches:
+      context: environment
+      elements: [INV-0010, POL-0009, INV-0012]
+acceptance:
+  - id: AC-0007-01
+    requirement: REQ-0007-01
+    given: >-
+      PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返し、ps -a -q --filter … には何も返さない
+    when: >-
+      koya ls web を実行する。また、koya list を実行する
+    then: >-
+      どちらも、位置引数 web を読み捨てて koya ls と同じに動き、標準エラーに「このディレクトリのコンテナはありません（koya ls -a で全ディレクトリ）」と改行が出て、終了コードは 0 である
+  - id: AC-0007-02
+    requirement: REQ-0007-01
+    given: >-
+      作業ディレクトリはホームディレクトリそのものである。PATH に偽の podman があり、info には「false」と改行を返し、ps -a -q --filter … には何も返さない
+    when: >-
+      koya ls を実行する
+    then: >-
+      作業ディレクトリの検査のエラー（「ホームディレクトリそのものはマウントできません…」）にならず、偽の podman に ps -a -q --filter label=koya.managed=true --filter label=koya.workdir=<ホームディレクトリの絶対パス> が出され、
+      標準エラーに「このディレクトリのコンテナはありません（koya ls -a で全ディレクトリ）」と出て、終了コードは 0 である
+  - id: AC-0007-03
+    requirement: REQ-0007-01
+    given: >-
+      Linux の koya である。作業ディレクトリは、koya を動かす前に消したディレクトリである（作業ディレクトリを取ると「getwd: no such file or directory」のエラーになる）。PATH に podman・docker・nerdctl のどれも無く、環境変数 KOYA_RUNTIME は空である
+    when: >-
+      koya ls を実行する（-a を付けない）
+    then: >-
+      作業ディレクトリを決めるより先にエンジンを探すので、作業ディレクトリのエラーではなく、標準エラーに「koya: podman・docker・nerdctl のどれも見つかりません。どれかをインストールしてください」と出て、終了コードは 1 である
+  - id: AC-0007-04
+    requirement: REQ-0007-02
+    given: >-
+      作業ディレクトリは <W> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。
+      ps -a -q --filter label=koya.managed=true --filter label=koya.workdir=<W> には「aaa」「bbb」の 2 行を返す。
+      container inspect --format <書式> aaa bbb には、次の 3 行を返す（<TAB> はタブ文字）。
+      1 行目「/koya-web-x-11111111<TAB>web<TAB><W><TAB>exited<TAB><no value><TAB>」、2 行目「koya-broken<TAB>x」、3 行目「/koya-base-x-11111111<TAB>base<TAB><W><TAB>created」
+    when: >-
+      koya ls を実行する
+    then: |
+      偽の podman に、ps -a -q --filter label=koya.managed=true --filter label=koya.workdir=<W> と、
+      container inspect --format "{{.Name}}<TAB>{{index .Config.Labels "koya.profile"}}<TAB>{{index .Config.Labels "koya.workdir"}}<TAB>{{.State.Status}}<TAB>{{index .Config.Labels "koya.hash"}}<TAB>{{index .Config.Labels "koya.opts"}}" aaa bbb
+      （--format の値は 1 つの引数）がこの順に出され、exec は出されない（どちらも起動中でない）。
+      2 行目（フィールドが 2 つ）は捨てられ、標準出力はちょうど次の 3 行である（各行の末尾に改行）。
+      PROFILE  STATUS   SESSIONS  NAME
+      base     created  -         koya-base-x-11111111
+      web      exited   -         koya-web-x-11111111
+  - id: AC-0007-05
+    requirement: REQ-0007-02
+    given: >-
+      PATH に偽の podman があり、info には「false」と改行を返し、ps -a -q --filter … では標準エラーに「cannot connect」と出して終了コード 125 で終わる
+    when: >-
+      koya ls を実行する
+    then: >-
+      container inspect は出されず、標準エラーに「koya: podman ps: cannot connect」と出て、終了コードは 1 である
+  - id: AC-0007-06
+    requirement: REQ-0007-03
+    given: >-
+      PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返し、ps -a -q --filter … には何も返さない
+    when: >-
+      koya ls -a を実行する
+    then: >-
+      偽の podman に出される ps は ps -a -q --filter label=koya.managed=true で（label=koya.workdir= の絞り込みは付かない）、container inspect は出されない。
+      標準出力には何も出ず、標準エラーに「koya のコンテナはありません」と改行が出て、終了コードは 0 である
+  - id: AC-0007-07
+    requirement: REQ-0007-04
+    given: >-
+      作業ディレクトリは <W> である。PATH に偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」「c2」の 2 行を返し、
+      container inspect には次の 2 行を返す（<TAB> はタブ文字）。
+      「/koya-python-myapp-3fa2b91c<TAB>python<TAB><W><TAB>exited<TAB>h1<TAB>」、「/koya-node-myapp-3fa2b91c<TAB>node<TAB><W><TAB>running<TAB>h2<TAB>gpu」。
+      exec koya-node-myapp-3fa2b91c sh -c … には「main<TAB>1」「work<TAB>0」の 2 行を返す
+    when: >-
+      koya ls を実行する
+    then: |
+      exec は koya-node-myapp-3fa2b91c に対してだけ 1 回出される。標準出力はちょうど次の 3 行である（各行の末尾に改行。列の間は半角の空白）。
+      PROFILE  STATUS   SESSIONS    NAME
+      node     running  main*,work  koya-node-myapp-3fa2b91c
+      python   exited   -           koya-python-myapp-3fa2b91c
+      終了コードは 0 である
+  - id: AC-0007-08
+    requirement: REQ-0007-04
+    given: >-
+      PATH に偽の podman があり、info には「false」と改行を返す。ps -a -q --filter label=koya.managed=true には「i1」「i2」「i3」の 3 行を返し、
+      container inspect には次の 3 行を返す（<TAB> はタブ文字）。
+      「/koya-web-b-22222222<TAB>web<TAB>/src/b<TAB>running<TAB>h<TAB>」、「/koya-node-a-11111111<TAB>node<TAB>/src/a<TAB>exited<TAB>h<TAB>」、「/koya-base-a-11111111<TAB>base<TAB>/src/a<TAB>created<TAB>h<TAB>」。
+      exec koya-web-b-22222222 sh -c … は何も出力せずに終了コード 1 で終わる
+    when: >-
+      koya ls -a を実行する
+    then: |
+      標準出力はちょうど次の 4 行である（各行の末尾に改行。作業ディレクトリの昇順、同じならプロファイルの昇順）。
+      PROFILE  STATUS   SESSIONS  WORKDIR  NAME
+      base     created  -         /src/a   koya-base-a-11111111
+      node     exited   -         /src/a   koya-node-a-11111111
+      web      running  -         /src/b   koya-web-b-22222222
+      exec の失敗はエラーにならず、終了コードは 0 である
+  - id: AC-0007-09
+    requirement: REQ-0007-05
+    given: >-
+      作業ディレクトリは <W> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」を返し、
+      container inspect には「koya-claude-w-12345678<TAB>claude<TAB><W><TAB>running<TAB>h<TAB>」を返す。
+      exec koya-claude-w-12345678 sh -c … には、次の 5 行を返す。「  claude<TAB>2  」、「broken-line」、「<TAB>1」、「shell<TAB>0」、「x y<TAB>0」
+    when: >-
+      koya ls を実行する
+    then: |
+      偽の podman に出される exec の引数は、exec、koya-claude-w-12345678、sh、-c、command -v tmux >/dev/null 2>&1 && tmux ls -F '#{session_name}<TAB>#{session_attached}' 2>/dev/null の 5 つ（最後は 1 つの引数）である。
+      「broken-line」はタブが無いので捨てられ、「<TAB>1」は前後の空白（タブを含む）を除くと「1」になりタブが無いので捨てられる。標準出力はちょうど次の 2 行である（各行の末尾に改行）。
+      PROFILE  STATUS   SESSIONS           NAME
+      claude   running  claude*,shell,x y  koya-claude-w-12345678
+  - id: AC-0007-11
+    requirement: REQ-0007-06
+    given: >-
+      PATH に偽の podman がある
+    when: >-
+      koya ls -h、koya stop -h、koya rm -h を実行する。また、koya ls -x、koya stop -x、koya rm -x を実行する
+    then: |
+      koya ls -h は、標準出力にちょうど次の 5 行（各行の末尾に改行。2 行目は空行）が出て、終了コードは 0 である。
+        使い方: koya ls [-a] [--linux | --win]
+
+          -a        全ディレクトリのコンテナを表示する
+          --linux   Linux コンテナを表示する（既定）
+          --win     Windows コンテナを表示する
+      koya stop -h は、標準出力にちょうど次の 1 行（末尾に改行）が出て、終了コードは 0 である。
+        使い方: koya stop [--linux | --win] [プロファイル...]
+      koya rm -h は、標準出力にちょうど次の 5 行（各行の末尾に改行。2 行目は空行）が出て、終了コードは 0 である。
+        使い方: koya rm [-f] [--linux | --win] [プロファイル...]
+
+          -f        起動中でも削除する
+          --linux   Linux コンテナを対象にする（既定）
+          --win     Windows コンテナを対象にする
+      koya ls -x は、標準エラーに「koya: flag provided but not defined: -x」、空行、koya ls の使い方が出て、終了コードは 1 である。
+      koya stop -x は、標準エラーに「koya: flag provided but not defined: -x」、空行、koya stop の使い方が出て、終了コードは 1 である。
+      koya rm -x は、標準エラーに「koya: flag provided but not defined: -x」、空行、koya rm の使い方が出て、終了コードは 1 である。
+      どれもエンジンには何も出さない
+  - id: AC-0007-12
+    requirement: REQ-0007-06
+    given: >-
+      作業ディレクトリはホームディレクトリそのもの <H> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。
+      ps -a -q --filter … には「c1」を返し、container inspect には「koya-web-h-aaaaaaaa<TAB>web<TAB><H><TAB>exited<TAB>h<TAB>」を返す
+    when: >-
+      koya rm を実行する
+    then: >-
+      作業ディレクトリの検査のエラーにならず、偽の podman に ps -a -q --filter label=koya.managed=true --filter label=koya.workdir=<H> が出され、rm -f koya-web-h-aaaaaaaa が出され、
+      標準エラーに「削除しました: web (koya-web-h-aaaaaaaa)」と改行が出て、終了コードは 0 である
+  - id: AC-0007-13
+    requirement: REQ-0007-07
+    given: >-
+      PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返し、ps -a -q --filter … には何も返さない
+    when: >-
+      koya stop を実行する。また、koya rm -f を実行する
+    then: >-
+      どちらも、標準エラーに「koya: このディレクトリのコンテナはありません」と出て、終了コードは 1 である。stop・rm は出されない
+  - id: AC-0007-14
+    requirement: REQ-0007-07
+    given: >-
+      作業ディレクトリは <W> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」「c2」を返し、
+      container inspect には「koya-web-w-11111111<TAB>web<TAB><W><TAB>running<TAB>h<TAB>」と「koya-web-w-11111111-tmp4242<TAB>web<TAB><W><TAB>running<TAB>h<TAB>」の 2 行を返す。
+      stop は成功する
+    when: >-
+      koya stop web db を実行する。また、koya stop web を実行する
+    then: >-
+      1 つ目は、db のコンテナが無いので、stop を 1 つも出さずに、標準エラーに「koya: このディレクトリに db のコンテナはありません」と出て、終了コードは 1 である。
+      2 つ目は、使い捨ての隔離環境を含む 2 つに stop -t 2 <名前> を 1 回ずつ出し、標準エラーに「停止しました: web (koya-web-w-11111111)」と
+      「停止しました: web (koya-web-w-11111111-tmp4242)」の 2 行が出て（作業ディレクトリもプロファイルも同じものどうしなので、順は問わない）、終了コードは 0 である
+  - id: AC-0007-15
+    requirement: REQ-0007-07
+    given: >-
+      作業ディレクトリは <W> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」を返し、
+      container inspect には「koya-web-w-11111111<TAB>web<TAB><W><TAB>exited<TAB>h<TAB>」を返す。
+      rm -f は 1 回目は成功し、2 回目は標準エラーに「no such container」と出して終了コード 1 で終わる。volume ls は何も返さない
+    when: >-
+      koya rm web web を実行する
+    then: >-
+      同じコンテナに rm -f koya-web-w-11111111 を 2 回出す。1 回目の後に標準エラーに「削除しました: web (koya-web-w-11111111)」が出て、
+      2 回目の失敗で「koya: podman rm: no such container」と出て、終了コードは 1 である
+  - id: AC-0007-16
+    requirement: REQ-0007-08
+    given: >-
+      作業ディレクトリは <W> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」「c2」「c3」を返し、
+      container inspect には、プロファイル a・b・c、名前 koya-a-w-1・koya-b-w-1・koya-c-w-1 の 3 つを返し、状態は a が exited、b と c が running である。
+      stop -t 2 koya-b-w-1 は標準エラーに「timeout」と出して終了コード 1 で終わる
+    when: >-
+      koya stop を実行する
+    then: >-
+      a には stop を出さず、b に stop -t 2 koya-b-w-1 を出して失敗し、c には stop を出さない。
+      標準エラーには「停止しました」の行は出ず、「koya: podman stop: timeout」と出て、終了コードは 1 である
+  - id: AC-0007-17
+    requirement: REQ-0007-08
+    given: >-
+      作業ディレクトリは <W> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」を返し、
+      container inspect には「koya-web-w-11111111<TAB>web<TAB><W><TAB>exited<TAB>h<TAB>」を返す
+    when: >-
+      koya stop を実行する
+    then: >-
+      stop は出されず、標準出力にも標準エラーにも何も出ず、終了コードは 0 である
+  - id: AC-0007-18
+    requirement: REQ-0007-09
+    given: >-
+      Linux の koya である。PATH に、渡された引数を記録する偽の podman がある
+    when: >-
+      koya ls --win、koya stop --win、koya rm -f --win base をそれぞれ実行する
+    then: >-
+      どれも偽の podman には何も出さず、標準エラーに「koya: --win（Windows コンテナ）は Windows 版の koya でだけ使えます（WSL の中の koya からは使えません）」と出て、終了コードは 1 である
+  - id: AC-0007-19
+    requirement: REQ-0007-09
+    given: >-
+      Windows の koya で、Windows コンテナ用のエンジン（実行ファイル <ProgramFiles>\koya\docker-29.9.3\docker.exe、先頭に付ける引数 -H npipe:////./pipe/koya_docker）を、渡された引数を記録し、ps には何も返さない偽物に差し替える（一覧を取る処理の単体の検査）
+    when: >-
+      作業ディレクトリ D:\src\my app で絞った一覧を取る
+    then: >-
+      エンジンに出す引数は、-H、npipe:////./pipe/koya_docker、ps、-a、-q、--filter、label=koya.managed=true、--filter、label=koya.workdir=D:\src\my app である（パスは変換せず、1 つの引数のまま）。container inspect は出さない
+  - id: AC-0007-20
+    requirement: REQ-0007-10
+    given: >-
+      作業ディレクトリは <W> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」「c2」「c3」を返し、
+      container inspect には、プロファイル a（running）・b（exited）・c（running）の 3 つ（名前 koya-a-w-1・koya-b-w-1・koya-c-w-1）を返す
+    when: >-
+      koya rm を実行する。また、koya rm a a を実行する
+    then: >-
+      1 つ目は、rm を 1 つも出さずに、標準エラーに「koya: 起動中のコンテナがあります: a, c（koya stop で止めるか、-f を付けてください）」と出て、終了コードは 1 である。
+      2 つ目は、rm を出さずに「koya: 起動中のコンテナがあります: a, a（koya stop で止めるか、-f を付けてください）」と出て、終了コードは 1 である
+  - id: AC-0007-21
+    requirement: REQ-0007-11
+    given: >-
+      作業ディレクトリは <W> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」「c2」を返し、
+      container inspect には、プロファイル a（running。名前 koya-a-w-1）・b（exited。名前 koya-b-w-1）の 2 つを返す。
+      volume ls -q --filter name=koya-a-w-1-unc には「koya-a-w-1-unc」「koya-a-w-1-unc-0」「koya-a-w-1-uncx」「koya-a-w-1-unc-1」の 4 行を返し、
+      volume ls -q --filter name=koya-b-w-1-unc では終了コード 1 で終わる。rm -f と volume rm -f は成功する。
+      環境変数 HOME は <H> で、永続ホームの既定の置き場所のディレクトリ <H>/.local/share/koya/home/a と、パッケージのキャッシュの既定の置き場所のディレクトリ <H>/.cache/koya/pkg-cache/a をあらかじめ作っておく
+    when: >-
+      koya rm -f を実行する
+    then: |
+      偽の podman に、次のコマンドがこの順に出される（rootless の判定の info と一覧の ps・container inspect を除く）。
+        rm -f koya-a-w-1
+        volume ls -q --filter name=koya-a-w-1-unc
+        volume rm -f koya-a-w-1-unc
+        volume rm -f koya-a-w-1-unc-0
+        volume rm -f koya-a-w-1-unc-1
+        rm -f koya-b-w-1
+        volume ls -q --filter name=koya-b-w-1-unc
+      koya-a-w-1-uncx は消さない。標準エラーに「削除しました: a (koya-a-w-1)」と「削除しました: b (koya-b-w-1)」がこの順に出て、終了コードは 0 である。
+      <H>/.local/share/koya/home/a と <H>/.cache/koya/pkg-cache/a は、どちらも残っている
+  - id: AC-0007-22
+    requirement: REQ-0007-11
+    given: >-
+      作業ディレクトリは <W> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」「c2」を返し、
+      container inspect には、プロファイル a（exited。名前 koya-a-w-1）・b（exited。名前 koya-b-w-1）の 2 つを返す。
+      volume ls -q --filter name=koya-a-w-1-unc には「koya-a-w-1-unc」を返し、volume rm -f koya-a-w-1-unc は標準エラーに「volume in use」と出して終了コード 1 で終わる
+    when: >-
+      koya rm を実行する
+    then: >-
+      rm -f koya-a-w-1 と volume rm -f koya-a-w-1-unc が出された後、rm -f koya-b-w-1 は出されない。
+      標準エラーに「削除しました」の行は出ず、「koya: ボリューム koya-a-w-1-unc を消せません: podman volume: volume in use」と出て、終了コードは 1 である
+  - id: AC-0007-23
+    requirement: REQ-0007-11
+    given: >-
+      Windows の koya で、Windows コンテナ用のエンジンを、渡された引数を記録する偽物に差し替える（削除する処理の単体の検査）
+    when: >-
+      コンテナ koya-base-myapp-0123abcd を消す
+    then: >-
+      エンジンに出すのは -H npipe:////./pipe/koya_docker rm -f koya-base-myapp-0123abcd だけで、volume ls は出さない
+  - id: AC-0007-24
+    requirement: REQ-0007-08
+    given: >-
+      作業ディレクトリは <W> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」を返し、
+      container inspect には「koya-web-w-11111111<TAB>web<TAB><W><TAB>running<TAB>h<TAB>」を返す。stop は何度呼ばれても成功する
+    when: >-
+      koya stop web web を実行する
+    then: >-
+      container inspect は 1 回だけ出され（操作の途中で読み直さない）、stop -t 2 koya-web-w-11111111 が 2 回出される。
+      標準エラーに「停止しました: web (koya-web-w-11111111)」が 2 回出て、終了コードは 0 である
+  - id: AC-0007-25
+    requirement: REQ-0007-01
+    given: >-
+      Linux の koya である。作業ディレクトリは、koya を動かす前に消したディレクトリである。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す
+    when: >-
+      koya ls を実行する。また、koya ls -a を実行する（ps -a -q --filter … には何も返さない）
+    then: >-
+      1 つ目は、ps を出さずに、標準エラーに「koya: getwd: no such file or directory」と出て、終了コードは 1 である。
+      2 つ目は、作業ディレクトリを決めないので、ps -a -q --filter label=koya.managed=true が出され、標準エラーに「koya のコンテナはありません」と出て、終了コードは 0 である
+  - id: AC-0007-26
+    requirement: REQ-0007-06
+    given: >-
+      Linux の koya である。作業ディレクトリは、koya を動かす前に消したディレクトリである。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す
+    when: >-
+      koya stop を実行する。また、koya rm -f web を実行する
+    then: >-
+      どちらも、ps も stop・rm も出さずに、標準エラーに「koya: getwd: no such file or directory」と出て、終了コードは 1 である
+  - id: AC-0007-27
+    requirement: REQ-0007-06
+    given: >-
+      Linux の koya である。PATH に podman・docker・nerdctl のどれも無く、環境変数 KOYA_RUNTIME は空である
+    when: >-
+      koya ls --win --linux、koya stop --win --linux web、koya rm -f --win --linux web をそれぞれ実行する
+    then: >-
+      どれも、エンジンのエラーや --win を Linux で使ったエラーより先に確かめるので、標準エラーに「koya: --win と --linux は同時に指定できません」と出て、終了コードは 1 である
+  - id: AC-0007-28
+    requirement: REQ-0007-02
+    given: >-
+      PATH に偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」を返し、container inspect では標準エラーに「no such object: c1」と出して終了コード 125 で終わる
+    when: >-
+      koya ls を実行する。また、koya stop を実行する
+    then: >-
+      どちらも、標準エラーに「koya: podman container: no such object: c1」と出て、終了コードは 1 である（koya stop は stop を出さない）
+  - id: AC-0007-29
+    requirement: REQ-0007-06
+    given: >-
+      作業ディレクトリはホームディレクトリそのもの <H> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。
+      ps -a -q --filter … には「c1」を返し、container inspect には「koya-web-h-aaaaaaaa<TAB>web<TAB><H><TAB>running<TAB>h<TAB>」を返す。stop は成功する
+    when: >-
+      koya stop を実行する
+    then: >-
+      作業ディレクトリの検査のエラーにならず、偽の podman に ps -a -q --filter label=koya.managed=true --filter label=koya.workdir=<H> と stop -t 2 koya-web-h-aaaaaaaa が出され、
+      標準エラーに「停止しました: web (koya-web-h-aaaaaaaa)」と改行が出て、終了コードは 0 である
+  - id: AC-0007-30
+    requirement: REQ-0007-07
+    given: >-
+      作業ディレクトリは <W> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」を返し、
+      container inspect には「koya-web-w-11111111<TAB>web<TAB><W><TAB>exited<TAB>h<TAB>」を返す
+    when: >-
+      koya rm db1 web db2 を実行する。また、koya stop db2 db1 を実行する
+    then: >-
+      1 つ目は、rm を 1 つも出さずに、標準エラーにちょうど 1 行「koya: このディレクトリに db1 のコンテナはありません」と出て（db2 の行は出ない）、終了コードは 1 である。
+      2 つ目は、stop を 1 つも出さずに、標準エラーにちょうど 1 行「koya: このディレクトリに db2 のコンテナはありません」と出て、終了コードは 1 である
+  - id: AC-0007-31
+    requirement: REQ-0007-09
+    given: >-
+      停止する処理をプロセスの中で動かす単体の検査で、エンジンを、Windows コンテナ用のエンジン（偽物。実行ファイル <ProgramFiles>\koya\docker-29.9.3\docker.exe、先頭に付ける引数 -H npipe:////./pipe/koya_docker。渡された引数を記録し、成功する）に差し替える（Linux の機械で動かせる）。
+      操作するコンテナは、起動中の koya-base-myapp-0123abcd（プロファイル base）1 つである
+    when: >-
+      操作するコンテナを止める
+    then: >-
+      エンジンに出す引数は、-H、npipe:////./pipe/koya_docker、stop、-t、2、koya-base-myapp-0123abcd だけで、標準エラーに「停止しました: base (koya-base-myapp-0123abcd)」と改行が出る
+  - id: AC-0007-32
+    requirement: REQ-0007-11
+    given: >-
+      作業ディレクトリは <W> である。PATH に、渡された引数を記録する偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」「c2」を返し、
+      container inspect には、プロファイル a（running。名前 koya-a-w-1）・b（exited。名前 koya-b-w-1）の 2 つを返す。
+      rm -f koya-a-w-1 は標準エラーに「device busy」と出して終了コード 1 で終わる
+    when: >-
+      koya rm -f を実行する
+    then: >-
+      偽の podman に出される rm・volume のコマンドは rm -f koya-a-w-1 だけで、volume ls も volume rm も rm -f koya-b-w-1 も出されない。
+      標準エラーに「削除しました」の行は出ず、「koya: podman rm: device busy」と出て、終了コードは 1 である
+  - id: AC-0007-33
+    requirement: REQ-0007-05
+    given: >-
+      作業ディレクトリは <W> である。PATH に偽の podman があり、info には「false」と改行を返す。ps -a -q --filter … には「c1」を返し、
+      container inspect には「koya-claude-w-12345678<TAB>claude<TAB><W><TAB>running<TAB>h<TAB>」を返す。
+      exec koya-claude-w-12345678 sh -c … には、「a<TAB>0」「b<TAB>00」「c<TAB> 0」「d<TAB>1」の 4 行を返す
+    when: >-
+      koya ls を実行する
+    then: |
+      つながっている数の文字列がちょうど 0 のものだけ * が付かない。標準出力はちょうど次の 2 行である（各行の末尾に改行）。
+      PROFILE  STATUS   SESSIONS    NAME
+      claude   running  a,b*,c*,d*  koya-claude-w-12345678

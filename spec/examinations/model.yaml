@@ -1,0 +1,44 @@
+format: sdh/signoff@1
+kind: examination
+bundle: model
+by: 16815485+perorin0418@users.noreply.github.com
+at: "2026-12-15T15:58:44Z"
+tool_version: 0.3.0
+files:
+    - path: spec/contexts/engine/model.yaml
+      blob: 187752c9c225b2c51ac06891871d6092349da703
+    - path: spec/contexts/environment/model.yaml
+      blob: 849f9964348b42f6efbcaf5021b45adf4a9b465b
+    - path: spec/contexts/profile/model.yaml
+      blob: e9cb1da93da12dc489138980985e8c0982341832
+    - path: spec/contexts/update/model.yaml
+      blob: 769cc338f94f9c9f2578558fd801dbf098dcb5e7
+    - path: spec/field.yaml
+      blob: 52a753cf613f1693e78341e71913bb2810ac04a3
+    - path: spec/flows/FLOW-0001.yaml
+      blob: e4e1b30c7de1a75c360881d21d77d3a82c125fde
+    - path: spec/flows/FLOW-0002.yaml
+      blob: 1503513ac8601a16e688c97e4ceb91119e79e551
+    - path: spec/flows/FLOW-0003.yaml
+      blob: ed5c3d572cd9b80aae213bcf8c1412e0c29730e4
+    - path: spec/flows/FLOW-0004.yaml
+      blob: 02589f464863144d14aedd21f7c83a8782b2081d
+    - path: spec/flows/FLOW-0005.yaml
+      blob: cb0be15e3bbd60d92475326b4990d2e61df071e1
+    - path: spec/flows/FLOW-0006.yaml
+      blob: 684bc0f8b8d2e6e568d23bf2f8fe8c3d93a87fef
+    - path: spec/flows/FLOW-0007.yaml
+      blob: f03527ff8eac375519fc6b6c726f6ed601742f9b
+    - path: spec/flows/FLOW-0008.yaml
+      blob: e97a58614a17a688c04e83cabafa8b17ff008069
+    - path: spec/flows/FLOW-0009.yaml
+      blob: b8251a8b3eaf0af530d2066fb4bb4f7812bff548
+    - path: spec/flows/FLOW-0010.yaml
+      blob: ca52a2a59975c0c044b824de4022962b6ef2cc7e
+    - path: spec/strategic/context-map.yaml
+      blob: 7326d26bb173279fe9f8a1c2ed4d2310543129f1
+    - path: spec/strategic/glossary.yaml
+      blob: 2ca6c76ca01bd09b0d4d98510d9cbc399e4790f7
+round: 2
+epoch: 0
+via: feature

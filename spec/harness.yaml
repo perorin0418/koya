@@ -1,2 +1,10 @@
 format: sdh/harness@1
 min_tool_version: 0.1.0
+review:
+  # 一人で通す条件。人が決めた：koya は自作のツールで、作業する人が一人だけなので、
+  # 戦術設計・機能仕様・実装と検証・変更要求を、すべて書いた本人の審査で進める。
+  solo:
+    stages: [model, feature, verify, change]
+    trusted: [16815485+perorin0418@users.noreply.github.com]
+    max_contexts: 4            # 戦術設計は engine・environment・profile・update の 4 つにまたがる
+    max_rounds: 3

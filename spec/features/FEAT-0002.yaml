@@ -1,0 +1,382 @@
+format: sdh/feature@1
+id: FEAT-0002
+title: 設定ファイル（~/.config/koya/config の場所・読み方・各キー・既定値・エラー）
+requirements:
+  - id: REQ-0002-01
+    ears: >-
+      koya run を実行したとき、システムは設定ファイルを 1 回だけ読まなければならない。koya run 以外のすべて（attach・ls・list・container・image・stop・rm・profiles・build・self-update・win・version・help のほか、引数なし・--version・-h・--help・知らないサブコマンドを含む）は、設定ファイルを読んではならない（設定ファイルに誤りがあっても、それらは設定ファイルによるエラーにならない）。
+      読むのは、koya run の進め方（environment の POL-0003。FEAT-0004 で書く）の (2) で、オプションの組み合わせの検査・作業ディレクトリの検査・--win と --linux の検査・プロファイルの決定を終えたらすぐ、ホストのユーザーを決めることとエンジンを探すことに先立って行う。
+      設定ファイルのパスは、設定ディレクトリと config を Go の filepath.Join でつないだもの（重なった区切りや末尾の区切りは整えられる）とし、設定ディレクトリは次の順に決める。
+      (1) 環境変数 XDG_CONFIG_HOME が空でなければ <XDG_CONFIG_HOME>/koya（相対パスでも確かめずにそのまま使い、今のディレクトリから見たパスになる）。
+      (2) 空で、Windows の koya なら、環境変数 APPDATA が空でなければ <APPDATA>\koya（Go の os.UserConfigDir）。
+      (3) それ以外（Linux・macOS の koya、または Windows で APPDATA も空のとき）は、ホームディレクトリ（Go の os.UserHomeDir。Linux・macOS は環境変数 HOME、Windows は環境変数 USERPROFILE）が空でなければ <ホーム>/.config/koya（macOS も ~/Library ではなく ~/.config/koya）。
+      (4) ホームディレクトリも空なら、設定ディレクトリは空とし、設定ファイルのパスは config（今のディレクトリの config）とする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。設定ファイルの値を使うのは koya run だけ（永続ホーム・GPU・パッケージのキャッシュ）なので、ほかのサブコマンドは読まない
+    touches:
+      context: environment
+      elements: [POL-0014, POL-0003]
+  - id: REQ-0002-02
+    ears: >-
+      設定ファイルを開くとき、システムは次のとおりにしなければならない。
+      (1) ファイルが無い（開くときのエラーが Go の os.IsNotExist に当たる。途中のディレクトリが無いときを含む）なら、エラーにせず、すべてのキーを既定の値（REQ-0002-07）にする。
+      (2) それ以外の理由で開けないなら、エラー「<Go の os.Open のエラーの文>」で終わる（例：「open <パス>: permission denied」。途中にディレクトリでないファイルがあれば「open <パス>: not a directory」）。
+      (3) 開けたが読む途中で失敗したら、それまでの行に誤りが無ければ、エラー「<Go の bufio.Scanner のエラーの文>」で終わる（パスも行番号も付かない）。
+      例として、Linux・macOS の koya で設定ファイルがディレクトリなら「read <パス>: is a directory」になる。
+      1 行が長すぎるとき（行末の \n、\r\n なら 2 バイトを含めて 65536 バイトを超える行、または改行で終わらない最後の行で 65536 バイト以上のもの）は「bufio.Scanner: token too long」になる。
+      <パス> は REQ-0002-01 で決めたパス。エラーは REQ-0001-06 のとおり「koya: <エラーの文>」として標準エラーに出て、終了コード 1 になる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。設定ファイルは書かなくても使えるようにするため、無いことはエラーにしない
+    touches:
+      context: environment
+      elements: [POL-0014]
+  - id: REQ-0002-03
+    ears: >-
+      設定ファイルを読むとき、システムは、ファイルを改行（\n）で行に分け、行末の \r を 1 つ取り除き、1 行目を 1 として数えた行番号を付けて、上の行から順に次のとおり読まなければならない（行番号は、空の行・コメントだけの行も数える）。
+      (1) 行に # があれば、最初の # とそれより右をすべて捨てる（値の中の # も区切りになる。引用符で囲んでも区切りになる）。
+      (2) 残りの左右の空白（Go の strings.TrimSpace。unicode.IsSpace が真になる文字）を取り除き、空になれば、その行を飛ばす。
+      (3) 行に = が無ければ、エラー「<パス>:<行番号>: 「キー = 値」の形で書いてください」で終わる。
+      (4) 最初の = でキーと値に分け、キーと値のそれぞれの左右の空白を (2) と同じ規則で取り除く。値は空でもよく、値の中の 2 つ目以降の = は値の一部として残す。
+      (5) キーに応じて REQ-0002-04 のとおり値を受け取る。
+      エラーになったら、その行で読むのをやめ、それより下の行は読まない（koya run はそのエラーで終わる）。
+      <パス> は REQ-0002-01 で決めたパス
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。外部のライブラリなしで読めるようにするため
+    touches:
+      context: environment
+      elements: [POL-0014]
+  - id: REQ-0002-04
+    ears: >-
+      設定ファイルの 1 行のキーと値を受け取るとき、システムは、キーごとに次のとおりにしなければならない（キーも値も、大文字と小文字を区別する）。
+      (1) home.linux.dir と、その旧名の home.dir：永続ホームの置き場所（Linux コンテナ用）として、値を REQ-0002-05 で展開したものにする。
+      ただし、この 2 つのうち、それまでの行で受け取ったものと違う方のキーが出てきたら、エラー「<パス>:<行番号>: <それまでの行で受け取ったキー> と <この行のキー> は同じ設定です。home.linux.dir だけを書いてください」で終わる（同じキーを繰り返すのはエラーにしない）。
+      (2) home.win.dir：永続ホームの置き場所（Windows コンテナ用）として、値を REQ-0002-05 で展開したものにする。
+      (3) home.enable：オプション（--home・--no-home）を付けないときに設定ファイルで永続ホームを使うと決めるプロファイルの並びとして、値を , で分け、それぞれの左右の空白を REQ-0002-03 の (2) と同じ規則で取り除き、空でないものを書いた順に並べたものにする。それまでの行の home.enable の並びは捨てて置き換える。
+      並びにちょうど all があれば、すべてのプロファイルで使うと決める。それ以外は、プロファイルの名前とちょうど同じもの（大文字と小文字を区別する）だけで使うと決める。
+      並びに無いプロファイルは、ここでは使わないと決まらず、次の候補であるプロファイルが決める既定（イメージの目印 koya.home が true なら使う）へ進む（設定ファイルの並びとプロファイルが決める既定のどちらかが使うとすれば使う。決め方の全体は FEAT-0004）。
+      (4) home.scope：永続ホームの単位（shared・project）として受け取る。値が shared か project でなければ、エラー「<パス>:<行番号>: home.scope は shared か project です」で終わる。永続ホームの単位が shared なら永続ホームをプロファイルごとに 1 つ（全プロジェクトで共有）、project ならコンテナごと（プロジェクトごと）に分ける。
+      (5) gpu：値が auto・on・off のどれでもなければ、エラー「<パス>:<行番号>: gpu は auto・on・off のどれかです」で終わる。auto は GPU があれば使う、on は必ず使う、off は使わない。
+      (6) pkg-cache：値が on か off でなければ、エラー「<パス>:<行番号>: pkg-cache は on か off です」で終わる。on はプロファイルごとのパッケージのキャッシュを使う、off は使わない。
+      (7) pkg-cache.linux.dir：パッケージのキャッシュの置き場所（Linux コンテナ用。この下にプロファイルごとのディレクトリを作る）として、値を REQ-0002-05 で展開したものにする。
+      (8) それ以外のキー（空のキーを含む）：エラー「<パス>:<行番号>: 不明なキー <キー>」で終わる。<キー> は REQ-0001-03 と同じ Go の strconv.Quote の規則で二重引用符で囲む（空なら ""、先頭に UTF-8 の BOM があれば "\ufeff…" の形になる）。
+      同じキーを何度も書いたら、いちばん下の行の値を使う。
+      永続ホーム・GPU・パッケージのキャッシュを実際に使うかどうかの決め方（オプションとの組み合わせとプロファイルの既定）は、FEAT-0004（koya run）と FEAT-0008（GPU）で書く
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。home.dir は旧名で、Windows コンテナ用の home.win.dir を足したときに home.linux.dir へ名前を変えた。両方を書くとどちらが効くかが分かりにくいので、エラーにする
+    touches:
+      context: environment
+      elements: [POL-0014]
+  - id: REQ-0002-05
+    ears: >-
+      home.linux.dir・home.dir・home.win.dir・pkg-cache.linux.dir の値を受け取るとき、システムは、値がちょうど ~ か、~/ で始まり、かつホームディレクトリ（Go の os.UserHomeDir）が空でなければ、
+      ホームディレクトリと、値の先頭の ~ を除いた残りを Go の filepath.Join でつないだもの（~ と ~/ はホームディレクトリそのもの。重なった区切り・末尾の区切り・. と .. は整えられる）にしなければならない。
+      それ以外（~user/… や、Windows の ~\… や、ホームディレクトリが空のとき）は、値を書いたまま（相対パスも今のディレクトリから見たパスとして）使わなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [POL-0014]
+  - id: REQ-0002-06
+    ears: >-
+      永続ホームの置き場所を Linux コンテナと Windows コンテナで分けて求めるとき、システムは次のとおりにしなければならない。
+      (1) Linux コンテナは、永続ホームの置き場所（Linux コンテナ用）の値をそのまま使う。
+      (2) Windows コンテナは、永続ホームの置き場所（Windows コンテナ用）が空でなければそれ、空なら、永続ホームの置き場所（Linux コンテナ用）が空でなければ、それを Go の filepath.Clean で整えたもの（末尾の区切りは取れる）に -win を付けたもの、それも空なら空とする。
+      永続ホームを使うときに、求めた置き場所が空なら、システムはエラー「永続ホームの置き場所が決められません（設定ファイルに <キー> を書いてください）」で終わらなければならない。<キー> は Linux コンテナなら home.linux.dir、Windows コンテナなら home.win.dir。
+      パッケージのキャッシュを使うとき（Linux コンテナでだけ使う。environment の INV-0020）に、パッケージのキャッシュの置き場所が空なら、システムはエラー「パッケージのキャッシュの置き場所が決められません（設定ファイルに pkg-cache.linux.dir を書くか、--no-pkg-cache を付けてください）」で終わらなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows コンテナの永続ホームは中身の形式が違うため、Linux コンテナ用と混ぜない
+    touches:
+      context: environment
+      elements: [POL-0014, POL-0003, INV-0020]
+  - id: REQ-0002-07
+    ears: >-
+      設定ファイルが無いとき、または設定ファイルにキーを書いていないとき、システムは、キーごとに次の既定の値を使わなければならない。
+      home.enable は空の並び（どのプロファイルも、設定ファイルでは使うと決めず、プロファイルが決める既定へ進む）。home.scope は shared。gpu は auto。pkg-cache は on。home.win.dir は空（REQ-0002-06 のとおり永続ホームの置き場所（Linux コンテナ用）に -win を付けたものを使う）。
+      home.linux.dir（home.dir）は次の順に決める。(1) 環境変数 XDG_DATA_HOME が空でなければ <XDG_DATA_HOME>/koya/home（相対パスでも確かめない）。
+      (2) 空で、Windows の koya なら、環境変数 LOCALAPPDATA が空でなければ <LOCALAPPDATA>\koya\home。
+      (3) それ以外は、ホームディレクトリ（Go の os.UserHomeDir）が空でなければ <ホーム>/.local/share/koya/home（macOS も同じ）。(4) ホームディレクトリも空なら空。
+      pkg-cache.linux.dir は、Go の os.UserCacheDir が返すディレクトリの下の koya/pkg-cache とする。os.UserCacheDir は、Linux など（macOS・Windows 以外）では環境変数 XDG_CACHE_HOME が空でなければそれ（絶対パスでなければ失敗）、空なら環境変数 HOME が空でなければ <HOME>/.cache（HOME も空なら失敗）、
+      macOS では HOME が空でなければ <HOME>/Library/Caches（空なら失敗）、Windows では環境変数 LOCALAPPDATA が空でなければそれ（空なら失敗。XDG_CACHE_HOME は見ない）を返す。失敗したときは、pkg-cache.linux.dir の既定の値は空とする。
+      ここでつなぐのは、どれも Go の filepath.Join とする。
+      home.linux.dir・home.dir・home.win.dir・pkg-cache.linux.dir・home.enable の値を空にして書いたとき（例：home.linux.dir =）は、既定の値を使わず、そのキーの値を空にしなければならない（home.scope・gpu・pkg-cache の値を空にして書いたときは、REQ-0002-04 のとおりエラーになる）。
+      home.linux.dir・home.dir を空にすると永続ホームの置き場所（Linux コンテナ用）は空に、永続ホームの置き場所（Linux コンテナ用）に -win を付けて求める永続ホームの置き場所（Windows コンテナ用）も（home.win.dir が空なら）空になり、REQ-0002-06 のエラーになる。
+      pkg-cache.linux.dir を空にすると、パッケージのキャッシュを使うときに REQ-0002-06 のエラーになる。
+      home.win.dir を空にすると、書いていないのと同じになる。home.enable を空にすると、それまでの行の並びを捨てて空の並びになる（どのプロファイルも、設定ファイルでは使うと決めない）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [POL-0014]
+acceptance:
+  - id: AC-0002-01
+    requirement: REQ-0002-01
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。環境変数 KOYA_NO_UPDATE_CHECK は 1、KOYA_RUNTIME と KOYA_PROFILE は空である。
+      PATH に、呼ばれたら渡された引数を記録する偽の podman がある。
+      環境変数 XDG_CONFIG_HOME がディレクトリ <X> で、<X>/koya/config に「gpu = maybe」の 1 行がある
+    when: >-
+      koya run --no-gpu base -- true を実行する
+    then: >-
+      標準エラーに「koya: <X>/koya/config:1: gpu は auto・on・off のどれかです」と改行が出て、終了コードは 1 である。
+      偽の podman は一度も呼ばれない（エンジンを探すより先に設定ファイルを読む）
+  - id: AC-0002-02
+    requirement: REQ-0002-01
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。環境変数 KOYA_NO_UPDATE_CHECK は 1、KOYA_RUNTIME と KOYA_PROFILE は空、XDG_CONFIG_HOME は空である。
+      PATH に偽の podman がある。Linux の koya である。
+      (a) 環境変数 HOME がディレクトリ <H> で、<H>/.config/koya/config に「gpu = maybe」の 1 行がある。
+      (b) 環境変数 HOME が空で、作業ディレクトリにファイル config があり、「gpu = maybe」の 1 行がある
+    when: >-
+      (a)・(b) のそれぞれで koya run --no-gpu base -- true を実行する
+    then: >-
+      (a) は標準エラーに「koya: <H>/.config/koya/config:1: gpu は auto・on・off のどれかです」と出て、終了コードは 1 である。
+      (b) は「koya: config:1: gpu は auto・on・off のどれかです」と出て、終了コードは 1 である
+  - id: AC-0002-03
+    requirement: REQ-0002-01
+    given: >-
+      設定ディレクトリを求める処理を、OS を外から渡せる単体の検査で、OS を Windows として（パスの区切りは \）確かめる。環境変数 XDG_CONFIG_HOME は空である
+    when: >-
+      (a) APPDATA が C:\Users\me\AppData\Roaming のとき、(b) APPDATA が空で USERPROFILE が C:\Users\me のとき、(c) APPDATA と USERPROFILE がどちらも空のときに、設定ファイルのパスを求める。
+      また、(d) XDG_CONFIG_HOME が D:\cfg のときに求める
+    then: >-
+      (a) は C:\Users\me\AppData\Roaming\koya\config、(b) は C:\Users\me\.config\koya\config、(c) は config、(d) は D:\cfg\koya\config である
+  - id: AC-0002-04
+    requirement: REQ-0002-01
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。環境変数 KOYA_NO_UPDATE_CHECK は 1 である。
+      PATH に、ps には何も返さずに成功し、profiles 用のコマンドにも何も返さずに成功する偽の podman がある。
+      環境変数 XDG_CONFIG_HOME がディレクトリ <X> で、<X>/koya/config に「foo」の 1 行がある
+    when: >-
+      koya ls、koya profiles、koya version、koya（引数なし）、koya --help、koya foo をそれぞれ実行する
+    then: >-
+      どれも、標準エラーに「<X>/koya/config」を含む行は出ず、設定ファイルの誤りによるエラーにならない。
+      koya version は終了コード 0 で「koya <版>」を出す。koya（引数なし）と koya --help は終了コード 0 で全体の使い方を出す。
+      koya foo は、標準エラーに「koya: "foo" というコマンドはありません（koya help で一覧を表示）」だけが出て、終了コードは 1 である
+  - id: AC-0002-05
+    requirement: REQ-0002-02
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。環境変数 KOYA_NO_UPDATE_CHECK は 1、KOYA_RUNTIME と KOYA_PROFILE は空である。PATH に偽の podman がある。Linux の koya を root でないユーザーで動かす。XDG_DATA_HOME と XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである。
+      (a) XDG_CONFIG_HOME が <X> で、<X>/koya/config は読む権限の無い（モード 000 の）ファイル。
+      (b) XDG_CONFIG_HOME が <X> で、<X>/koya/config はディレクトリ。
+      (c) XDG_CONFIG_HOME がふつうのファイル <F>。
+      (d) XDG_CONFIG_HOME が <X> で、<X>/koya/config の 1 行目が「a」を 70000 個並べた行。
+      (e) XDG_CONFIG_HOME が <X> で、<X>/koya/config の 1 行目が「foo」、2 行目が「a」を 70000 個並べた行。
+      (f) XDG_CONFIG_HOME が <X> で、<X>/koya は無い
+    when: >-
+      (a)〜(f) のそれぞれで koya run --no-gpu base -- true を実行する
+    then: >-
+      標準エラーと終了コードは次のとおりである。
+      (a)「koya: open <X>/koya/config: permission denied」、1。
+      (b)「koya: read <X>/koya/config: is a directory」、1。
+      (c)「koya: open <F>/koya/config: not a directory」、1。
+      (d)「koya: bufio.Scanner: token too long」、1。
+      (e)「koya: <X>/koya/config:1: 「キー = 値」の形で書いてください」、1（上の行の誤りが先に出る）。
+      (f) 設定ファイルによるエラーにならず、既定の値で進む（偽の podman が呼ばれる）
+  - id: AC-0002-06
+    requirement: REQ-0002-03
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。環境変数 KOYA_NO_UPDATE_CHECK は 1、KOYA_RUNTIME と KOYA_PROFILE は空である。
+      PATH に、渡された引数を記録し、container inspect にだけ終了コード 1 で失敗し、ほかのコマンドには何も出さずに終了コード 0 で成功する偽の podman がある。
+      環境変数 XDG_DATA_HOME は空のディレクトリ <A>、XDG_CACHE_HOME は空のディレクトリ <C> である（本物の ~/.local・~/.cache に書かない）。
+      XDG_CONFIG_HOME が <X> で、空のディレクトリ <D> がある。<X>/koya/config は、行末が \r\n で、次の 5 行である。
+        1 行目「# 設定」
+        2 行目「」（空）
+        3 行目「   home.linux.dir   =   <D>/a=b   # 置き場所」
+        4 行目「home.enable=base」
+        5 行目「pkg-cache = off」
+    when: >-
+      koya run --no-gpu base -- true を実行する
+    then: >-
+      終了コードは 0 で、ディレクトリ <D>/a=b/base が作られている（# から右とキー・値の左右の空白と行末の \r が取り除かれ、値の中の = が残る）。
+      パッケージのキャッシュは使わない（podman run の引数に /var/cache/koya が含まれない）
+  - id: AC-0002-07
+    requirement: REQ-0002-03
+    given: >-
+      AC-0002-01 と同じ環境で、<X>/koya/config が次の 3 行である。
+        1 行目「# コメント」
+        2 行目「」（空）
+        3 行目「home.scope shared」
+    when: >-
+      koya run --no-gpu base -- true を実行する
+    then: >-
+      標準エラーに「koya: <X>/koya/config:3: 「キー = 値」の形で書いてください」と出て、終了コードは 1 である（空の行とコメントだけの行も数える）
+  - id: AC-0002-08
+    requirement: REQ-0002-04
+    given: >-
+      AC-0002-01 と同じ環境である
+    when: >-
+      <X>/koya/config を次の (a)〜(h) にして、それぞれで koya run --no-gpu base -- true を実行する。
+      (a)「home.dirr = /tmp/x」の 1 行。(b)「= x」の 1 行。(c) UTF-8 の BOM（EF BB BF）に続けて「gpu = off」の 1 行。
+      (d)「home.scope = Shared」の 1 行。(e)「gpu = yes」の 1 行。(f)「pkg-cache = true」の 1 行。
+      (g) 1 行目「gpu = yes」、2 行目「pkg-cache = true」。(h)「gpu = "off"」の 1 行
+    then: >-
+      どれも終了コードは 1 で、標準エラーは次のとおりである。
+      (a)「koya: <X>/koya/config:1: 不明なキー "home.dirr"」。
+      (b)「koya: <X>/koya/config:1: 不明なキー ""」。
+      (c)「koya: <X>/koya/config:1: 不明なキー "\ufeffgpu"」。
+      (d)「koya: <X>/koya/config:1: home.scope は shared か project です」。
+      (e)「koya: <X>/koya/config:1: gpu は auto・on・off のどれかです」。
+      (f)「koya: <X>/koya/config:1: pkg-cache は on か off です」。
+      (g)「koya: <X>/koya/config:1: gpu は auto・on・off のどれかです」だけ（2 行目のエラーは出ない）。
+      (h)「koya: <X>/koya/config:1: gpu は auto・on・off のどれかです」（引用符は値の一部）
+  - id: AC-0002-09
+    requirement: REQ-0002-04
+    given: >-
+      AC-0002-01 と同じ環境である
+    when: >-
+      <X>/koya/config を次の (a)〜(c) にして、それぞれで koya run --no-gpu base -- true を実行する。
+      (a) 1 行目「home.dir = /tmp/a」、2 行目「home.dir = /tmp/b」、3 行目「home.linux.dir = /tmp/c」。
+      (b) 1 行目「home.linux.dir = /tmp/a」、2 行目「home.dir = /tmp/b」。
+      (c) 1 行目「home.dir = /tmp/a」、2 行目「home.dir =」、3 行目「home.linux.dir =」
+    then: >-
+      どれも終了コードは 1 で、標準エラーは次のとおりである。
+      (a)「koya: <X>/koya/config:3: home.dir と home.linux.dir は同じ設定です。home.linux.dir だけを書いてください」。
+      (b)「koya: <X>/koya/config:2: home.linux.dir と home.dir は同じ設定です。home.linux.dir だけを書いてください」。
+      (c)「koya: <X>/koya/config:3: home.dir と home.linux.dir は同じ設定です。home.linux.dir だけを書いてください」（値が空でも、書いたキーとして数える）
+  - id: AC-0002-10
+    requirement: REQ-0002-04
+    given: >-
+      AC-0002-06 と同じ環境（偽の podman・<X>・空のディレクトリ <D>）である。(a)〜(e) では、プロファイル base のイメージには目印 koya.home が無い（偽の podman の image inspect は何も出さない）。
+      (f) では、偽の podman を、image inspect --format {{index .Config.Labels "koya.home"}} localhost/koya/base:latest にだけ「true」と改行を返し、ほかは AC-0002-06 の偽の podman と同じに振る舞うものに差し替える（プロファイル base のイメージの目印 koya.home が true）
+    when: >-
+      <X>/koya/config を次の (a)〜(f) にして、そのたびに <D> を空にし、それぞれで koya run --no-gpu base -- true を実行する（(f) は差し替えた偽の podman で実行する）。
+      (a) 1 行目「home.linux.dir = <D>/first」、2 行目「home.linux.dir = <D>/second」、3 行目「home.enable = base」。
+      (b) 1 行目「home.linux.dir = <D>」、2 行目「home.enable = base」、3 行目「home.enable = python」。
+      (c) 1 行目「home.linux.dir = <D>」、2 行目「home.enable = python, all」。
+      (d) 1 行目「home.linux.dir = <D>」、2 行目「home.enable = Base」。
+      (e) 1 行目「home.linux.dir = <D>」、2 行目「home.enable = base」、3 行目「home.scope = project」。
+      (f) 1 行目「home.linux.dir = <D>」、2 行目「home.enable = python」
+    then: >-
+      どれも終了コードは 0 である。
+      (a) は <D>/second/base が作られ、<D>/first は作られない。
+      (b) は <D> の中に何も作られない（3 行目の並びで置き換わる）。
+      (c) は <D>/base が作られる。
+      (d) は <D> の中に何も作られない（大文字と小文字を区別する）。
+      (e) は <D> の中に、podman run の --name の値（コンテナの名前）と同じ名前のディレクトリが作られ、<D>/base は作られない。
+      (f) は <D>/base が作られる（並びに無いプロファイルは、プロファイルが決める既定へ進む）
+  - id: AC-0002-11
+    requirement: REQ-0002-04
+    given: >-
+      AC-0002-06 と同じ環境（偽の podman・<X>）である。GPU のある機械でもよい。<X>/koya/config は「gpu = off」の 1 行である
+    when: >-
+      koya run base -- true を実行する（--no-gpu を付けない）
+    then: >-
+      終了コードは 0 で、標準エラーに「koya: GPU（」で始まる行は出ず、podman run の引数に --device が含まれない
+  - id: AC-0002-20
+    requirement: REQ-0002-04
+    given: >-
+      設定ファイルを読む処理（単体の検査）
+    when: >-
+      (a)「gpu = off」、(b)「gpu = on」、(c)「home.scope = project」、(d)「pkg-cache = off」の 1 行の設定ファイルと、(e) 空の設定ファイルを、それぞれ読む
+    then: >-
+      読んだ結果の GPU の設定は (a) off、(b) on、(c)〜(e) auto である。
+      永続ホームの単位は (c) project、それ以外は shared である。パッケージのキャッシュを使う設定は (d) 使わない、それ以外は使う である
+  - id: AC-0002-21
+    requirement: REQ-0002-07
+    given: >-
+      AC-0002-01 と同じ環境である
+    when: >-
+      <X>/koya/config を (a)「home.scope =」、(b)「gpu =」、(c)「pkg-cache =」の 1 行にして、それぞれで koya run --no-gpu base -- true を実行する
+    then: >-
+      どれも終了コードは 1 で、標準エラーは (a)「koya: <X>/koya/config:1: home.scope は shared か project です」、
+      (b)「koya: <X>/koya/config:1: gpu は auto・on・off のどれかです」、(c)「koya: <X>/koya/config:1: pkg-cache は on か off です」である（空の値は既定の値にならない）
+  - id: AC-0002-22
+    requirement: REQ-0002-01
+    given: >-
+      AC-0002-06 と同じ環境（偽の podman・<X>・<A>・<C>）で、Linux の koya である。<X>/koya/config は名前付きパイプ（FIFO）で、検査のプログラムが 1 回だけ開いて「pkg-cache = off」と改行を書き、閉じる
+    when: >-
+      koya run --no-gpu base -- true を、10 秒の時間切れを付けて実行する
+    then: >-
+      koya は時間切れにならず終了コード 0 で終わる（設定ファイルを 2 回開けば、書く側がもういないので 2 回目で止まる）。podman run の引数に /var/cache/koya が含まれない
+  - id: AC-0002-12
+    requirement: REQ-0002-05
+    given: >-
+      AC-0002-06 と同じ環境（偽の podman・<X>）である。環境変数 HOME は空のディレクトリ <H> である（作業ディレクトリ <W> は <H> の外にある）
+    when: >-
+      <X>/koya/config を次の (a)〜(c) にして、それぞれで koya run --no-gpu base -- true を実行する。
+      (a) 1 行目「home.linux.dir = ~/kh/」、2 行目「home.enable = all」、3 行目「pkg-cache.linux.dir = ~」。
+      (b) 1 行目「home.linux.dir = ~foo/x」、2 行目「home.enable = base」、3 行目「pkg-cache = off」。
+      (c) 1 行目「home.linux.dir = rel」、2 行目「home.enable = base」、3 行目「pkg-cache = off」
+    then: >-
+      どれも終了コードは 0 である。
+      (a) は <H>/kh/base と <H>/base が作られる。
+      (b) は <W>/~foo/x/base が作られる（展開しない）。
+      (c) は <W>/rel/base が作られる
+  - id: AC-0002-13
+    requirement: REQ-0002-05
+    given: >-
+      設定ファイルを読む処理（単体の検査）。Linux の koya で、環境変数 HOME は空である
+    when: >-
+      「home.linux.dir = ~/kh」の 1 行の設定ファイルを読む
+    then: >-
+      永続ホームの置き場所（Linux コンテナ用）は ~/kh（書いたまま）である
+  - id: AC-0002-14
+    requirement: REQ-0002-06
+    given: >-
+      永続ホームの置き場所を求める処理と、置き場所が空のときのエラーの文を作る処理（単体の検査）
+    when: >-
+      (a) Linux コンテナ用が /mnt/pool/koya-home/、Windows コンテナ用が空のとき、(b) Linux コンテナ用が /mnt/pool/koya-home、Windows コンテナ用が /srv/home-win のとき、
+      (c) どちらも空のときに、Linux コンテナと Windows コンテナの置き場所を求める。また、(c) で永続ホームを使うときのエラーの文を作る
+    then: >-
+      Windows コンテナの置き場所は (a) /mnt/pool/koya-home-win、(b) /srv/home-win、(c) 空である。
+      Linux コンテナ用の置き場所は (a) /mnt/pool/koya-home/、(b) /mnt/pool/koya-home、(c) 空である。
+      (c) のエラーの文は、Linux コンテナなら「永続ホームの置き場所が決められません（設定ファイルに home.linux.dir を書いてください）」、Windows コンテナなら「永続ホームの置き場所が決められません（設定ファイルに home.win.dir を書いてください）」である
+  - id: AC-0002-15
+    requirement: REQ-0002-06
+    given: >-
+      AC-0002-06 と同じ環境（偽の podman・<X>）である
+    when: >-
+      <X>/koya/config を次の (a)〜(c) にして、それぞれで koya run を実行する。
+      (a)「home.linux.dir =」の 1 行で、koya run --home --no-pkg-cache --no-gpu base -- true。
+      (b)「pkg-cache.linux.dir =」の 1 行で、koya run --no-gpu base -- true。
+      (c)「pkg-cache.linux.dir =」の 1 行で、koya run --no-pkg-cache --no-gpu base -- true
+    then: >-
+      (a) は標準エラーに「koya: 永続ホームの置き場所が決められません（設定ファイルに home.linux.dir を書いてください）」と出て、終了コードは 1 である。
+      (b) は標準エラーに「koya: パッケージのキャッシュの置き場所が決められません（設定ファイルに pkg-cache.linux.dir を書くか、--no-pkg-cache を付けてください）」と出て、終了コードは 1 である。
+      (c) は終了コード 0 で終わる（パッケージのキャッシュを使わないので置き場所を求めない）
+  - id: AC-0002-16
+    requirement: REQ-0002-07
+    given: >-
+      AC-0002-06 と同じ偽の podman がある。Linux の koya である。環境変数 KOYA_NO_UPDATE_CHECK は 1、KOYA_RUNTIME と KOYA_PROFILE は空である。
+      環境変数 HOME は空のディレクトリ <H> で、作業ディレクトリは <H> の下の <H>/w（ホームでも最上位でもない）である。
+      XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は空で、<H>/.config/koya/config は無い。プロファイル base のイメージには目印 koya.home が無い
+    when: >-
+      koya run --no-gpu base -- true を実行する。続けて <H> から .local と .cache を消し、koya run --home --no-gpu base -- true を実行する
+    then: >-
+      1 つ目は終了コード 0 で、<H>/.cache/koya/pkg-cache/base が作られ（pkg-cache の既定は on）、<H>/.local は作られない（home.enable の既定は空）。
+      2 つ目は終了コード 0 で、<H>/.local/share/koya/home/base（単位の既定は shared）と <H>/.cache/koya/pkg-cache/base が作られる
+  - id: AC-0002-17
+    requirement: REQ-0002-07
+    given: >-
+      AC-0002-16 と同じ環境で、XDG_DATA_HOME が空のディレクトリ <A>、XDG_CACHE_HOME が空のディレクトリ <B> である
+    when: >-
+      koya run --home --no-gpu base -- true を実行する。また、XDG_CACHE_HOME を相対パス cache にして、koya run --no-gpu base -- true と koya run --no-pkg-cache --no-gpu base -- true を実行する
+    then: >-
+      1 つ目は終了コード 0 で、<A>/koya/home/base と <B>/koya/pkg-cache/base が作られる。
+      2 つ目は標準エラーに「koya: パッケージのキャッシュの置き場所が決められません（設定ファイルに pkg-cache.linux.dir を書くか、--no-pkg-cache を付けてください）」と出て、終了コードは 1 である。
+      3 つ目は終了コード 0 で終わる
+  - id: AC-0002-18
+    requirement: REQ-0002-07
+    given: >-
+      既定の値を求める処理を、OS を外から渡せる単体の検査で確かめる（Windows として渡すとパスの区切りは \）
+    when: >-
+      次の環境で、永続ホームの置き場所（Linux コンテナ用）とパッケージのキャッシュの置き場所の既定の値を求める。
+      (a) OS が Windows で、XDG_DATA_HOME が空、LOCALAPPDATA が C:\Users\me\AppData\Local。
+      (b) OS が Windows で、XDG_DATA_HOME と LOCALAPPDATA が空、USERPROFILE が C:\Users\me。
+      (c) OS が Windows で、XDG_DATA_HOME・LOCALAPPDATA・USERPROFILE がどれも空。
+      (d) OS が macOS で、XDG_DATA_HOME が空、HOME が /Users/me。
+      (e) OS が Linux で、XDG_DATA_HOME・XDG_CACHE_HOME・HOME がどれも空
+    then: >-
+      永続ホームは (a) C:\Users\me\AppData\Local\koya\home、(b) C:\Users\me\.local\share\koya\home、(c) 空、(d) /Users/me/.local/share/koya/home、(e) 空である。
+      パッケージのキャッシュは (a) C:\Users\me\AppData\Local\koya\pkg-cache、(b) 空、(c) 空、(d) /Users/me/Library/Caches/koya/pkg-cache、(e) 空である
+  - id: AC-0002-19
+    requirement: REQ-0002-07
+    given: >-
+      AC-0002-06 と同じ環境（偽の podman・<X>・空のディレクトリ <D>）である
+    when: >-
+      <X>/koya/config を次の 3 行にして koya run --no-gpu base -- true を実行する。
+        1 行目「home.linux.dir = <D>」
+        2 行目「home.enable = base」
+        3 行目「home.enable =」
+    then: >-
+      終了コードは 0 で、<D> の中に何も作られない（空にした home.enable で並びが空になる）

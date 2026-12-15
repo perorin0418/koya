@@ -1,0 +1,378 @@
+format: sdh/feature@1
+id: FEAT-0005
+title: koya run --rm（使い捨ての隔離環境）
+requirements:
+  - id: REQ-0005-01
+    ears: >-
+      この機能仕様でいう「コンテナの名前」は、glossary のコンテナの名前（FEAT-0004 の REQ-0004-13 で決まる、常駐の隔離環境のコンテナの名前）とする。
+      「<コンテナの名前>-tmp<koya のプロセス ID>」（プロセス ID は Go の os.Getpid の値を 10 進で書いたもの）を「使い捨ての名前」とする（ほかの機能仕様でもこの意味で使う）。
+      「作成の run」「作成の引数」は FEAT-0004 の REQ-0004-18 の定義のとおりとする。
+      koya run に --rm を付けたとき、システムは、koya run の手順（FEAT-0004。environment の POL-0003 の (1)〜(12)）を終えたらすぐ、常駐の隔離環境とは別に、
+      使い捨ての名前の、使い捨ての隔離環境を新しく作らなければならない。
+      作り方（作成の引数、目印、ホスト名、環境変数、マウント、ユーザーの登録、dnf のキャッシュの設定、（永続ホームを使うときの）ユーザーのフォルダーの設定、nerdctl で tini が無いときの作り直し、作成に失敗したときの片付け）は、常駐の隔離環境を作るとき（FEAT-0004）と同じにし、
+      目印 koya.oneshot=true を足さなければならない。
+      koya.oneshot=true は、作成の run の「--entrypoint <常駐のコマンド>」のすぐ右に「--label koya.oneshot=true」として置き、その右に常駐の隔離環境と同じ作成の引数（目印 koya.managed・koya.profile・koya.workdir・koya.hash・koya.opts から）を続ける。
+      Linux コンテナでは「run --init -d --name <使い捨ての名前> --entrypoint sleep --label koya.oneshot=true <常駐と同じ作成の引数> localhost/koya/<プロファイル>:latest infinity」、
+      Windows コンテナでは「run -d --name <使い捨ての名前> --entrypoint powershell.exe --label koya.oneshot=true <常駐と同じ作成の引数> localhost/koya/<プロファイル>:latest -NoLogo -NoProfile -Command while ($true) { Start-Sleep -Seconds 3600 }」になる。
+      目印 koya.profile・koya.workdir・koya.hash・koya.opts の値は、同じオプションで常駐の隔離環境を作るときと同じ値にする。
+      作成の失敗は、常駐の隔離環境と同じエラーの文（FEAT-0004）で終える
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。一時的な検証のため、毎回新しいコンテナで動かす
+    touches:
+      context: environment
+      elements: [OneShotEnvironment, INV-0012]
+  - id: REQ-0005-02
+    ears: >-
+      koya run に --rm を付けたとき、システムは、使い捨ての隔離環境を作るのに先立って標準エラーへ出す、常駐の隔離環境の作成時の表示
+      （「koya: コンテナ <名前> を作成します」、永続ホームのマウントの表示、パッケージのキャッシュのマウントの表示、共有フォルダーを CIFS でつなぐ表示。文は FEAT-0004・FEAT-0010）を、1 つも出してはならない。
+      GPU を渡す表示（FEAT-0008）、DooD の検出の表示（FEAT-0009）、DooD の作成の直後の案内（FEAT-0009）、共有フォルダーのパスワードの問い合わせ（FEAT-0010）は、常駐の隔離環境を作るときと同じに出さなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [OneShotEnvironment, INV-0012]
+  - id: REQ-0005-03
+    ears: >-
+      koya run に --rm を付けたとき、システムは、常駐の隔離環境の状態をエンジンから読み戻す（container inspect。FEAT-0004 の手順 (9)）が、常駐の隔離環境には触れてはならない。
+      常駐の隔離環境があっても（running でも stopped でも）、それを起動せず、それに exec で入らず、それを消さず、
+      作成時の設定の違いの警告と、イメージの更新の知らせ（environment の INV-0019。FEAT-0004 の REQ-0004-28・REQ-0004-29）を出してはならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。使い捨ては毎回新しく作るので、既存のコンテナに当てはまる INV-0011・INV-0019 は当てはまらない
+    touches:
+      context: environment
+      elements: [OneShotEnvironment, INV-0012, INV-0011, INV-0019]
+  - id: REQ-0005-04
+    ears: >-
+      koya run に --rm を付けたとき、システムは、常駐の隔離環境の有無と状態によらず、GPU のデバイスの検出（FEAT-0008。方式が off でなければ毎回探す）、
+      DooD のホストのエンジンのソケットの検出（FEAT-0009。--dood のとき毎回）、共有フォルダーの資格情報の収集（FEAT-0010。共有フォルダーを使うとき毎回。パスワードも毎回たずねる）を、
+      常駐の隔離環境が無いときと同じに行わなければならない。
+      永続ホームとパッケージのキャッシュは、常駐の隔離環境と同じホストのディレクトリを使い（永続ホームの単位が project のときも、ディレクトリの名前は使い捨ての名前ではなくコンテナの名前とする）、
+      常駐の隔離環境に入るときと同じに、無ければ作らなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [OneShotEnvironment, INV-0012, POL-0006, POL-0007, POL-0008]
+  - id: REQ-0005-05
+    ears: >-
+      使い捨ての隔離環境を作れたとき、システムは、(1) 使い捨ての隔離環境に対して行う DooD の案内（FEAT-0009。--dood でなければ何もしない）、(2) koya 自身が SIGINT（Ctrl-C）を無視するようにする、(3) コンテナに入る exec を子プロセスとして動かす、の順に進めなければならない。
+      (3) の exec は、Linux・macOS でも koya のプロセスを置き換えず、koya の標準入力・標準出力・標準エラーをそのままつないで動かし、終わるまで待たなければならない。
+      exec の引数は「exec -i [-t [-e TERM=<ホストの環境変数 TERM の値>]] -w <コンテナの中の作業ディレクトリ> <使い捨ての名前> <コマンド…>」とする。
+      -t は端末から使うとき（koya の標準入力と標準出力がどちらも端末のとき）だけ付け、-e TERM=<値> は -t を付けるときで、ホストの TERM が空でなく、Linux コンテナのときだけ付ける。
+      コンテナの中の作業ディレクトリは、常駐の隔離環境に入るときと同じ（FEAT-0004）。
+      <コマンド…> は、-- より右に書いたコマンド、無ければシェルを起動するコマンド（FEAT-0004 の REQ-0004-15）とする。
+      標準入力が端末で標準出力が端末でないときのシェルの警告（FEAT-0004 の REQ-0004-16）は、ここではなく、FEAT-0004 の手順 (12) で、常駐の隔離環境のときと同じに出す
+      （使い捨ての隔離環境を作るのに先立って出すので、作成に失敗したときも出ている）。
+      詳細ログは、この exec について「実行: <コマンドライン>」の行だけを出す（FEAT-0001 の REQ-0001-08 の (2)）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。終わったあとにコンテナを消すため、プロセスを置き換えない。
+      Ctrl-C はコンテナの中のプロセスに届くので、Linux・macOS では koya 自身は終わらないようにする（Windows では Ctrl-C で koya も終わる。REQ-0005-08）
+    touches:
+      context: environment
+      elements: [INV-0013, POL-0005, POL-0004]
+  - id: REQ-0005-06
+    ears: >-
+      使い捨ての隔離環境に入った exec の子プロセスが終わったとき、システムは、使い捨ての隔離環境を消し終えたらすぐ、次の終了コードで終わらなければならない。
+      (1) 子プロセスの終了コードが 0 なら、何も出さずに 0。
+      (2) 子プロセスの終了コードが 0 以外なら、koya 自身は標準エラーに何も足さずに、その終了コード（コンテナの中のコマンドの終了コードのほか、エンジン自身の失敗による終了コードも含む。子プロセスがシグナルで終わったときは、Go の ExitCode が -1 を返し os.Exit(-1) になるので、Linux・macOS では 255）。
+      (3) exec の子プロセスを起動できなかったときは、標準エラーに「koya: <Go が返すエラーの文>」を出して 1（FEAT-0001 の REQ-0001-06・REQ-0001-10 の (3)）。
+      どの場合も、使い捨ての隔離環境は消さなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。スクリプトから使ったときに、コンテナの中のコマンドの成否を受け取れるようにするため
+    touches:
+      context: environment
+      elements: [INV-0013, POL-0016]
+  - id: REQ-0005-07
+    ears: >-
+      使い捨ての隔離環境を作れたとき、システムは、koya run が終わるとき（exec の子プロセスが終わったとき、exec を起動できなかったとき）に、
+      使い捨ての名前のコンテナを FEAT-0010 の REQ-0010-11 の手順で消し、その手順のどの失敗も無視しなければならない（何も表示せず、終了コード〔REQ-0005-06〕を変えない）。
+      永続ホームとパッケージのキャッシュのホストのディレクトリは消してはならない。
+      使い捨ての隔離環境を作るのに失敗したときは、この消し方を行わず、作成の失敗時の片付け（FEAT-0004 の REQ-0004-23。environment の INV-0009）だけを行う。
+      そのため、作成の失敗で片付けなかったか片付けに失敗したコンテナは残る。名前がプロセス ID を含むので次の --rm では入らない。
+      止まって残ったもの（作られて起動していないもの）は koya rm で、起動中のまま残ったもの（ユーザーの登録が済んでいないものなど）は koya rm -f（または koya image rm -f）で消せる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。共有フォルダーのボリュームの設定にパスワードが残るため、コンテナと一緒に消す
+    touches:
+      context: environment
+      elements: [OneShotEnvironment, INV-0012, INV-0010]
+  - id: REQ-0005-08
+    ears: >-
+      Linux・macOS の koya で、koya 自身が SIGINT を無視するようにしたとき（REQ-0005-05 の (2)。Go の signal.Ignore(os.Interrupt)）、システムは、それより後ろで koya に届いた SIGINT では終わらずに、exec の子プロセスが終わるまで待ち、REQ-0005-07 のとおり消して、REQ-0005-06 の終了コードで終わらなければならない。
+      システムが無視するのは SIGINT だけとする。Go の既定で koya を終わらせるシグナル（SIGTERM・SIGHUP・SIGQUIT・SIGKILL。Windows ではコンソールを閉じたとき）が届いたときは、Go の既定のとおり koya をすぐに終わらせ、このとき使い捨ての隔離環境は消さない（コンテナが残る）。
+      Go の既定で koya を終わらせないシグナル（SIGWINCH などの無視されるもの、SIGTSTP などの止めるだけのもの）は、Go の既定のとおりとし、使い捨ての隔離環境を消す振る舞いを変えない。
+      REQ-0005-05 の (2) より左の手順（イメージの用意、使い捨ての隔離環境の作成、DooD の案内）の途中に届いた SIGINT も、Go の既定のとおり koya をすぐに終わらせ、このとき作れていた使い捨ての隔離環境は消さない。
+      Windows の koya では、Go のランタイムは Ctrl-C と Ctrl-Break をどちらも SIGINT として扱い、コンソールを閉じる・ログオフ・シャットダウンを SIGTERM として扱う。
+      signal.Ignore(os.Interrupt) をしても、Go のコンソールのハンドラーは、無視した SIGINT を「扱わなかった」として Windows に返すので、Windows の既定の処理が koya のプロセスを終わらせる。
+      つまり Windows の koya では、REQ-0005-05 の (2) より後ろでも、Ctrl-C・Ctrl-Break で koya は終わり、使い捨ての隔離環境は消さない。コンソールを閉じたとき・ログオフ・シャットダウンのときも同じに消さない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Ctrl-C はコンテナの中のプロセスに任せる
+    touches:
+      context: environment
+      elements: [INV-0013]
+  - id: REQ-0005-09
+    ears: >-
+      koya run に --rm を付けたとき、システムは、ほかのオプションを次のとおり扱わなければならない。
+      (1) 作成時の設定のオプション（--net・--ro・-e・-p・-v・--home・--no-home・--home-scope・--gpu・--no-gpu・--dood・--pkg-cache・--no-pkg-cache）は、毎回作る使い捨ての隔離環境に、常駐の隔離環境を作るときと同じに効かせる。
+      (2) --win を付けたら、Windows コンテナの使い捨ての隔離環境を作る（REQ-0005-01 の Windows コンテナの形）。--win と組めないオプション（--gpu・--dood・--pkg-cache）は、--rm が無いときと同じエラーにする（FEAT-0004）。
+      (3) セッションは使わない。--session を明示したら（--session=false を除く）エラーにし、プロファイルの既定で有効なときは黙って使わない（FEAT-0006 の REQ-0006-03・REQ-0006-04）。
+      (4) 使い捨ての隔離環境は、存在する間、常駐の隔離環境と同じ目印 koya.managed・koya.profile・koya.workdir を持つので、koya ls・koya stop・koya rm（FEAT-0007）と koya image rm（FEAT-0003）の対象になる。koya attach は常駐の隔離環境の名前しか見ないので、使い捨ての隔離環境にはつながない（FEAT-0006 の REQ-0006-11）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。使い捨ては毎回新しく作るので、「コンテナを作るときだけ効く」オプションも毎回効く
+    touches:
+      context: environment
+      elements: [OneShotEnvironment, INV-0012, POL-0013, POL-0015, INV-0020, POL-0009, POL-0010]
+acceptance:
+  - id: AC-0005-01
+    requirement: REQ-0005-01
+    given: >-
+      Linux の機械で、作業ディレクトリ /tmp/x/proj（ホームでも最上位でもない）で、PATH に、渡された引数を記録する偽の podman がある。
+      偽の podman は、info では rootless でないことを返し、base のイメージは今の内容のハッシュでビルド済み（image inspect が今のハッシュを返す）で、
+      常駐の隔離環境の container inspect は失敗し（無い）、run・exec（ユーザーの登録の exec -u 0 と、コンテナに入る exec）・rm -f は成功し、volume ls は何も出さない
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache -e A=1 base -- true を実行する（koya のプロセス ID を <PID> とする）
+    then: >-
+      偽の podman が受け取った作成の run は、「run --init -d --name <コンテナの名前>-tmp<PID> --entrypoint sleep --label koya.oneshot=true --label koya.managed=true --label koya.profile=base --label koya.workdir=/tmp/x/proj」で始まり、
+      続けて「--label koya.hash=<今のハッシュ> --label koya.opts=e=A=1 --hostname koya-base」を含み、「localhost/koya/base:latest infinity」で終わる。
+      <コンテナの名前> は koya-base-proj-<"/tmp/x/proj" の SHA-256 の 16 進の先頭 8 文字> である。
+      作成の run の koya.oneshot=true より右の引数は、同じオプションで常駐の隔離環境を作るとき（koya run --no-gpu --no-pkg-cache -e A=1 base）の作成の run の --entrypoint sleep より右の引数と同じである（--name の値を除く）。
+      作成の直後に、ユーザーの登録の exec -u 0 <使い捨ての名前> … が出る。終了コードは 0 である
+  - id: AC-0005-02
+    requirement: REQ-0005-01
+    given: >-
+      作成の run を組み立てる処理の単体の検査として、Windows コンテナ用のエンジン（偽物。渡された引数を記録するだけ）を渡す。作業ディレクトリは C:\work\proj、プロファイルは base、目印に足すものは koya.oneshot=true である
+    when: >-
+      使い捨ての名前 <コンテナの名前>-tmp<PID> で、Windows コンテナの作成の run を組み立てる
+    then: >-
+      作成の run は「run -d --name <コンテナの名前>-tmp<koya のプロセス ID> --entrypoint powershell.exe --label koya.oneshot=true --label koya.managed=true」で始まり、
+      「localhost/koya/base:latest -NoLogo -NoProfile -Command」と「while ($true) { Start-Sleep -Seconds 3600 }」（1 つの引数）で終わる
+  - id: AC-0005-03
+    requirement: REQ-0005-01
+    given: >-
+      AC-0005-01 と同じ偽の podman で、作成の run だけが標準エラーに「boom」と出して終了コード 125 で終わる
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      標準エラーに「koya: podman run: boom」と出て、終了コードは 1 である。
+      共有フォルダーを使っていないので、偽の podman に rm -f <使い捨ての名前> は出ない（作成の失敗の後始末も、使い捨ての消し方も行わない）。コンテナに入る exec も出ない
+  - id: AC-0005-04
+    requirement: REQ-0005-02
+    given: >-
+      AC-0005-01 と同じ偽の podman がある。設定ファイル（XDG_CONFIG_HOME/koya/config）に home.linux.dir = <一時ディレクトリ>/home と pkg-cache.linux.dir = <一時ディレクトリ>/pc を書いてある
+    when: >-
+      koya run --rm --no-gpu --home base -- true を実行する
+    then: >-
+      標準エラーに「koya: コンテナ」で始まる行、「koya: 永続ホーム」で始まる行、「koya: パッケージのキャッシュ」で始まる行は 1 つも出ない。
+      作成の run には、永続ホーム <一時ディレクトリ>/home/base とパッケージのキャッシュ <一時ディレクトリ>/pc/base のマウントが含まれる。終了コードは 0 である
+  - id: AC-0005-05
+    requirement: REQ-0005-03
+    given: >-
+      AC-0005-01 と同じ偽の podman で、常駐の隔離環境の container inspect は、状態 exited、目印 koya.hash が今のハッシュと違う値（old）、koya.opts が空のコンテナを返す
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache -e A=1 base -- true を実行する
+    then: >-
+      偽の podman は、コンテナの名前の container inspect を受け取るが、start <コンテナの名前>、exec … <コンテナの名前> …、rm -f <コンテナの名前> のどれも受け取らない。
+      作成の run は使い捨ての名前（<コンテナの名前>-tmp<PID>）で出る。
+      標準エラーに「koya: 警告: 既存のコンテナは別のオプションで作られているため」で始まる行も、「koya: イメージが更新されています。」で始まる行も出ない。終了コードは 0 である
+  - id: AC-0005-06
+    requirement: REQ-0005-04
+    given: >-
+      Linux の機械で、/dev/kfd も /dev/dri も無い（どちらかがある機械では、この検査を飛ばす）。AC-0005-01 と同じ偽の podman があり、常駐の隔離環境の container inspect は、状態 running、koya.hash が今のハッシュ、koya.opts が gpu のコンテナを返す
+    when: >-
+      koya run --rm --gpu --no-pkg-cache base -- true を実行する。また、比べるために koya run --gpu --no-pkg-cache base -- true（--rm なし）を実行する
+    then: >-
+      1 つ目は、常駐の隔離環境があってもデバイスを探し、標準エラーに「koya: GPU のデバイス（/dev/kfd、/dev/dri）が見つかりません。ドライバ（amdgpu など）が読み込まれているか確かめてください」と出て、終了コードは 1 である（作成の run は出ない）。
+      2 つ目は、既存のコンテナに入るのでデバイスを探さず、このエラーにならずに exec … <コンテナの名前> … を出す
+  - id: AC-0005-07
+    requirement: REQ-0005-04
+    given: >-
+      AC-0005-04 と同じ偽の podman と設定ファイルがあり、<一時ディレクトリ>/home はまだ無い
+    when: >-
+      koya run --rm --no-gpu --home --home-scope project base -- true を実行する
+    then: >-
+      ディレクトリ <一時ディレクトリ>/home/<コンテナの名前>（-tmp<PID> の付かない名前）が作られ、作成の run はそのディレクトリをホームにマウントする。
+      <一時ディレクトリ>/home/<コンテナの名前>-tmp<PID> は作られない
+  - id: AC-0005-08
+    requirement: REQ-0005-05
+    given: >-
+      AC-0005-01 と同じ偽の podman がある。koya の標準入力と標準出力は擬似端末（pty）で、環境変数 TERM は xterm-kitty である
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- echo hi を実行する
+    then: >-
+      コンテナに入る exec の引数は「exec -i -t -e TERM=xterm-kitty -w /tmp/x/proj <使い捨ての名前> echo hi」である。
+      偽の podman の exec は koya の子プロセスとして動き（koya のプロセスを置き換えない）、終わったあとに rm -f <使い捨ての名前> が出る。
+      確かめ方：偽の podman は exec を受け取ったときに自分の親のプロセス ID（$PPID）と自分のプロセス ID（$$）を記録し、テストは $PPID が koya のプロセス ID と同じで、$$ が koya のプロセス ID と違うことを確かめる
+  - id: AC-0005-09
+    requirement: REQ-0005-05
+    given: >-
+      AC-0005-01 と同じ偽の podman がある。koya の標準入力も標準出力も端末でない（標準入力はパイプ）。偽の podman の exec は、受け取った標準入力をそのまま標準出力に出す
+    when: >-
+      echo data | koya run --rm --no-gpu --no-pkg-cache base を実行する（コマンドを書かない）
+    then: >-
+      コンテナに入る exec の引数は「exec -i -w /tmp/x/proj <使い捨ての名前> sh -c <FEAT-0004 のシェルを起動するスクリプト>」で、-t も -e TERM=… も付かない。
+      koya の標準出力に「data」が出る（標準入力・標準出力がつながる）
+  - id: AC-0005-10
+    requirement: REQ-0005-06
+    given: >-
+      AC-0005-01 と同じ偽の podman で、コンテナに入る exec だけが終了コード 3 で終わる
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- false を実行する
+    then: >-
+      標準エラーに「koya: 」で始まるエラーの行は出ず、終了コードは 3 である。
+      偽の podman が受け取ったコマンドの記録で、rm -f <使い捨ての名前> は exec の後にあり、koya はそのあとに終わる
+  - id: AC-0005-11
+    requirement: REQ-0005-06
+    given: >-
+      Linux の機械で、AC-0005-01 と同じ偽の podman があり、コンテナに入る exec だけが、自分自身に SIGKILL を送って終わる
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      標準エラーに「koya: 」で始まるエラーの行は出ず、終了コードは 255 である。rm -f <使い捨ての名前> が出る
+  - id: AC-0005-12
+    requirement: REQ-0005-06
+    given: >-
+      AC-0005-01 と同じ偽の podman で、コンテナに入る exec は終了コード 0 で終わる
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      終了コードは 0 で、標準エラーに「koya: 」で始まるエラーの行は出ない
+  - id: AC-0005-13
+    requirement: REQ-0005-06
+    given: >-
+      AC-0005-01 と同じ偽の podman で、run と exec -u 0 が終わったあと、テストが偽の podman の実行ファイルの実行の権限を外す（コンテナに入る exec を起動できなくする）
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- true を実行する（権限を外すのは、偽の podman が exec -u 0 を受け取ったとき、偽の podman 自身が行う）
+    then: >-
+      標準エラーに「koya: 」で始まる、Go の exec の起動の失敗の文（permission denied を含む）が出て、終了コードは 1 である
+  - id: AC-0005-14
+    requirement: REQ-0005-07
+    given: >-
+      AC-0005-01 と同じ偽の podman で、volume ls -q --filter name=<使い捨ての名前>-unc に、<使い捨ての名前>-unc、<使い捨ての名前>-unc-1、<使い捨ての名前>-uncx、other の 4 行を返す。
+      コンテナに入る exec は終了コード 0 で終わる
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      exec の後に、偽の podman は「rm -f <使い捨ての名前>」「volume ls -q --filter name=<使い捨ての名前>-unc」「volume rm -f <使い捨ての名前>-unc」「volume rm -f <使い捨ての名前>-unc-1」をこの順に受け取り、
+      <使い捨ての名前>-uncx と other の volume rm は受け取らない。終了コードは 0 である
+  - id: AC-0005-15
+    requirement: REQ-0005-07
+    given: >-
+      AC-0005-01 と同じ偽の podman で、コンテナに入る exec は終了コード 0 で終わり、rm -f は標準エラーに「no such container」と出して終了コード 1 で終わる
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      rm -f の後に volume ls は出ない。標準エラーに「no such container」を含む行も「koya: 」で始まるエラーの行も出ず、終了コードは 0 である
+  - id: AC-0005-16
+    requirement: REQ-0005-07
+    given: >-
+      AC-0005-14 と同じ偽の podman で、volume rm -f <使い捨ての名前>-unc だけが終了コード 1 で終わる。コンテナに入る exec は終了コード 4 で終わる
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      volume rm -f <使い捨ての名前>-unc-1 は出ない。標準エラーに「koya: 」で始まるエラーの行は出ず、終了コードは 4 である
+  - id: AC-0005-17
+    requirement: REQ-0005-07
+    given: >-
+      AC-0005-04 と同じ偽の podman と設定ファイルがある
+    when: >-
+      koya run --rm --no-gpu --home base -- true を実行する
+    then: >-
+      終わったあとも、ディレクトリ <一時ディレクトリ>/home/base と <一時ディレクトリ>/pc/base は残っている
+  - id: AC-0005-18
+    requirement: REQ-0005-08
+    given: >-
+      Linux の機械で、AC-0005-01 と同じ偽の podman があり、コンテナに入る exec は、印のファイルを作ってから 2 秒待ち、終了コード 0 で終わる
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- true を実行し、印のファイルができたら koya のプロセスに SIGINT を送る
+    then: >-
+      koya は SIGINT で終わらず、exec が終わるのを待ち、rm -f <使い捨ての名前> を出してから、終了コード 0 で終わる
+  - id: AC-0005-19
+    requirement: REQ-0005-08
+    given: >-
+      AC-0005-18 と同じ偽の podman がある
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- true を実行し、印のファイルができたら koya のプロセスに SIGTERM を送る
+    then: >-
+      koya はすぐに SIGTERM で終わり、偽の podman は rm -f <使い捨ての名前> を受け取らない
+  - id: AC-0005-20
+    requirement: REQ-0005-09
+    given: >-
+      AC-0005-01 と同じ偽の podman で、常駐の隔離環境の container inspect は、状態 running、koya.hash が今のハッシュ、koya.opts が空のコンテナを返す
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache --net none -p 8080:80 base -- true を実行する
+    then: >-
+      作成の run に「--network none」と「-p 8080:80」が含まれ、目印は「--label koya.opts=net=none;p=8080:80」になる。
+      作成時の設定の違いの警告は出ない
+  - id: AC-0005-21
+    requirement: REQ-0005-09
+    given: >-
+      AC-0005-01 と同じ偽の podman で、プロファイル base のイメージの目印 koya.session の image inspect は「true」を返し、目印 koya.home の image inspect は空を返す。koya の標準入力と標準出力は擬似端末（pty）である
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base を実行する。また、koya run --rm --session --no-gpu --no-pkg-cache base を実行する
+    then: >-
+      1 つ目は、偽の podman は目印 koya.session の image inspect を受け取らず、セッションを使わず、コンテナに入る exec のコマンドは FEAT-0004 のシェルを起動するコマンドで（sh -c <セッションの新規のスクリプト> koya-session … ではない）、終了コードは 0 である。
+      2 つ目は、標準エラーに「koya: --session と --rm は同時に指定できません」と出て、終了コードは 1 で、作成の run は出ない
+  - id: AC-0005-22
+    requirement: REQ-0005-09
+    given: >-
+      AC-0005-01 と同じ偽の podman で、コンテナに入る exec は、印のファイルを作ってから、印を消されるまで待つ。常駐の隔離環境は無い
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- true を実行し、印のファイルができたら、偽の podman に ps -a -q --filter label=koya.managed=true --filter label=koya.workdir=/tmp/x/proj の結果として使い捨ての隔離環境の ID を返させ、
+      その container inspect に使い捨ての名前・プロファイル base・作業ディレクトリ /tmp/x/proj・状態 running を返させて、同じ作業ディレクトリで koya ls を実行する。また、koya attach base を実行する
+    then: >-
+      koya ls の標準出力の行に、プロファイル base、状態 running、名前 <使い捨ての名前> の行が出る。
+      koya attach base は、コンテナの名前の container inspect が失敗するので、標準エラーに「koya: このディレクトリに起動中の base のコンテナはありません（koya ls で確認できます）」と出て、終了コードは 1 である
+  - id: AC-0005-23
+    requirement: REQ-0005-08
+    given: >-
+      Windows の koya を、--win を付けずに（Linux コンテナ用のエンジンで）動かす。PATH に、渡された引数を記録する偽の docker.exe があり（podman は無い）、AC-0005-01 の偽の podman と同じに振る舞う
+      （info --format {{json .SecurityOptions}} には [] を返し、base のイメージは今の内容のハッシュでビルド済みで、常駐の隔離環境の container inspect は失敗し、run・exec -u 0・rm -f は成功し、volume ls は何も出さない）。
+      コンテナに入る exec は、印のファイルを作ってから 10 秒待ち、終了コード 0 で終わる。作業ディレクトリはホームでも最上位でもないローカルのディレクトリ。
+      koya は新しいプロセスグループ（CREATE_NEW_PROCESS_GROUP）で、コンソールを持って起動する
+    when: >-
+      koya run --rm --no-gpu base -- true を実行し、印のファイルができたら、GenerateConsoleCtrlEvent で koya のプロセスグループに CTRL_BREAK_EVENT を送る
+    then: >-
+      koya は exec の終わりを待たずに終わり、偽のエンジンは rm -f <使い捨ての名前> を受け取らない
+  - id: AC-0005-24
+    requirement: REQ-0005-08
+    given: >-
+      Linux の機械で、AC-0005-01 と同じ偽の podman があり、作成の run は、印のファイルを作ってから 2 秒待ち、成功する
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- true を実行し、印のファイルができたら koya のプロセスに SIGINT を送る
+    then: >-
+      koya は run の終わりを待たずにすぐに終わり（SIGINT を無視し始めるより手前なので）、偽の podman は、コンテナに入る exec も rm -f <使い捨ての名前> も受け取らない
+  - id: AC-0005-25
+    requirement: REQ-0005-08
+    given: >-
+      AC-0005-18 と同じ偽の podman がある（コンテナに入る exec が、印のファイルを作ってから 2 秒待つ）
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base -- true を実行し、印のファイルができたら koya のプロセスに SIGHUP を送る
+    then: >-
+      koya はすぐに SIGHUP で終わり、偽の podman は rm -f <使い捨ての名前> を受け取らない
+  - id: AC-0005-26
+    requirement: REQ-0005-04
+    given: >-
+      Linux の機械で、AC-0005-01 と同じ偽の podman で、常駐の隔離環境の container inspect は、状態 running、koya.hash が今のハッシュ、koya.opts が dood のコンテナを返す。
+      偽の podman は、info --format "{{.Host.RemoteSocket.Path}}<タブ>{{.Host.RemoteSocket.Exists}}" に「/run/podman/podman.sock」タブ「true」と改行を返し、
+      ソケットの所有グループを調べる run --rm … stat -c %g /koya-probe.sock（FEAT-0009 の REQ-0009-05）には「0」と改行を返す。GPU は --no-gpu で使わない（機械の GPU のデバイスによらない）
+    when: >-
+      koya run --rm --no-gpu --dood --no-pkg-cache base -- true を実行する
+    then: >-
+      常駐の隔離環境があってもソケットを探し、標準エラーに「koya: ホストの podman（/run/podman/podman.sock）をコンテナ内から使えるようにします（/run/podman/podman.sock）」の行が出て、
+      作成の run は使い捨ての名前で出て、その作成の引数に -v /run/podman/podman.sock:/run/podman/podman.sock が含まれる
+  - id: AC-0005-27
+    requirement: REQ-0005-05
+    given: >-
+      AC-0005-03 と同じ偽の podman（作成の run だけが標準エラーに「boom」と出して終了コード 125 で終わる）がある。koya の標準入力は擬似端末（pty）で、標準出力はパイプである
+    when: >-
+      koya run --rm --no-gpu --no-pkg-cache base を実行する（コマンドを書かない）
+    then: >-
+      標準エラーに、FEAT-0004 の AC-0004-30 の 4 行のシェルの警告が出て、続けて「koya: podman run: boom」が出て、終了コードは 1 である（警告は作成の run の失敗より先に出ている）
+  - id: AC-0005-28
+    requirement: REQ-0005-09
+    given: >-
+      作業ディレクトリは / である（作業ディレクトリの検査に当たる場所）。PATH に、渡された引数を記録する偽の podman がある
+    when: >-
+      koya run --rm --win --gpu、koya run --rm --win --dood、koya run --rm --win --pkg-cache をそれぞれ実行する
+    then: >-
+      それぞれ、標準エラーに「koya: --gpu は --win（Windows コンテナ）では使えません」「koya: --dood は --win（Windows コンテナ）では使えません」「koya: --pkg-cache は --win（Windows コンテナ）では使えません」と出て
+      （--rm を付けないときの FEAT-0004 の AC-0004-05 の (e)(f)(h) と同じ文）、どれも終了コードは 1 で、偽の podman には何も出さない
