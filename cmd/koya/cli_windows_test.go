@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -32,6 +33,8 @@ func TestMain(m *testing.M) {
 // fakeEngineMain は偽のエンジン。引数を 1 行ずつ記録し、次のように答える。
 // info は KOYA_FAKE_INFO、image inspect の koya.hash は KOYA_FAKE_HASH、container inspect は KOYA_FAKE_INSPECT（空なら終了コード 1）。
 // コンテナに入る exec -i は、最後の引数が exit3 なら 3、exit0 なら 0 で終わり、KOYA_FAKE_MARK があれば印を作って 10 秒待つ。
+// 待つあいだは、本物のエンジン（コンテナの中へ Ctrl のイベントを渡し、自分は終わらない）と同じく、Ctrl-C・Ctrl-Break では終わらない。
+// 終わると、koya が自身の終わる前に exec の終わりを見て使い捨てを消す（rm -f）ことがあり、AC-0005-23 の前提と合わなくなる。
 func fakeEngineMain(log string, args []string) int {
 	if f, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
 		fmt.Fprintln(f, strings.Join(args, "\x1f"))
@@ -57,6 +60,7 @@ func fakeEngineMain(log string, args []string) int {
 			return 0
 		}
 		if m := os.Getenv("KOYA_FAKE_MARK"); m != "" {
+			signal.Notify(make(chan os.Signal, 1), os.Interrupt)
 			os.WriteFile(m, []byte("x"), 0o644)
 			time.Sleep(10 * time.Second)
 		}
@@ -119,7 +123,10 @@ func TestAC_0001_39_WindowsResidentExitCode(t *testing.T) {
 	c := newWinCLI(t, "podman")
 	name := string(envdomain.NewContainerName("base", envdomain.WorkDir(c.wd)))
 	hash := strings.TrimPrefix(c.env[len(c.env)-1], "KOYA_FAKE_HASH=")
-	inspect := "KOYA_FAKE_INSPECT=/" + name + "\tbase\t" + c.wd + "\trunning\t" + hash + "\t"
+	// コンテナは今回と同じオプションで作られたもの（koya.opts は、既定で使うパッケージのキャッシュ <LOCALAPPDATA>\koya\pkg-cache\base だけ）。
+	// 違うと、作成時の設定の違いの警告（koya: 警告: …）が出る（INV-0019）。
+	opts := "pkg-cache=" + filepath.Join(c.root, "local", "koya", "pkg-cache", "base")
+	inspect := "KOYA_FAKE_INSPECT=/" + name + "\tbase\t" + c.wd + "\trunning\t" + hash + "\t" + opts
 	for _, x := range []struct {
 		cmd  string
 		code int

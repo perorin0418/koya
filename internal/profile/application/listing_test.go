@@ -3,6 +3,7 @@ package application
 import (
 	"bytes"
 	"errors"
+	"path/filepath"
 	"reflect"
 	"runtime"
 	"testing"
@@ -114,7 +115,7 @@ func TestAC_0003_23_ProfilesRows(t *testing.T) {
 	if got := cells(rows); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q", got)
 	}
-	if got, want := domain.UserProfileLocation(userDir), "ユーザー定義プロファイルの置き場所: "+cfg+"/profiles-linux/<名前>/Dockerfile"; got != want {
+	if got, want := domain.UserProfileLocation(userDir), "ユーザー定義プロファイルの置き場所: "+filepath.Join(cfg, "profiles-linux")+"/<名前>/Dockerfile"; got != want {
 		t.Errorf("got %q", got)
 	}
 }
