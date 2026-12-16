@@ -170,9 +170,28 @@ func fakeBin(t *testing.T, dir, name, script string) {
 	}
 }
 
+// hideKoyaConf は、テストを動かす機械（koya のコンテナの中など）に /etc/koya/tmux.conf があるとき、
+// スクリプトを別のマウント名前空間で動かし、/etc/koya を空の tmpfs で隠す。隠せなければ飛ばす。
+func hideKoyaConf(t *testing.T) {
+	t.Helper()
+	if _, err := os.Stat("/etc/koya/tmux.conf"); err != nil {
+		return
+	}
+	if err := exec.Command("/usr/bin/unshare", "-rm", "/bin/sh", "-c", "/usr/bin/mount -t tmpfs none /etc/koya").Run(); err != nil {
+		t.Skip("/etc/koya/tmux.conf があり、unshare で隠せない")
+	}
+	hideEtcKoya = true
+	t.Cleanup(func() { hideEtcKoya = false })
+}
+
+var hideEtcKoya bool
+
 func runScript(t *testing.T, path string, args ...string) (string, int) {
 	t.Helper()
 	cmd := exec.Command("/bin/sh", args...)
+	if hideEtcKoya {
+		cmd = exec.Command("/usr/bin/unshare", append([]string{"-rm", "/bin/sh", "-c", `/usr/bin/mount -t tmpfs none /etc/koya && exec /bin/sh "$@"`, "sh"}, args...)...)
+	}
 	cmd.Env = []string{"PATH=" + path, "TERM=dumb"}
 	out, err := cmd.CombinedOutput()
 	code := 0
@@ -185,9 +204,7 @@ func runScript(t *testing.T, path string, args ...string) (string, int) {
 }
 
 func TestAC_0006_13_NewScriptRunsTmux(t *testing.T) {
-	if _, err := os.Stat("/etc/koya/tmux.conf"); err == nil {
-		t.Skip("/etc/koya/tmux.conf がある")
-	}
+	hideKoyaConf(t)
 	dir := t.TempDir()
 	log := filepath.Join(dir, "log")
 	fakeBin(t, dir, "tmux", `echo "$* TERM=$TERM" >> `+log+"\n")
@@ -206,9 +223,7 @@ func TestAC_0006_14_NoTmux(t *testing.T) {
 }
 
 func TestAC_0006_27_AttachScript(t *testing.T) {
-	if _, err := os.Stat("/etc/koya/tmux.conf"); err == nil {
-		t.Skip("/etc/koya/tmux.conf がある")
-	}
+	hideKoyaConf(t)
 	dir := t.TempDir()
 	log := filepath.Join(dir, "log")
 	fakeBin(t, dir, "tput", "exit 0\n")
