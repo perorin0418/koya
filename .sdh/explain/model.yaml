@@ -1,6 +1,6 @@
 format: sdh/explain@1
 bundle: model
-fingerprint: c0e35cfddaa0003b
+fingerprint: a09616321fa24f48
 voices:
   z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
   m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
@@ -127,6 +127,11 @@ steps:
   - { target: e2e-E2E-0026, who: m, text: 札を新しく付け直すと、何が困るのですか？ }
   - { target: e2e-E2E-0026, who: z, text: 旧版で作ったコンテナが一覧に出なくなり、消せなくなります。 }
   - { target: e2e-E2E-0026, who: z, text: そのため、札の名前と値は、旧版と同じにしました。, say: そのため、札の名前とあたいは、旧版と同じにしました。 }
+  - { target: sec-polestars, who: z, text: 最後に、北極星を二つ決めました。あとから書くコードが、真似てよい手本です。 }
+  - { target: polestar-1, who: z, text: 一つは、共有フォルダーのボリュームの集約です。決まりを、外に頼らずに一つのファイルに持っています。 }
+  - { target: polestar-2, who: z, text: もう一つは、ウィンドウズのデーモンを扱う型です。手順の順番だけを持ち、判断はドメインに任せます。, say: もう一つは、ウィンドウズのデーモンを扱う型です。手順の順番だけを持ち、判断はドメインに任せます。 }
+  - { target: polestar-2, who: m, text: 手本は、いつ使うのですか？ }
+  - { target: polestar-2, who: z, text: コードを書き始める前に読みます。迷ったときに目指す書き方です。 }
   - { target: model-environment, who: z, text: まとめます。四つの区切りに、旧版のふるまいを省かずに書きました。 }
   - { target: vo-engine-DoodResult, who: z, text: DooD の結果はエンジンの性質から分け、作った後の手順の順番は、隔離環境が決めます。, say: ドゥードの結果はエンジンの性質から分け、作った後の手順の順番は、隔離環境が決めます。 }
   - { target: pol-POL-0016, who: z, text: 入口の振り分けと、作成に失敗して残る道と、三つの流れを、今回書き足しました。 }

@@ -1,0 +1,85 @@
+format: sdh/explain@1
+bundle: verify
+fingerprint: ddc12c170a085712
+voices:
+  z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
+  m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
+steps:
+  # 結論
+  - { target: feat-FEAT-0001, who: z, text: 結論から言います。koya を旧版とまったく同じ仕様で作り直し、受入基準四百二十四件がすべて合格しました。, say: 結論から言います。コヤを旧版とまったく同じ仕様で作り直し、受入基準四百二十四件がすべて合格しました。 }
+  - { target: feat-FEAT-0001, who: z, text: コードのレビューは二回目で指摘が無くなり、直さなかった指摘は一件だけです。 }
+  - { target: feat-FEAT-0001, who: z, text: この審査では、戦術設計と機能仕様の小さな直しも、まとめて確かめます。 }
+  # この工程成果物が何を決めるか
+  - { target: feat-FEAT-0001, who: m, text: 実装と検証の審査では、何を見るのですか？ }
+  - { target: feat-FEAT-0001, who: z, text: 受入基準ごとに、テストが合格したかを見ます。画面では、受入基準の一件ずつに合否が付いています。 }
+  - { target: ac-AC-0001-01, who: z, text: たとえば、引数なしで打つと使い方が出る受入基準は、テストで確かめて合格です。 }
+  - { target: ac-AC-0001-01, who: m, text: 合否は、どこから来ているのですか？ }
+  - { target: ac-AC-0001-01, who: z, text: 受領証からです。受領証は、テストを実行した結果を、受入基準の番号ごとに記録したものです。 }
+  - { target: ac-AC-0001-01, who: z, text: 受領証には、どのコミットで実行したかも記録します。今回は、レビューの指摘を直した後のコミットです。 }
+  - { target: ac-AC-0001-01, who: m, text: テストが受入基準のどれを確かめているかは、どう分かるのですか？ }
+  - { target: ac-AC-0001-01, who: z, text: テストの名前に受入基準の番号を入れています。sdh はその番号で結果を受入基準に結び付けます。, say: テストの名前に受入基準の番号を入れています。エスディーエイチはその番号で結果を受入基準に結び付けます。 }
+  # 全体像：作り方
+  - { target: model-environment, who: z, text: 次に作り方の全体像です。コードは業務の四つの区切りに分けました。 }
+  - { target: model-environment, who: z, text: 四つは、隔離環境、プロファイル、コンテナエンジン、本体の更新です。 }
+  - { target: model-environment, who: z, text: 区切りごとに、業務の規則の層、手順の層、外とつなぐ層、画面に出す層の四つに分けています。 }
+  - { target: model-environment, who: m, text: 利用者が打つコマンドは、どこから入るのですか？ }
+  - { target: model-environment, who: z, text: 入口は一つで、cmd の下の koya です。そこから四つの区切りを呼びます。, say: 入口は一つで、シーエムディーの下のコヤです。そこから四つの区切りを呼びます。 }
+  - { target: model-profile, who: m, text: 区切りの中の規則は、新しく考えたのですか？ }
+  - { target: model-profile, who: z, text: いいえ。規則は戦術設計で決めています。どれも旧版とまったく同じ仕様にすると人が決めました。 }
+  # 細部：受入基準の合否
+  - { target: feat-FEAT-0004, who: z, text: ここから受入基準の合否を見ます。十三の機能仕様のどれも、全件が合格です。 }
+  - { target: feat-FEAT-0004, who: z, text: 一番多いのは koya run で、受入基準六十五件がすべて合格です。, say: 一番多いのはコヤランで、受入基準六十五件がすべて合格です。 }
+  - { target: feat-FEAT-0004, who: m, text: テストが無い受入基準は、ありませんか？ }
+  - { target: feat-FEAT-0004, who: z, text: ありません。四百二十四件のどれにもテストがあり、合格しています。 }
+  - { target: feat-FEAT-0011, who: m, text: Windows でしか動かないものは、この PC で確かめられないのではありませんか？, say: ウィンドウズでしか動かないものは、このピーシーで確かめられないのではありませんか？ }
+  - { target: feat-FEAT-0011, who: z, text: はい。Windows でしか動かない受入基準が四件あり、手元では動きません。, say: はい。ウィンドウズでしか動かない受入基準が四件あり、手元では動きません。 }
+  - { target: feat-FEAT-0009, who: z, text: 本物の podman が要る受入基準も一件あります。, say: 本物のポッドマンが要る受入基準も一件あります。 }
+  - { target: feat-FEAT-0001, who: z, text: この五件は GitHub Actions の CI で動かしました。, say: この五件はギットハブアクションズのシーアイで動かしました。 }
+  - { target: feat-FEAT-0001, who: z, text: CI は二つで、podman を入れた Linux と、Windows です。, say: シーアイは二つで、ポッドマンを入れたリナックスと、ウィンドウズです。 }
+  - { target: feat-FEAT-0001, who: m, text: つまり、CI の結果と手元の結果を、一つの受領証にしたのですね？, say: つまり、シーアイの結果と手元の結果を、一つの受領証にしたのですね？ }
+  - { target: feat-FEAT-0001, who: z, text: そうです。二つの CI の結果と手元の結果を合わせて、受領証にしました。, say: そうです。二つのシーアイの結果と手元の結果を合わせて、受領証にしました。 }
+  # 細部：旧版から写したもの
+  - { target: feat-FEAT-0003, who: m, text: 旧版と同じにするのに、作り直さずに写したものはありますか？ }
+  - { target: feat-FEAT-0003, who: z, text: あります。一つは、koya に同梱するプロファイルです。, say: あります。一つは、コヤに同梱するプロファイルです。 }
+  - { target: feat-FEAT-0013, who: z, text: もう一つは、リリースのスクリプトです。 }
+  - { target: feat-FEAT-0013, who: z, text: どちらも、旧版からバイト単位でそのまま写しました。 }
+  # 細部：JSON の読み方
+  - { target: req-REQ-0009-08, who: z, text: 次は、JSON の読み方です。ここだけは、旧版と同じにするための工夫が要りました。, say: 次は、ジェイソンの読み方です。ここだけは、旧版と同じにするための工夫が要りました。 }
+  - { target: req-REQ-0009-08, who: m, text: 同じ Go で作るなら、読み方も同じではないのですか？, say: 同じゴーで作るなら、読み方も同じではないのですか？ }
+  - { target: req-REQ-0009-08, who: z, text: 違います。手元の Go 一・二十七では、JSON を読む部品が新しい版に変わっています。, say: 違います。手元のゴー、いってんにじゅうななでは、ジェイソンを読む部品が新しい版に変わっています。 }
+  - { target: req-REQ-0009-08, who: z, text: 新しい版は、旧版と読み方が違います。 }
+  - { target: req-REQ-0009-08, who: z, text: そこで、Go 一・二十四・十三の部品の写しを使って JSON を読みます。, say: そこで、ゴー、いってんにじゅうよん、てんじゅうさんの部品の写しを使ってジェイソンを読みます。 }
+  - { target: req-REQ-0009-08, who: z, text: たとえば、型が合わないときのエラーの文は、旧版の型の名前で出します。 }
+  # 細部：機能仕様の直し
+  - { target: req-REQ-0009-08, who: m, text: この要求の文は、前の承認から変わったのですか？ }
+  - { target: req-REQ-0009-08, who: z, text: 変わりました。エラーの文の型の名前を旧版に合わせると、要求の文に書き足しました。 }
+  - { target: ac-AC-0004-10, who: z, text: もう一つ、作業ディレクトリの検査の受入基準も、旧版に合わせて直しました。 }
+  - { target: ac-AC-0004-10, who: m, text: 何が旧版と違っていたのですか？ }
+  - { target: ac-AC-0004-10, who: z, text: 共有の下のパスが無い WSL のパスです。最上位の検査に先に当たり、最上位のエラーになります。, say: 共有の下のパスが無いダブリューエスエルのパスです。最上位の検査に先に当たり、最上位のエラーになります。 }
+  - { target: ac-AC-0004-10, who: z, text: 下にパスがある WSL のパスは、これまでどおり WSL のエラーです。この例を一つ足しました。, say: 下にパスがあるダブリューエスエルのパスは、これまでどおりダブリューエスエルのエラーです。この例を一つ足しました。 }
+  # 細部：戦術設計の直し（北極星）
+  - { target: model-engine, who: z, text: 戦術設計の直しは、北極星を二つ登録したことです。 }
+  - { target: model-engine, who: m, text: 北極星とは何ですか？ }
+  - { target: model-engine, who: z, text: コードを書くときの手本にする型です。これから書くコードは、北極星の形にそろえます。 }
+  - { target: agg-engine-UncVolume, who: z, text: 一つ目は、共有フォルダーのボリュームの集約です。集約の手本にします。 }
+  - { target: agg-engine-WindowsDaemon, who: z, text: 二つ目は、Windows のデーモンを扱う型です。手順の層の手本にします。, say: 二つ目は、ウィンドウズのデーモンを扱う型です。手順の層の手本にします。 }
+  - { target: agg-engine-WindowsDaemon, who: m, text: なぜ、コンテナエンジンの区切りから選んだのですか？ }
+  - { target: agg-engine-WindowsDaemon, who: z, text: 最初に書く区切りがコンテナエンジンで、その集約と手順の層の型を手本にすると人が決めたからです。 }
+  # 細部：コードのレビュー
+  - { target: feat-FEAT-0001, who: z, text: 最後に、コードのレビューです。AI のレビュアーが、仕様とコードの食い違いを探しました。, say: 最後に、コードのレビューです。エーアイのレビュアーが、仕様とコードの食い違いを探しました。 }
+  - { target: feat-FEAT-0001, who: z, text: レビューは五つに分けて行い、指摘は二十三件でした。 }
+  - { target: feat-FEAT-0001, who: z, text: 二十三件を直して、二回目のレビューでは指摘がありませんでした。 }
+  - { target: feat-FEAT-0001, who: m, text: 直した指摘は、たとえばどんなものですか？ }
+  - { target: req-REQ-0009-08, who: z, text: 旧版との細かい違いです。さきほどのエラーの文の型の名前も、その一つです。 }
+  - { target: feat-FEAT-0003, who: m, text: 直さなかった一件は、何ですか？ }
+  - { target: feat-FEAT-0003, who: z, text: 同梱プロファイルを埋め込むフォルダーの名前が、機能仕様の文言と違うという指摘です。 }
+  - { target: feat-FEAT-0003, who: m, text: 仕様と違うのに、直さなくてよいのですか？ }
+  - { target: feat-FEAT-0003, who: z, text: フォルダーの置き場所は、設計判断の記録で決めています。コードはそのとおりです。 }
+  - { target: feat-FEAT-0003, who: z, text: 埋め込んだ中のパスは利用者に見えず、利用者に見える振る舞いは旧版と同じです。 }
+  - { target: feat-FEAT-0003, who: z, text: プロファイルの内容から求めるハッシュも、旧版と一致することを受入基準で確かめています。 }
+  # まとめ
+  - { target: feat-FEAT-0001, who: z, text: まとめます。koya を四つの区切りと四つの層で、旧版と同じ仕様に作り直しました。, say: まとめます。コヤを四つの区切りと四つの層で、旧版と同じ仕様に作り直しました。 }
+  - { target: feat-FEAT-0001, who: z, text: 受入基準四百二十四件は、手元と二つの CI の結果を合わせて、すべて合格です。, say: 受入基準四百二十四件は、手元と二つのシーアイの結果を合わせて、すべて合格です。 }
+  - { target: model-engine, who: z, text: 戦術設計には北極星を二つ足し、機能仕様は旧版に合わせて二か所を直しました。 }
+  - { target: feat-FEAT-0003, who: z, text: レビューで直さなかったのは、埋め込むフォルダーの名前の一件です。 }
+  - { target: feat-FEAT-0001, who: z, text: 合否と直したところは、画面の本文で確かめてください。 }
