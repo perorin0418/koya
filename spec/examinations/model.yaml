@@ -2,7 +2,7 @@ format: sdh/signoff@1
 kind: examination
 bundle: model
 by: 16815485+perorin0418@users.noreply.github.com
-at: "2026-12-15T15:58:44Z"
+at: "2026-12-16T04:44:03Z"
 tool_version: 0.3.0
 files:
     - path: spec/contexts/engine/model.yaml
@@ -35,10 +35,12 @@ files:
       blob: b8251a8b3eaf0af530d2066fb4bb4f7812bff548
     - path: spec/flows/FLOW-0010.yaml
       blob: ca52a2a59975c0c044b824de4022962b6ef2cc7e
+    - path: spec/polestars.yaml
+      blob: e4ceccddb72924ff0d55f4a4e4f24e97d8497c2c
     - path: spec/strategic/context-map.yaml
       blob: 7326d26bb173279fe9f8a1c2ed4d2310543129f1
     - path: spec/strategic/glossary.yaml
       blob: 2ca6c76ca01bd09b0d4d98510d9cbc399e4790f7
 round: 2
 epoch: 0
-via: feature
+via: verify

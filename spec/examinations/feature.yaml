@@ -2,7 +2,7 @@ format: sdh/signoff@1
 kind: examination
 bundle: feature
 by: 16815485+perorin0418@users.noreply.github.com
-at: "2026-12-15T15:58:44Z"
+at: "2026-12-16T04:44:03Z"
 tool_version: 0.3.0
 files:
     - path: spec/contexts/engine/model.yaml
@@ -20,7 +20,7 @@ files:
     - path: spec/features/FEAT-0003.yaml
       blob: a26429020ee5bfc7966fc222c5ed1a0545fd3bed
     - path: spec/features/FEAT-0004.yaml
-      blob: b10fd02a2cdb81f31e700494ef57fb99885cbf10
+      blob: 5676af7a43bdffa49e4b9881f57ac9e6e10df6af
     - path: spec/features/FEAT-0005.yaml
       blob: f10f35d2e5f5bfc8cf7750c7e34eb0b73564ee91
     - path: spec/features/FEAT-0006.yaml
@@ -30,7 +30,7 @@ files:
     - path: spec/features/FEAT-0008.yaml
       blob: b3018b08d8b20426c7e87cc56bfde1406e307a01
     - path: spec/features/FEAT-0009.yaml
-      blob: f9eeb6ac080560229ba8fe57c9bbfe7c1a2613c6
+      blob: a49c4206918f842d629c935640ec60385b109562
     - path: spec/features/FEAT-0010.yaml
       blob: b1a1b4d58538f6d2fd66d79271350e085c7a91de
     - path: spec/features/FEAT-0011.yaml
@@ -57,3 +57,4 @@ files:
       blob: ca52a2a59975c0c044b824de4022962b6ef2cc7e
 round: 1
 epoch: 0
+via: verify
