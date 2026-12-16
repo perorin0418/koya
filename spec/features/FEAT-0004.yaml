@@ -611,14 +611,15 @@ acceptance:
     given: >-
       Windows の koya の、作業ディレクトリの検査の単体の検査。ホームディレクトリは C:\Users\me
     when: >-
-      作業ディレクトリ C:\、\\server\share\、\\?\C:\x、\\wsl$\Ubuntu\home、\\WSL.LOCALHOST\Ubuntu、\\srv\share\proj（--win あり）、\\srv\share\proj（--win なし）、C:\Users\me、C:\Users\me\src をそれぞれ検査する
+      作業ディレクトリ C:\、\\server\share\、\\?\C:\x、\\wsl$\Ubuntu\home、\\WSL.LOCALHOST\Ubuntu\home、\\WSL.LOCALHOST\Ubuntu、\\srv\share\proj（--win あり）、\\srv\share\proj（--win なし）、C:\Users\me、C:\Users\me\src をそれぞれ検査する
     then: |
       それぞれ次のとおりになる。
         C:\ → 「C:\（ドライブやファイルシステムの最上位）はマウントできません。プロジェクトのディレクトリで実行してください」
         \\server\share\ → 「\\server\share\（ドライブやファイルシステムの最上位）はマウントできません。プロジェクトのディレクトリで実行してください」
         \\?\C:\x → 「\\?\C:\x はマウントできません。ローカルのドライブかネットワーク上のパス（\\server\share\...）で実行してください」
         \\wsl$\Ubuntu\home → 「WSL のディストリビューションのパス（\\wsl$\... など）はマウントできません。WSL の中で Linux 版の koya を使ってください」
-        \\WSL.LOCALHOST\Ubuntu → 同じく WSL のエラー
+        \\WSL.LOCALHOST\Ubuntu\home → 同じく WSL のエラー
+        \\WSL.LOCALHOST\Ubuntu → 「\\WSL.LOCALHOST\Ubuntu（ドライブやファイルシステムの最上位）はマウントできません。プロジェクトのディレクトリで実行してください」（共有の下のパスが無いので、最上位の検査に先に当たる）
         \\srv\share\proj（--win あり） → 「ネットワーク上のパス（\\server\share）は --win（Windows コンテナ）では使えません。ローカルのドライブで実行するか、Linux コンテナで使ってください」
         \\srv\share\proj（--win なし） → エラーなし
         C:\Users\me → 「ホームディレクトリそのものはマウントできません（隔離にならないため）。プロジェクトのディレクトリで実行してください」

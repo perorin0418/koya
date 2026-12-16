@@ -1,0 +1,7 @@
+format: sdh/polestars@1
+# 人が決めた：最初に書くエンジンの区切りの、集約とアプリケーション層の型を手本にする
+polestars:
+  - pattern: aggregate
+    path: internal/engine/domain/unc_volume.go
+  - pattern: application-service
+    path: internal/engine/application/windows_daemon.go
