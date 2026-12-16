@@ -34,13 +34,13 @@ func (s *Service) Attach(o AttachOptions) error {
 		return err
 	}
 	t := targetOf(e)
-	name := domain.NewContainerName(profile, wd)
+	name := domain.NewContainerNameFor(s.ops(), profile, wd)
 	var read *domain.ContainerState
 	if st, ok := e.InspectContainer(engdomain.ContainerName(name)); ok {
 		v := stateOf(st)
 		read = &v
 	}
-	env := domain.NewEnvironment(profile, wd, read)
+	env := domain.NewEnvironment(s.ops(), profile, wd, read)
 	if env.State() != domain.EnvRunning {
 		return domain.NoRunningContainerError(profile)
 	}

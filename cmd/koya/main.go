@@ -200,8 +200,12 @@ var newService = envapp.NewService
 
 // configDir は koya の設定ディレクトリ（REQ-0002-01。プロファイルの利用者の置き場所の親）。
 func configDir() string {
-	env := envdomain.OSEnv{Getenv: os.Getenv, Ops: envdomain.PathOps{GOOS: goruntime.GOOS, Join: filepath.Join, Dir: filepath.Dir, Clean: filepath.Clean}}
-	return env.ConfigDir()
+	return configDirFrom(os.Getenv, envdomain.PathOps{GOOS: goruntime.GOOS, Join: filepath.Join, Dir: filepath.Dir, Clean: filepath.Clean})
+}
+
+// configDirFrom は、環境変数 getenv と OS のパスの扱い ops から、environment の規則で設定ディレクトリを求める（検査で OS を外から渡す）。
+func configDirFrom(getenv func(string) string, ops envdomain.PathOps) string {
+	return envdomain.OSEnv{Getenv: getenv, Ops: ops}.ConfigDir()
 }
 
 func cmdRun(args []string) error {

@@ -382,3 +382,25 @@ func WindowsDir(p string) string {
 	}
 	return p[:vol] + dir
 }
+
+// WindowsBaseName は Go の filepath.Base の Windows での規則で、パスの最後の要素を返す。
+func WindowsBaseName(p string) string {
+	if p == "" {
+		return "."
+	}
+	for len(p) > 0 && isWinSep(p[len(p)-1]) {
+		p = p[:len(p)-1]
+	}
+	p = p[windowsVolumeLen(p):]
+	i := len(p) - 1
+	for i >= 0 && !isWinSep(p[i]) {
+		i--
+	}
+	if i >= 0 {
+		p = p[i+1:]
+	}
+	if p == "" {
+		return `\`
+	}
+	return p
+}

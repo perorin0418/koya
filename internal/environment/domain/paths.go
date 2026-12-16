@@ -6,13 +6,14 @@ import (
 	"strings"
 )
 
-// PathOps は、koya が動く OS（GOOS）のパスの規則（Go の filepath の Join・Dir・Clean）。
+// PathOps は、koya が動く OS（GOOS）のパスの規則（Go の filepath の Join・Dir・Clean・Base）。
 // 検査では、Linux の機械で Windows の規則を渡せるように、外から受け取る。
 type PathOps struct {
 	GOOS  string
 	Join  func(elem ...string) string
 	Dir   func(string) string
 	Clean func(string) string
+	Base  func(string) string
 }
 
 // --- ネットワーク上のパス（REQ-0010-01） ---

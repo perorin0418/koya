@@ -270,7 +270,7 @@ func (h *harness) respond(args []string) (reply, bool) {
 
 // name は作業ディレクトリとプロファイルから決まるコンテナの名前。
 func (h *harness) name(profile string) string {
-	return string(domain.NewContainerName(profile, domain.WorkDir(h.wd)))
+	return string(domain.NewContainerNameFor(h.svc.ops(), profile, domain.WorkDir(h.wd)))
 }
 
 // running は container inspect に返すコンテナの行を決める。

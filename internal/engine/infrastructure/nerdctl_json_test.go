@@ -19,6 +19,9 @@ func TestAC_0009_13_SnapshotterRoot(t *testing.T) {
 		{`[{"type":"io.containerd.content.v1","id":"overlayfs","exports":{"root":"/c"}}]`, "containerd のスナップショッター overlayfs のデータの置き場所が分かりません"},
 		{`not-json`, "containerd のプラグインの情報を読めません: invalid character 'o' in literal null (expecting 'u')"},
 		{`{"plugins":5}`, "containerd のプラグインの情報を読めません: json: cannot unmarshal object into Go value of type []container.plugin"},
+		// 要素の型が合わないとき、旧版の文は要素の型（container.plugin）になる。
+		{`[5]`, "containerd のプラグインの情報を読めません: json: cannot unmarshal number into Go value of type container.plugin"},
+		{`["x"]`, "containerd のプラグインの情報を読めません: json: cannot unmarshal string into Go value of type container.plugin"},
 	}
 	for _, c := range bad {
 		_, err := SnapshotterRoot(c.in, "overlayfs")

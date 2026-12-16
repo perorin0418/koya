@@ -141,8 +141,7 @@ func TestAC_0004_10_WindowsWorkDirCheck(t *testing.T) {
 	eqv(t, check(`\\server\share\`, false), `\\server\share\`+top)
 	eqv(t, check(`\\?\C:\x`, false), `\\?\C:\x はマウントできません。ローカルのドライブかネットワーク上のパス（\\server\share\...）で実行してください`)
 	eqv(t, check(`\\wsl$\Ubuntu\home`, false), wsl)
-	// 仕様の食い違い：AC-0004-10 は \\WSL.LOCALHOST\Ubuntu を WSL のエラーとするが、旧版のコード（Go の filepath.Dir を先に確かめる）では、
-	// 共有の下のパスが無い \\<サーバー>\<共有> は親が自分自身になり、最上位のエラーになる。コードに従う（報告に挙げる）。
+	// AC どおり（共有の下のパスが無いので最上位に先に当たる）。
 	eqv(t, check(`\\WSL.LOCALHOST\Ubuntu`, false), `\\WSL.LOCALHOST\Ubuntu`+top)
 	eqv(t, check(`\\WSL.LOCALHOST\Ubuntu\home`, false), wsl)
 	eqv(t, check(`\\srv\share\proj`, true), `ネットワーク上のパス（\\server\share）は --win（Windows コンテナ）では使えません。ローカルのドライブで実行するか、Linux コンテナで使ってください`)
@@ -743,4 +742,83 @@ func TestAC_0004_65_PkgCacheNotUsedForWin(t *testing.T) {
 	h := newHarness(t)
 	h.config("pkg-cache.linux.dir =")
 	expectErr(t, h.run(noGPU(opts("base", "true"))), domain.ErrNoPkgCacheRoot.Error())
+}
+
+// AC-0004-33: koya run --no-gpu --home -e B=2 -e A=1 -p 8080:80 -v /data:/data --net none --ro base -- true の作成の run の並び。
+func TestAC_0004_33_RunArgsOrder(t *testing.T) {
+	h := newHarness(t)
+	o := noGPU(opts("base", "true"))
+	o.Home = true
+	o.Env = []string{"B=2", "A=1"}
+	o.Ports = []string{"8080:80"}
+	o.Volumes = []string{"/data:/data"}
+	o.Net = "none"
+	o.ReadOnly = true
+	h.mustRun(o)
+	home := h.data + "/koya/home/base"
+	cache := h.cache + "/koya/pkg-cache/base"
+	eqs(t, h.fe.runArgs(), []string{
+		"run", "--init", "-d", "--name", h.name("base"), "--entrypoint", "sleep",
+		"--label", "koya.managed=true",
+		"--label", "koya.profile=base",
+		"--label", "koya.workdir=" + h.wd,
+		"--label", "koya.hash=" + h.hashOf("base"),
+		"--label", "koya.opts=net=none;ro;e=A=1;e=B=2;p=8080:80;v=/data:/data;home=" + home + ";pkg-cache=" + cache,
+		"--hostname", "koya-base",
+		"-e", "KOYA_PROFILE=base",
+		"-e", "HOME=" + h.home,
+		"-e", "USER=me",
+		"-e", "LOGNAME=me",
+		"-v", home + ":" + h.home + ":z",
+		"-v", h.wd + ":" + h.wd + ":ro,z",
+		"-w", h.wd,
+		"-v", cache + ":/var/cache/koya:z",
+		"-e", "XDG_CACHE_HOME=/var/cache/koya",
+		"-e", "npm_config_cache=/var/cache/koya/npm",
+		"-e", "GOMODCACHE=/var/cache/koya/go-mod",
+		"-e", "UV_LINK_MODE=copy",
+		"--user", "1000:1000",
+		"--network", "none",
+		"-e", "B=2",
+		"-e", "A=1",
+		"-p", "8080:80",
+		"-v", "/data:/data",
+		"localhost/koya/base:latest", "infinity",
+	})
+}
+
+// REQ-0004-09: --win のコンテナの中のユーザーは、今のユーザーをもう一度問い合わせたユーザー名から作り、得られないときだけ環境変数 USERNAME を使う。
+func TestREQ_0004_09_WinUserName(t *testing.T) {
+	for _, c := range []struct {
+		second error
+		want   string
+	}{
+		{nil, `DOM\Second`},
+		{errors.New("user: unknown userid"), "EnvUser"},
+	} {
+		h, _ := windowsHarness(t, `C:\work\proj`)
+		h.env["USERNAME"] = "EnvUser"
+		calls := 0
+		h.svc.Account = func() (domain.HostAccount, error) {
+			calls++
+			if calls == 1 {
+				return domain.HostAccount{Username: `DOM\first`, Uid: "S-1", Gid: "S-2", HomeDir: `C:\Users\first`}, nil
+			}
+			if c.second != nil {
+				return domain.HostAccount{}, c.second
+			}
+			return domain.HostAccount{Username: `DOM\Second`}, nil
+		}
+		fe := winTargetEngine(h)
+		o := opts("base", "true")
+		o.Win, o.Home, o.OptsGiven = true, true, true
+		h.mustRun(o)
+		run := fe.find("-H", "npipe:////./pipe/koya_docker", "run")
+		if calls != 2 || len(run) != 1 {
+			t.Fatalf("calls=%d %q", calls, fe.joined())
+		}
+		if want := domain.WindowsContainerUser(c.want); !contains(fe.joined(), "-H npipe:////./pipe/koya_docker exec "+run[0][5]+` reg.exe add HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders /v AppData /t REG_EXPAND_SZ /d `+want.Home+`\AppData\Roaming /f`) {
+			t.Errorf("ユーザー %s のホームではありません: %q", want.Home, fe.joined())
+		}
+	}
 }

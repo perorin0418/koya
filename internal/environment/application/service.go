@@ -96,11 +96,11 @@ func NewService() *Service {
 func (s *Service) ops() domain.PathOps {
 	switch {
 	case s.GOOS == goruntime.GOOS:
-		return domain.PathOps{GOOS: s.GOOS, Join: filepath.Join, Dir: filepath.Dir, Clean: filepath.Clean}
+		return domain.PathOps{GOOS: s.GOOS, Join: filepath.Join, Dir: filepath.Dir, Clean: filepath.Clean, Base: filepath.Base}
 	case s.GOOS == "windows":
-		return domain.PathOps{GOOS: s.GOOS, Join: engdomain.WindowsJoin, Dir: engdomain.WindowsDir, Clean: engdomain.WindowsClean}
+		return domain.PathOps{GOOS: s.GOOS, Join: engdomain.WindowsJoin, Dir: engdomain.WindowsDir, Clean: engdomain.WindowsClean, Base: engdomain.WindowsBaseName}
 	}
-	return domain.PathOps{GOOS: s.GOOS, Join: path.Join, Dir: path.Dir, Clean: path.Clean}
+	return domain.PathOps{GOOS: s.GOOS, Join: path.Join, Dir: path.Dir, Clean: path.Clean, Base: path.Base}
 }
 
 func (s *Service) osEnv() domain.OSEnv { return domain.OSEnv{Getenv: s.Getenv, Ops: s.ops()} }

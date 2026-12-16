@@ -1,10 +1,14 @@
 package application
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -176,6 +180,22 @@ type daemonFixture struct {
 	execs    [][]string
 	engine   *recorder
 	admin    bool
+	fetched  []string // 取得元に頼んだ URL
+}
+
+// roundTrip は HTTP の取得元の差し替え。
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// serveZip は、取得元が z を返し、照合の期待値を z の SHA-256 にする差し替え。
+func (f *daemonFixture) serveZip(z []byte) {
+	f.d.HTTP = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		f.fetched = append(f.fetched, r.URL.String())
+		return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Body: io.NopCloser(bytes.NewReader(z)), Request: r}, nil
+	})}
+	sum := sha256.Sum256(z)
+	f.d.WantSHA256 = hex.EncodeToString(sum[:])
 }
 
 func newDaemonFixture(t *testing.T) *daemonFixture {
@@ -201,7 +221,10 @@ func newDaemonFixture(t *testing.T) *daemonFixture {
 			f.execs = append(f.execs, append([]string{name}, args...))
 			return nil, nil
 		},
-		Fetch:  func() ([]byte, error) { return nil, errors.New("取得は差し替えていません") },
+		HTTP: &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			f.fetched = append(f.fetched, r.URL.String())
+			return nil, errors.New("取得元は差し替えていません")
+		})},
 		Getenv: func(k string) string { return env[k] },
 		Now:    f.clock.Now,
 		Sleep:  f.clock.Sleep,

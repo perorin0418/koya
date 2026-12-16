@@ -172,7 +172,7 @@ func TestAC_0012_05_NoticeConditions(t *testing.T) {
 	for _, x := range []struct {
 		args []string
 		out  string
-	}{{[]string{"win"}, specBlock(t, "AC-0001-08")}, {[]string{"ls", "-h"}, lsUsage}} {
+	}{{[]string{"win"}, specBlock(t, "AC-0001-08")}, {[]string{"ls", "-h"}, specBlockN(t, "AC-0007-11", 0)}} {
 		c.freshCache()
 		resetAPIHits()
 		r := c.runTTY(x.args...)
@@ -195,9 +195,13 @@ func TestAC_0012_06_NoticeNotApplicableCLI(t *testing.T) {
 	if n := len(apiRequests()); n != 0 {
 		t.Errorf("要求 %d 回", n)
 	}
-	if _, err := os.Stat(filepath.Join(c.wd, "cache")); err == nil {
-		t.Error("相対パスの下に記録ができました")
-	}
+	// 作業ディレクトリ・HOME・XDG_CACHE_HOME を含む一時フォルダーの全体を走査し、どこにも記録が無いことを確かめる
+	filepath.WalkDir(c.root, func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && d.Name() == "update-check.json" {
+			t.Errorf("記録ができました: %s", p)
+		}
+		return nil
+	})
 }
 
 // AC-0012-07: 記録のフォルダーとファイルの権限と、中身の形。

@@ -32,8 +32,8 @@ type Environment struct {
 }
 
 // NewEnvironment は隔離環境を、読み戻した状態（無ければ nil）から作る。
-func NewEnvironment(profile string, wd WorkDir, read *ContainerState) *Environment {
-	return &Environment{Name: NewContainerName(profile, wd), Profile: profile, WorkDir: wd, state: StateOf(read)}
+func NewEnvironment(ops PathOps, profile string, wd WorkDir, read *ContainerState) *Environment {
+	return &Environment{Name: NewContainerNameFor(ops, profile, wd), Profile: profile, WorkDir: wd, state: StateOf(read)}
 }
 
 // State は今の状態。
@@ -98,8 +98,8 @@ type OneShotEnvironment struct {
 }
 
 // NewOneShotEnvironment は使い捨ての隔離環境を作る前の値（状態は removed。CreateOneshot で running になる）。
-func NewOneShotEnvironment(profile string, wd WorkDir, pid int) *OneShotEnvironment {
-	return &OneShotEnvironment{Name: OneShotName(NewContainerName(profile, wd), pid), Profile: profile, WorkDir: wd, state: EnvRemoved}
+func NewOneShotEnvironment(ops PathOps, profile string, wd WorkDir, pid int) *OneShotEnvironment {
+	return &OneShotEnvironment{Name: OneShotName(NewContainerNameFor(ops, profile, wd), pid), Profile: profile, WorkDir: wd, state: EnvRemoved}
 }
 
 // State は今の状態。

@@ -129,7 +129,7 @@ func (e *Engine) createWindows(s domain.ContainerSpec) error {
 	for _, c := range domain.ShellFolderCommands(s.Name, s.User.Home) {
 		if err := e.Quiet(c...); err != nil {
 			_ = e.Quiet(domain.RemoveArgs(s.Name)...)
-			return errors.New(domain.ShellFolderError(err))
+			return fmt.Errorf("永続ホームのフォルダの設定に失敗しました: %w", err)
 		}
 	}
 	return nil

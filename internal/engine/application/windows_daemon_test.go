@@ -82,7 +82,7 @@ func TestAC_0011_14_EnsureRunning(t *testing.T) {
 	if _, err := f.d.Ensure(baseOK); err != nil {
 		t.Fatal(err)
 	}
-	if f.stderr.Len() != 0 || len(f.elevated) != 0 || len(f.engine.calls) != 1 {
+	if f.stderr.Len() != 0 || len(f.elevated) != 0 || !reflect.DeepEqual(f.engine.joined(), []string{versionCall}) {
 		t.Errorf("何もしないはずです: %q %q %q", f.stderr.String(), f.elevated, f.engine.joined())
 	}
 	g := newDaemonFixture(t)
@@ -250,8 +250,7 @@ func installFixture(t *testing.T, zipNames ...string) *daemonFixture {
 	if len(zipNames) == 0 {
 		zipNames = []string{"docker/dockerd.exe", "docker/docker.exe"}
 	}
-	z := dockerZip(t, zipNames...)
-	f.d.Fetch = func() ([]byte, error) { return z, nil }
+	f.serveZip(dockerZip(t, zipNames...))
 	f.d.CombinedOutput = func(name string, args ...string) ([]byte, error) {
 		f.execs = append(f.execs, append([]string{name}, args...))
 		if strings.HasSuffix(name, "dockerd.exe") {
@@ -285,6 +284,14 @@ func TestAC_0011_24_Install(t *testing.T) {
 	if !contains(f.svc.log, "start koya-docker") {
 		t.Errorf("サービスを起動していません: %q", f.svc.log)
 	}
+	if !reflect.DeepEqual(f.fetched, []string{"https://download.docker.com/win/static/stable/x86_64/docker-29.9.3.zip"}) {
+		t.Errorf("取得元: %q", f.fetched)
+	}
+	for _, n := range []string{"dockerd.exe", "docker.exe"} {
+		if got := f.fs.read(`C:\Program Files\koya\docker-29.9.3\` + n); got != "bin:docker/"+n {
+			t.Errorf("展開先の %s: %q", n, got)
+		}
+	}
 }
 
 func contains(ss []string, s string) bool {
@@ -305,11 +312,9 @@ func TestAC_0011_25_InstallVariants(t *testing.T) {
 	f.fs.write(t, p.Config, `{"debug":true}`)
 	f.svc.missing["koya-docker"] = false
 	f.svc.states["koya-docker"] = []uint32{4}
-	fetched := false
-	f.d.Fetch = func() ([]byte, error) { fetched = true; return nil, nil }
-	if err := f.d.Install(`DOM\taro`); err != nil || fetched || len(f.execs) != 0 || f.fs.read(p.Config) != `{"debug":true}` ||
+	if err := f.d.Install(`DOM\taro`); err != nil || len(f.fetched) != 0 || len(f.execs) != 0 || f.fs.read(p.Config) != `{"debug":true}` ||
 		contains(f.svc.log, "stop koya-docker") || !contains(f.svc.log, "start koya-docker") {
-		t.Errorf("(a) %v fetched=%v execs=%q log=%q", err, fetched, f.execs, f.svc.log)
+		t.Errorf("(a) %v fetched=%q execs=%q log=%q", err, f.fetched, f.execs, f.svc.log)
 	}
 	// (b)
 	f = installFixture(t)
@@ -352,9 +357,7 @@ func TestAC_0011_26_InstallErrors(t *testing.T) {
 	}
 	f = installFixture(t)
 	f.svc.missing["vmcompute"] = true
-	fetched := false
-	f.d.Fetch = func() ([]byte, error) { fetched = true; return nil, nil }
-	if err := f.d.Install("u"); err != domain.ErrNoContainersFeature || fetched {
+	if err := f.d.Install("u"); err != domain.ErrNoContainersFeature || len(f.fetched) != 0 {
 		t.Errorf("(b) %v", err)
 	}
 	f = installFixture(t, "docker/docker.exe")
@@ -405,6 +408,7 @@ type scmFake struct {
 	startErr    error
 	controlErr  error
 	started     bool
+	stopped     bool // ControlStop が呼ばれた
 }
 
 func (s *scmFake) OpenSCManager() (uintptr, error) {
@@ -429,7 +433,7 @@ func (s *scmFake) QueryServiceStatus(uintptr) (uint32, error) {
 	return v, nil
 }
 func (s *scmFake) StartService(uintptr) error { s.started = true; return s.startErr }
-func (s *scmFake) ControlStop(uintptr) error  { return s.controlErr }
+func (s *scmFake) ControlStop(uintptr) error  { s.stopped = true; return s.controlErr }
 func (s *scmFake) CloseServiceHandle(uintptr) {}
 
 // AC-0011-29: koya win _start の処理（Windows の API と時計を差し替え）。
@@ -480,6 +484,9 @@ func TestAC_0011_30_Uninstall(t *testing.T) {
 	f := uninstallFixture(t, s, `C:\Program Files\koya\docker-29.9.3\dockerd.exe`)
 	if err := f.d.Uninstall(); err != nil {
 		t.Fatal(err)
+	}
+	if !s.stopped {
+		t.Errorf("ControlService で停止を頼んでいません")
 	}
 	eqCalls(t, "sc.exe", f.execs, [][]string{{"sc.exe", "delete", "koya-docker"}})
 	want := "koya: サービス koya-docker の登録を外しました\n" +

@@ -119,7 +119,7 @@ func TestAC_0001_12_ExitCodes(t *testing.T) {
 	if r.code != 3 || matchLine(r.stderr, `^koya: `) {
 		t.Errorf("koya run --rm: %+v", r)
 	}
-	c.run("stop", "-h").expect(t, 0, stopUsage, "")
+	c.run("stop", "-h").expect(t, 0, specBlockN(t, "AC-0007-11", 1), "")
 }
 
 // AC-0001-13: 読めないオプションは「flag のエラー」、空行、使い方。
@@ -144,7 +144,7 @@ func TestAC_0001_14_HelpFlags(t *testing.T) {
 func TestAC_0001_27_VerboseWithValue(t *testing.T) {
 	c := newCLI(t)
 	c.fake("podman")
-	c.run("ls", "--verbose=true").expectErr(t, "koya: flag provided but not defined: -verbose\n\n"+lsUsage+"\n")
+	c.run("ls", "--verbose=true").expectErr(t, "koya: flag provided but not defined: -verbose\n\n"+specBlockN(t, "AC-0007-11", 0)+"\n")
 }
 
 // AC-0001-15: オプションは位置引数の後ろでも読む。-- の直後は位置引数。

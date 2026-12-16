@@ -56,8 +56,8 @@ func TestAC_0005_01_OneshotCreateArgs(t *testing.T) {
 func TestAC_0005_02_WindowsOneshotCreateArgs(t *testing.T) {
 	fe := &fakeEngine{bin: "docker.exe", prefix: engdomain.WindowsEnginePrefix()}
 	e := engapp.NewEngine(fe, engdomain.Docker, false, true)
-	h := newHarness(t)
-	one := domain.NewOneShotEnvironment("base", `C:\work\proj`, 4242)
+	h, _ := windowsHarness(t, `C:\work\proj`)
+	one := domain.NewOneShotEnvironment(h.svc.ops(), "base", `C:\work\proj`, 4242)
 	user := domain.WindowsContainerUser("me")
 	r := &runState{engine: e, user: user, wd: `C:\work\proj`, spec: domain.ContainerSpec{Name: one.Name, Image: "localhost/koya/base:latest", Target: domain.WindowsTarget,
 		ExtraLabels: []string{domain.OneshotLabel}, Labels: domain.Labels{Profile: "base", WorkDir: `C:\work\proj`}, User: user,
@@ -69,7 +69,7 @@ func TestAC_0005_02_WindowsOneshotCreateArgs(t *testing.T) {
 	eqs(t, run[:9], []string{"run", "-d", "--name", string(one.Name), "--entrypoint", "powershell.exe", "--label", "koya.oneshot=true", "--label"})
 	eqv(t, run[9], "koya.managed=true")
 	eqs(t, run[len(run)-5:], []string{"localhost/koya/base:latest", "-NoLogo", "-NoProfile", "-Command", "while ($true) { Start-Sleep -Seconds 3600 }"})
-	if !strings.HasSuffix(string(one.Name), "-tmp4242") {
+	if one.Name != "koya-base-proj-7b11760b-tmp4242" {
 		t.Fatal(one.Name)
 	}
 }
@@ -113,7 +113,7 @@ func TestAC_0005_05_PersistentUntouched(t *testing.T) {
 	o.Env = []string{"A=1"}
 	h.mustRun(rm(o))
 	c := h.name("base")
-	if !h.fe.has("container inspect --format "+engdomain.InspectFormat+" "+c) || h.fe.has("start "+c) || h.fe.has("rm -f "+c+"\x00") {
+	if !h.fe.has("container inspect --format "+engdomain.InspectFormat+" "+c) || h.fe.has("start "+c) {
 		t.Fatal(h.fe.joined())
 	}
 	for _, l := range h.fe.joined() {

@@ -83,7 +83,14 @@ func (s *Service) Run(o RunOptions) error {
 		return err
 	}
 	if o.Win {
-		r.user = domain.WindowsContainerUser(acct.Username)
+		// 旧版のとおり、今のユーザーをもう一度問い合わせ、得られないときだけ環境変数 USERNAME を使う（REQ-0004-09）。
+		name := ""
+		if a, err := s.Account(); err == nil {
+			name = a.Username
+		} else {
+			name = s.Getenv("USERNAME")
+		}
+		r.user = domain.WindowsContainerUser(name)
 	}
 	// (4) エンジン
 	settings := profdomain.LinuxSettings()
@@ -116,7 +123,7 @@ func (s *Service) Run(o RunOptions) error {
 		return err
 	}
 	hash := domain.ContentHash(ph)
-	name := domain.NewContainerName(r.profile, wd)
+	name := domain.NewContainerNameFor(ops, r.profile, wd)
 	r.opts = domain.CreationOptions{Net: o.Net, ReadOnly: o.ReadOnly, Env: o.Env, Ports: o.Ports, Volumes: o.Volumes, Dood: o.Dood}
 	// (7) 永続ホーム
 	if domain.UseHome(cfg.HomeEnabled(r.profile), func() bool { return profapp.HomeDefault(e, r.profile) }, o.Home, o.NoHome) {
@@ -143,7 +150,7 @@ func (s *Service) Run(o RunOptions) error {
 		v := stateOf(st)
 		info = &v
 	}
-	envAgg := domain.NewEnvironment(r.profile, wd, info)
+	envAgg := domain.NewEnvironment(ops, r.profile, wd, info)
 	exists := envAgg.Exists()
 	creates := !exists || o.Rm
 	// (10) GPU・DooD・共有フォルダー
@@ -418,7 +425,7 @@ func (s *Service) doodHint(r *runState) {
 
 // runOneshot は使い捨ての隔離環境を作ってコマンドを子プロセスとして動かし、終わったら消す（INV-0012・INV-0013）。
 func (s *Service) runOneshot(r *runState, tty bool, command []string) error {
-	one := domain.NewOneShotEnvironment(r.profile, r.wd, s.Pid())
+	one := domain.NewOneShotEnvironment(s.ops(), r.profile, r.wd, s.Pid())
 	r.spec.Name = one.Name
 	r.spec.ExtraLabels = []string{domain.OneshotLabel}
 	if err := s.create(r); err != nil {

@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -117,8 +118,15 @@ func TestAC_0011_35_CreateWindowsContainerVariants(t *testing.T) {
 	if err == nil || err.Error() != "永続ホームのフォルダの設定に失敗しました: docker.exe exec: denied" {
 		t.Errorf("(b) %v", err)
 	}
+	if errors.Unwrap(err) == nil {
+		t.Errorf("(b) 元のエラーを包んでいない: %v", err)
+	}
 	got := r.joined()
-	if len(got) != 4 || got[3] != "-H npipe:////./pipe/koya_docker rm -f koya-node-app-0123abcd" {
+	const regKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders`
+	if len(got) != 4 ||
+		got[1] != `-H npipe:////./pipe/koya_docker exec koya-node-app-0123abcd reg.exe add `+regKey+` /v AppData /t REG_EXPAND_SZ /d C:\Users\taro\AppData\Roaming /f` ||
+		got[2] != `-H npipe:////./pipe/koya_docker exec koya-node-app-0123abcd reg.exe add `+regKey+` /v Local AppData /t REG_EXPAND_SZ /d C:\Users\taro\AppData\Local /f` ||
+		got[3] != "-H npipe:////./pipe/koya_docker rm -f koya-node-app-0123abcd" {
 		t.Errorf("(b) %q", got)
 	}
 	// (c) run が失敗する

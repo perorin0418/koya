@@ -298,10 +298,87 @@ func TestAC_0004_32_CreationLinesInRun(t *testing.T) {
 	o := noPkg(noGPU(opts("base", "true")))
 	o.Volumes = []string{`C:\x:/x`, `\\fs02\data:/data`}
 	h.mustRun(o)
-	c := h.name("base")
+	// 名前は Windows の規則で取ったディレクトリ名（proj）から決まる。
+	const c = "koya-base-proj-41458fcd"
+	if h.name("base") != c {
+		t.Fatalf("名前: %s", h.name("base"))
+	}
 	want := strings.Join(domain.CreationLines(domain.ContainerName(c), "", "", "", &domain.UncMount{Target: "/unc/fs01/share/proj", Addr: "10.0.0.5"},
 		[]*domain.UncMount{nil, {UNC: domain.UNC{Server: "fs02", Share: "data"}, Index: 2, Target: "/data", Addr: "10.0.0.6"}}), "\n")
 	if !strings.Contains(h.stderr.String(), want+"\n") {
 		t.Fatal(h.stderr.String())
+	}
+}
+
+// uncCreateRun は AC-0010-11・AC-0010-13 の条件で koya run を動かす（作業ディレクトリ \\fs01\share\proj、-v C:\src:/src と \\fs02\pub\a:/a:ro,z、--ro、
+// ユーザー u,1・ドメイン D・パスワード p,w）。rootless は偽の docker の info の答え（["name=rootless"] か []）。
+func uncCreateRun(t *testing.T, rootless bool) *uncHarness {
+	t.Helper()
+	h := newUncHarness(t, `\\fs01\share\proj`)
+	h.rootless = rootless
+	h.env["USERNAME"], h.env["USERDOMAIN"] = "u,1", "D"
+	h.password = func() (string, error) { return "p,w", nil }
+	o := noGPU(opts("base", "true"))
+	o.Volumes = []string{`C:\src:/src`, `\\fs02\pub\a:/a:ro,z`}
+	o.ReadOnly = true
+	h.mustRun(o)
+	return h
+}
+
+// AC-0010-11: koya run の手順で、ボリュームを 2 つ作ってから作成の run を出す。o= の uid・gid は偽の docker の info の答えで決まる。
+func TestAC_0010_11_UncVolumesBeforeRun(t *testing.T) {
+	for _, rootless := range []bool{false, true} {
+		h := uncCreateRun(t, rootless)
+		if !h.fe.has("info --format {{json .SecurityOptions}}") {
+			t.Fatalf("rootless=%v: info を出していません: %q", rootless, h.fe.joined())
+		}
+		const c = "koya-base-proj-41458fcd"
+		ids := "uid=1000,gid=1000"
+		if rootless {
+			ids = "uid=0,gid=0"
+		}
+		want := [][]string{
+			{"volume", "rm", "-f", c + "-unc"},
+			{"volume", "create", "--driver", "local", "--label", "koya.managed=true", "--label", `koya.workdir=\\fs01\share\proj`, "--opt", "type=cifs", "--opt", "device=//10.0.0.5/share/proj", "--opt", "o=addr=10.0.0.5,username=u,,1,domain=D," + ids + ",vers=3.0,ro,password=p,,w", c + "-unc"},
+			{"volume", "rm", "-f", c + "-unc-2"},
+			{"volume", "create", "--driver", "local", "--label", "koya.managed=true", "--label", `koya.workdir=\\fs01\share\proj`, "--opt", "type=cifs", "--opt", "device=//10.0.0.6/pub/a", "--opt", "o=addr=10.0.0.6,username=u,,1,domain=D," + ids + ",vers=3.0,ro,password=p,,w", c + "-unc-2"},
+		}
+		i := -1
+		for k, call := range h.fe.calls {
+			if strings.Join(call, "\x00") == strings.Join(want[0], "\x00") {
+				i = k
+				break
+			}
+		}
+		if i < 0 || i+len(want) >= len(h.fe.calls) {
+			t.Fatalf("rootless=%v: %q", rootless, h.fe.joined())
+		}
+		for k, w := range want {
+			eqs(t, h.fe.calls[i+k], w)
+		}
+		if next := h.fe.calls[i+len(want)]; next[0] != "run" {
+			t.Errorf("rootless=%v: ボリュームのあとが作成の run ではありません: %q", rootless, next)
+		}
+	}
+}
+
+// AC-0010-13: koya run の手順で作った、共有フォルダーのボリュームを使う Linux コンテナの作成の run の引数。
+func TestAC_0010_13_UncCreateArgsInRun(t *testing.T) {
+	h := uncCreateRun(t, false)
+	const c = "koya-base-proj-41458fcd"
+	run := h.fe.runArgs()
+	if !contains(run, "-v", c+"-unc:/unc/fs01/share/proj:ro", "-w", "/unc/fs01/share/proj") ||
+		!contains(run, "-v", `C:\src:/src`, "-v", c+"-unc-2:/a:ro,z") ||
+		!contains(run, "--label", `koya.workdir=\\fs01\share\proj`) {
+		t.Fatalf("%q", run)
+	}
+	var opts []string
+	for _, a := range run {
+		if v, ok := strings.CutPrefix(a, "koya.opts="); ok {
+			opts = strings.Split(v, ";")
+		}
+	}
+	if !contains(opts, `v=C:\src:/src`) || !contains(opts, `v=\\fs02\pub\a:/a:ro,z`) {
+		t.Errorf("koya.opts: %q", opts)
 	}
 }

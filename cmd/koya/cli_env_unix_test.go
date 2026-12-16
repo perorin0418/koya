@@ -121,8 +121,29 @@ func oneshot(t *testing.T, rules ...rule) *cli {
 func TestAC_0005_11_Exit255(t *testing.T) {
 	c := oneshot(t, rule{`"exec -i"*`, "kill -9 $$"})
 	r := c.run("run", "--rm", "--no-gpu", "--no-pkg-cache", "base", "--", "true")
-	if r.code != 255 || matchLine(r.stderr, "^koya: ") || hasCall(c.calls("podman"), "rm", "-f") < 0 {
+	if r.code != 255 || matchLine(r.stderr, "^koya: ") {
 		t.Errorf("%+v %q", r, lines(c.calls("podman")))
+	}
+	removedAfterExec(t, c)
+}
+
+// removedAfterExec は、コンテナに入る exec（koya run --rm … base -- true）の名前が使い捨ての名前
+// （containerName("base", wd)+"-tmp" で始まる）で、その名前の rm -f が exec より後に出たことを確かめる。
+func removedAfterExec(t *testing.T, c *cli) {
+	t.Helper()
+	calls := c.calls("podman")
+	i := hasCall(calls, "exec", "-i")
+	if i < 0 {
+		t.Fatalf("コンテナに入る exec がありません: %q", lines(calls))
+	}
+	ex := calls[i]
+	name := ex[len(ex)-2]
+	// -t（と -e TERM=…）は、検査を動かす端末の有無で付くことがあるので、-w から後ろを比べる
+	if len(ex) < 5 || strings.Join(ex[len(ex)-4:], " ") != "-w "+c.wd+" "+name+" true" || !strings.HasPrefix(name, containerName("base", c.wd)+"-tmp") {
+		t.Errorf("exec %q", ex)
+	}
+	if hasCall(calls[i:], "rm", "-f", name) < 0 {
+		t.Errorf("rm -f %s が exec より後にありません: %q", name, lines(calls))
 	}
 }
 
@@ -156,9 +177,10 @@ func TestAC_0005_18_IgnoreSigint(t *testing.T) {
 	cmd := startOneshot(t, c)
 	cmd.Process.Signal(syscall.SIGINT)
 	err := cmd.Wait()
-	if err != nil || hasCall(c.calls("podman"), "rm", "-f") < 0 {
+	if err != nil {
 		t.Errorf("%v %q", err, lines(c.calls("podman")))
 	}
+	removedAfterExec(t, c)
 }
 
 // signalKills は、印のあとに sig を送ると koya がすぐ sig で終わり、rm -f を出さないことを確かめる。

@@ -256,8 +256,3 @@ func ShellFolderCommands(name ContainerName, home string) [][]string {
 	}
 	return cmds
 }
-
-// ShellFolderError は、ユーザーのフォルダーの設定に失敗したときのエラーの文。
-func ShellFolderError(err error) string {
-	return "永続ホームのフォルダの設定に失敗しました: " + err.Error()
-}

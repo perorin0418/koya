@@ -29,7 +29,8 @@ func TestAC_0003_01_InvalidName(t *testing.T) {
 	}
 }
 
-// AC-0003-04：Windows の koya での利用者の置き場所（設定ディレクトリは environment が決めたもの）。
+// AC-0003-04：Windows の koya での利用者の置き場所を、設定ディレクトリから求める部分。
+// 設定ディレクトリを環境変数（XDG_CONFIG_HOME・APPDATA）から求めるところまでつないだ検査は cmd/koya の TestAC_0003_04_UserDirsFromEnvOnWindows。
 func TestAC_0003_04_UserDirsOnWindows(t *testing.T) {
 	winJoin := func(elem ...string) string { return strings.Join(elem, `\`) }
 	cfg := `C:\Users\u\AppData\Roaming\koya`
@@ -200,7 +201,7 @@ func TestAC_0003_38_RemoveRepeatedly(t *testing.T) {
 	}
 }
 
-// AC-0003-11 の後半（INV-0110・INV-0115）：既定は目印がちょうど true のときだけ「使う」。
+// INV-0115（FLOW-0006 の E2E-0020）：既定は目印がちょうど true のときだけ「使う」。
 func TestImageStateDefaults(t *testing.T) {
 	for _, c := range []struct {
 		home, session string

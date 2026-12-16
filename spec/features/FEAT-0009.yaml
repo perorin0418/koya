@@ -113,7 +113,7 @@ requirements:
       REQ-0009-07 を終えたら、システムは、スナップショッターのデータの置き場所を次のとおり決めなければならない。
       (1) info --mode native --format {{json .Daemon.Plugins}} を出力を受け取る形で実行する。失敗したら、エラー「containerd のプラグインの情報を調べられません: <エラーの文>」で終わる。
       (2) 出力の前後の空白（改行を含む。Go の strings.TrimSpace）を除いたものを JSON として読む。{"plugins":[...]} の形で plugins が null でない配列なら、その配列を使う。そう読めなければ、全体を配列 [...] として読み、それも読めなければ、エラー「containerd のプラグインの情報を読めません: <JSON のエラーの文>」で終わる（エラーの文は配列として読んだときのもの）。
-      <JSON のエラーの文> は旧版の Go の encoding/json の文とする。型が合わないときの文は旧版の型の名前を使った json: cannot unmarshal <JSON の値の種類> into Go value of type []container.plugin で固定し、新版で型の名前が変わっても、この文に合わせる（AC-0009-13）。
+      <JSON のエラーの文> は旧版の Go の encoding/json の文とする。型が合わないときの文は旧版の型の名前を使った json: cannot unmarshal <JSON の値の種類> into Go value of type <型> で固定する。<型> は、全体が配列でないときは []container.plugin、配列の要素がオブジェクトでないとき（[5]・["x"] など）は container.plugin とし、新版で型の名前が変わっても、この文に合わせる（AC-0009-13）。
       (3) JSON のキー（type・id・exports）は大文字・小文字を区別せずに当てる（Go の encoding/json の規則。exports の中の root は区別する）。配列の要素を前から見て、type がちょうど io.containerd.snapshotter.v1 で、id が snapshotter の既定値と同じで、exports の root が空でない最初の要素の root を、スナップショッターのデータの置き場所にする。
       無ければ、エラー「containerd のスナップショッター <snapshotter の既定値> のデータの置き場所が分かりません」で終わる
     rationale: >-

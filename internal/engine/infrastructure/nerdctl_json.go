@@ -41,10 +41,16 @@ func SnapshotterRoot(pluginsJSON, snapshotter string) (string, error) {
 // oldJSONError は JSON のエラーの文を旧版のものに合わせる。
 // 型が合わないときの文は、旧版の型の名前（container パッケージの plugin）を使った文で固定する（REQ-0009-08 の (2)）。
 // jsonv1 でも、型の名前はこのパッケージの名前（infrastructure.plugin）になるため。
+// 全体が配列でないとき（[]container.plugin）も、要素の型が合わないとき（[5]・["x"] など。旧版は container.plugin）も置き換える。
 func oldJSONError(err error) string {
 	var te *jsonv1.UnmarshalTypeError
-	if errors.As(err, &te) && te.Struct == "" && te.Field == "" && te.Type.String() == "[]infrastructure.plugin" {
-		return "json: cannot unmarshal " + te.Value + " into Go value of type []container.plugin"
+	if errors.As(err, &te) && te.Struct == "" && te.Field == "" {
+		switch te.Type.String() {
+		case "[]infrastructure.plugin":
+			return "json: cannot unmarshal " + te.Value + " into Go value of type []container.plugin"
+		case "infrastructure.plugin":
+			return "json: cannot unmarshal " + te.Value + " into Go value of type container.plugin"
+		}
 	}
 	return err.Error()
 }

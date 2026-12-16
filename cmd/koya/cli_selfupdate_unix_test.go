@@ -487,4 +487,3 @@ func TestAC_0012_40_DuplicateAssetCLI(t *testing.T) {
 		t.Error("入れ替わっていません")
 	}
 }
-

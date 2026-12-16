@@ -3,9 +3,13 @@ package main
 import (
 	"bytes"
 	"os"
+	"reflect"
 	"testing"
 
+	engdomain "github.com/perorin0418/koya/internal/engine/domain"
 	"github.com/perorin0418/koya/internal/engine/infrastructure"
+	envdomain "github.com/perorin0418/koya/internal/environment/domain"
+	profdomain "github.com/perorin0418/koya/internal/profile/domain"
 )
 
 // captureOutput は os.Stdout・os.Stderr をパイプにして f を動かし、出たものを返す。
@@ -59,4 +63,20 @@ func count(ss []string, s string) int {
 		}
 	}
 	return n
+}
+
+// AC-0003-04: Windows の koya で XDG_CONFIG_HOME が空なら、設定ディレクトリは APPDATA の下の koya で、
+// 利用者のプロファイルの置き場所はその下の profiles-win（Windows コンテナ用）、profiles-linux・profiles（Linux コンテナ用）。
+// 設定ディレクトリは koya の入口と同じ処理（configDirFrom、environment の規則）で、環境変数から求める。
+func TestAC_0003_04_UserDirsFromEnvOnWindows(t *testing.T) {
+	env := map[string]string{"XDG_CONFIG_HOME": "", "APPDATA": `C:\Users\u\AppData\Roaming`, "USERPROFILE": `C:\Users\u`}
+	ops := envdomain.PathOps{GOOS: "windows", Join: engdomain.WindowsJoin, Dir: engdomain.WindowsDir, Clean: engdomain.WindowsClean}
+	cfg := configDirFrom(func(k string) string { return env[k] }, ops)
+	if got, want := profdomain.UserProfileDirs(cfg, profdomain.WindowsTarget, ops.Join), []string{`C:\Users\u\AppData\Roaming\koya\profiles-win`}; !reflect.DeepEqual(got, want) {
+		t.Errorf("win: got %q, want %q", got, want)
+	}
+	want := []string{`C:\Users\u\AppData\Roaming\koya\profiles-linux`, `C:\Users\u\AppData\Roaming\koya\profiles`}
+	if got := profdomain.UserProfileDirs(cfg, profdomain.LinuxTarget, ops.Join); !reflect.DeepEqual(got, want) {
+		t.Errorf("linux: got %q, want %q", got, want)
+	}
 }

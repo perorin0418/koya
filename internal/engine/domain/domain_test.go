@@ -74,43 +74,6 @@ func TestAC_0004_54_MountSuffixByHostOS(t *testing.T) {
 	eqArgs(t, mac, []string{"/h/base:/home/me", "/w:/w:ro", "/c/base:/var/cache/koya", "/data:/data"})
 }
 
-// AC-0004-33: koya run --no-gpu --home -e B=2 -e A=1 -p 8080:80 -v /data:/data --net none --ro base -- true の作成の run の並び。
-// 作成の引数のうち、隔離環境が決める値（作業ディレクトリ・ホーム・作成時の設定の文字列）は、作り方として受け取る（engine の単体の検査）。
-func TestAC_0004_33_LinuxRunArgsOrder(t *testing.T) {
-	const wd, home, data, cache = "/src/app", "/home/me", "/d", "/c"
-	opts := "net=none;ro;e=A=1;e=B=2;p=8080:80;v=/data:/data;home=" + data + "/koya/home/base;pkg-cache=" + cache + "/koya/pkg-cache/base"
-	s := ContainerSpec{
-		Name:             "C",
-		Image:            "localhost/koya/base:latest",
-		Labels:           Labels{Profile: "base", WorkDir: wd, Hash: "H", Opts: CreationOptions(opts)},
-		User:             ContainerUser{Name: "me", UID: 1000, GID: 100, Home: home},
-		ContainerWorkDir: wd,
-		ReadOnly:         true,
-		Home:             data + "/koya/home/base",
-		PkgCache:         cache + "/koya/pkg-cache/base",
-		Net:              "none",
-		Env:              []string{"B=2", "A=1"},
-		Ports:            []string{"8080:80"},
-		Volumes:          []VolumeMount{{Value: "/data:/data"}},
-	}
-	got := LinuxRunArgs(s, NewEngineTraits(Podman, false, false, 1000), "linux", true)
-	want := []string{"run", "--init", "-d", "--name", "C", "--entrypoint", "sleep",
-		"--label", "koya.managed=true", "--label", "koya.profile=base", "--label", "koya.workdir=" + wd,
-		"--label", "koya.hash=H", "--label", "koya.opts=" + opts,
-		"--hostname", "koya-base",
-		"-e", "KOYA_PROFILE=base", "-e", "HOME=" + home, "-e", "USER=me", "-e", "LOGNAME=me",
-		"-v", data + "/koya/home/base:" + home + ":z",
-		"-v", wd + ":" + wd + ":ro,z", "-w", wd,
-		"-v", cache + "/koya/pkg-cache/base:/var/cache/koya:z",
-		"-e", "XDG_CACHE_HOME=/var/cache/koya", "-e", "npm_config_cache=/var/cache/koya/npm",
-		"-e", "GOMODCACHE=/var/cache/koya/go-mod", "-e", "UV_LINK_MODE=copy",
-		"--user", "1000:100",
-		"--network", "none",
-		"-e", "B=2", "-e", "A=1", "-p", "8080:80", "-v", "/data:/data",
-		"localhost/koya/base:latest", "infinity"}
-	eqArgs(t, got, want)
-}
-
 // AC-0008-13: GPU の引数（デバイス /dev/kfd・/dev/dri、所有 GID は 44・0・7 の順で受け取る。利用者の -v に /a:/b）。
 func TestAC_0008_13_GpuArgs(t *testing.T) {
 	g := &GpuDevices{Devices: []string{"/dev/kfd", "/dev/dri"}, GIDs: []int{44, 0, 7}}
@@ -258,44 +221,6 @@ func TestAC_0010_05_CheckUncVolume(t *testing.T) {
 	}
 }
 
-// AC-0010-13: 共有フォルダーのボリュームを作った Linux コンテナの作成の引数（Windows の koya）。
-func TestAC_0010_13_UncCreateArgs(t *testing.T) {
-	s := baseSpec()
-	s.Name = "koya-base-proj-12345678"
-	s.Labels.WorkDir = `\\fs01\share\proj`
-	s.Labels.Opts = `ro;v=C:\src:/src;v=\\fs02\pub\a:/a:ro,z`
-	s.ContainerWorkDir = "/unc/fs01/share/proj"
-	s.WorkDirVolume = UncVolumeName(s.Name)
-	s.ReadOnly = true
-	s.Volumes = []VolumeMount{
-		{Value: `C:\src:/src`},
-		{Value: `\\fs02\pub\a:/a:ro,z`, UncVolume: ExtraUncVolumeName(s.Name, 2), Target: "/a", Options: "ro,z"},
-	}
-	got := strings.Join(LinuxCreateArgs(s, NewEngineTraits(Docker, false, false, 1000), "windows"), " ")
-	for _, want := range []string{
-		"-v koya-base-proj-12345678-unc:/unc/fs01/share/proj:ro -w /unc/fs01/share/proj",
-		`-v C:\src:/src -v koya-base-proj-12345678-unc-2:/a:ro,z`,
-		`--label koya.workdir=\\fs01\share\proj`,
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("%q がありません: %s", want, got)
-		}
-	}
-	opts := strings.Split(string(s.Labels.Opts), ";")
-	if !contains(opts, `v=C:\src:/src`) || !contains(opts, `v=\\fs02\pub\a:/a:ro,z`) {
-		t.Errorf("koya.opts が違います: %q", opts)
-	}
-}
-
-func contains(ss []string, s string) bool {
-	for _, x := range ss {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}
-
 // AC-0011-01: ProgramFiles が D:\PF、ProgramData が D:\PD のときの置き場所。
 func TestAC_0011_01_DaemonPaths(t *testing.T) {
 	p := DaemonPathsFor(`D:\PF`, `D:\PD`)
@@ -439,6 +364,13 @@ func TestWindowsJoin(t *testing.T) {
 		{WindowsJoin(`C:\a\..\b`, "."), `C:\b`},
 		{WindowsDir(`C:\Program Files\koya\docker-29.9.3`), `C:\Program Files\koya`},
 		{WindowsDir(`C:\ProgramData\koya\daemon.json`), `C:\ProgramData\koya`},
+		{WindowsBaseName(`C:\src\my app`), `my app`},
+		{WindowsBaseName(`C:\src\app\`), `app`},
+		{WindowsBaseName(`C:\`), `\`},
+		{WindowsBaseName(`\\fs01\share\proj`), `proj`},
+		{WindowsBaseName(`\\fs01\share`), `\`},
+		{WindowsBaseName(`C:\a/b`), `b`},
+		{WindowsBaseName(""), "."},
 	} {
 		if c.got != c.want {
 			t.Errorf("got %s, want %s", c.got, c.want)

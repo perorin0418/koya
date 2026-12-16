@@ -25,8 +25,10 @@ type DaemonService struct {
 	Elevate   func(args ...string) error
 	// CombinedOutput は外部のコマンド（dockerd.exe・sc.exe）を実行し、標準出力と標準エラーをまとめて返す。
 	CombinedOutput func(name string, args ...string) ([]byte, error)
-	// Fetch はデーモンの zip を取ってきて照合する。
-	Fetch func() ([]byte, error)
+	// HTTP はデーモンの zip を取ってくる HTTP のクライアント（検査では取得元を差し替える）。
+	HTTP *http.Client
+	// WantSHA256 は取ってきた zip の照合に使う期待値（検査では差し替える）。
+	WantSHA256 string
 	// Engine は、つなぐ Windows コンテナ用のエンジンを作る（検査では偽物に差し替える）。
 	Engine func(domain.DaemonPaths) *Engine
 	Getenv func(string) string
@@ -48,14 +50,13 @@ func NewDaemonService() *DaemonService {
 		CombinedOutput: func(name string, args ...string) ([]byte, error) {
 			return exec.Command(name, args...).CombinedOutput()
 		},
-		Fetch: func() ([]byte, error) {
-			return infrastructure.Download(&http.Client{Timeout: 10 * time.Minute}, domain.DownloadURL(), domain.DockerSHA256)
-		},
-		Engine: NewWindowsEngine,
-		Getenv: os.Getenv,
-		Now:    time.Now,
-		Sleep:  time.Sleep,
-		Stderr: os.Stderr,
+		HTTP:       &http.Client{Timeout: 10 * time.Minute},
+		WantSHA256: domain.DockerSHA256,
+		Engine:     NewWindowsEngine,
+		Getenv:     os.Getenv,
+		Now:        time.Now,
+		Sleep:      time.Sleep,
+		Stderr:     os.Stderr,
 	}
 }
 
@@ -171,7 +172,7 @@ func (d *DaemonService) Install(user string) error {
 	if _, err := d.FS.Stat(p.Dockerd()); err != nil {
 		fresh = true
 		d.printf("%s を取ってきます", domain.DownloadURL())
-		zip, err := d.Fetch()
+		zip, err := infrastructure.Download(d.HTTP, domain.DownloadURL(), d.WantSHA256)
 		if err != nil {
 			return err
 		}

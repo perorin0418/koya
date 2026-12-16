@@ -24,7 +24,7 @@ func (c *cli) seed(name, image, hash string) {
 	}
 }
 
-// buildCalls は build の呼び出しの -t の値を順に返す。
+// buildTags は build の呼び出しの -t の値を順に返す。
 func buildTags(calls [][]string) []string {
 	var out []string
 	for _, c := range calls {
@@ -445,4 +445,85 @@ func TestAC_0003_58_DefaultProfileName(t *testing.T) {
 	c.write(filepath.Join(c.wd, ".koya"), "Bad\n")
 	c.run("run", "--no-gpu", "--", "true").expectErr(t, want)
 	noneOf(t, c.calls("podman"), "build", "run", "exec")
+}
+
+// AC-0003-18: koya build --no-cache python は、info に続けて、外部のイメージを取り直してから親も含めてキャッシュなしでビルドする。
+func TestAC_0003_18_NoCacheBuildCLI(t *testing.T) {
+	c := newCLI(t)
+	c.fake("podman")
+	r := c.run("build", "--no-cache", "python")
+	if r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	calls := lines(c.calls("podman"))
+	i := 0
+	for i < len(calls) && strings.HasPrefix(calls[i], "info ") {
+		i++
+	}
+	if i == 0 {
+		t.Errorf("エンジンを探す info がありません: %q", calls)
+	}
+	want := strings.Split(strings.TrimSuffix(specBlockN(t, "AC-0003-18", 0), "\n"), "\n")
+	got := calls[i:]
+	if len(got) != len(want) {
+		t.Fatalf("info に続く呼び出し %q\nほしいのは %q", got, want)
+	}
+	hex16 := `[0-9a-f]{16}`
+	tmp := `(\S*/koya-build-\S*)`
+	for k, w := range want {
+		pat := regexp.QuoteMeta(w)
+		for _, ph := range []struct{ from, to string }{{"<h1>", hex16}, {"<h2>", hex16}, {"<tmp1>", tmp}, {"<tmp2>", tmp}} {
+			pat = strings.ReplaceAll(pat, regexp.QuoteMeta(ph.from), ph.to)
+		}
+		m := regexp.MustCompile("^" + pat + "$").FindStringSubmatch(got[k])
+		if m == nil {
+			t.Errorf("%d 番目 %q、ほしいのは %q", k+1, got[k], w)
+			continue
+		}
+		if len(m) > 1 && !strings.HasPrefix(filepath.Base(m[1]), "koya-build-") {
+			t.Errorf("一時ディレクトリ %q", m[1])
+		}
+	}
+	rest := r.stderr
+	for _, l := range strings.Split(strings.TrimSuffix(specBlockN(t, "AC-0003-18", 1), "\n"), "\n") {
+		j := strings.Index(rest, l+"\n")
+		if j < 0 || (j > 0 && rest[j-1] != '\n') {
+			t.Errorf("標準エラーに %q がこの順にありません: %q", l, r.stderr)
+			break
+		}
+		rest = rest[j+len(l)+1:]
+	}
+}
+
+// AC-0003-31: koya image ls は、images の行を見出し付きの表にして標準出力に出す。
+func TestAC_0003_31_ImageLsTableCLI(t *testing.T) {
+	c := newCLI(t)
+	c.fake("podman", rule{"images*", `printf 'localhost/koya/base:latest\tabc123\t1.2GB\t2 days ago\nlocalhost/koya/python:latest\tdef4567890\t1.5GB\t3 hours ago\n\n'; exit 0`})
+	c.run("image", "ls").expect(t, 0, specBlock(t, "AC-0003-31"), "")
+	want := "images --format {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}\t{{.CreatedSince}} --filter label=koya.managed=true"
+	if i := hasCall(c.calls("podman"), "images"); i < 0 || lines(c.calls("podman"))[i] != want {
+		t.Errorf("images %q", lines(c.calls("podman")))
+	}
+}
+
+// AC-0003-36: koya image rm -a は、koya のイメージの一覧から消すプロファイルを決めて rmi を順に出す。無ければ知らせて 0。
+func TestAC_0003_36_ImageRmAllCLI(t *testing.T) {
+	c := newCLI(t)
+	c.fake("podman", rule{`"images --format {{.Repository}} --filter label=koya.managed=true"`,
+		`printf 'localhost/koya/python\nkoya/python\nlocalhost/koya/base\ndocker.io/library/alpine\nlocalhost/koya/Bad\n'; exit 0`})
+	c.run("image", "rm", "-a").expect(t, 0, "", "イメージを削除しました: base\nイメージを削除しました: python\n")
+	var rmi []string
+	for _, l := range lines(c.calls("podman")) {
+		if strings.HasPrefix(l, "rmi ") {
+			rmi = append(rmi, l)
+		}
+	}
+	if strings.Join(rmi, "|") != "rmi localhost/koya/base:latest|rmi localhost/koya/python:latest" {
+		t.Errorf("rmi %q", rmi)
+	}
+
+	c2 := newCLI(t)
+	c2.fake("podman", rule{"images*", "echo; exit 0"})
+	c2.run("image", "rm", "-a").expect(t, 0, "", "koya のイメージはありません\n")
+	noneOf(t, c2.calls("podman"), "rmi")
 }

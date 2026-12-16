@@ -116,9 +116,16 @@ func (s ContainerState) Running() bool { return s.Status == "running" }
 // --- コンテナの名前（E2E-0012・REQ-0004-13） ---
 
 // NewContainerName はプロファイルと作業ディレクトリからコンテナの名前を決める（INV-0001）。
+// ディレクトリ名は、この koya が動く OS のパスの規則（Go の filepath.Base）で取る。
 func NewContainerName(profile string, wd WorkDir) ContainerName {
+	return NewContainerNameFor(PathOps{Base: filepath.Base}, profile, wd)
+}
+
+// NewContainerNameFor は、ディレクトリ名を ops のパスの規則（ops.Base）で取って、コンテナの名前を決める（INV-0001）。
+// 検査では、Linux の機械で Windows の規則を渡せる。
+func NewContainerNameFor(ops PathOps, profile string, wd WorkDir) ContainerName {
 	sum := sha256.Sum256([]byte(wd))
-	return ContainerName("koya-" + profile + "-" + dirLabel(filepath.Base(string(wd))) + "-" + hex.EncodeToString(sum[:])[:8])
+	return ContainerName("koya-" + profile + "-" + dirLabel(ops.Base(string(wd))) + "-" + hex.EncodeToString(sum[:])[:8])
 }
 
 func dirLabel(s string) string {

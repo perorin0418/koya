@@ -39,7 +39,7 @@ func decodePwsh(t *testing.T, args []string) string {
 	return string(utf16.Decode(u))
 }
 
-var linuxOps = PathOps{GOOS: "linux", Join: path.Join, Dir: path.Dir, Clean: path.Clean}
+var linuxOps = PathOps{GOOS: "linux", Join: path.Join, Dir: path.Dir, Clean: path.Clean, Base: path.Base}
 
 func TestAC_0004_13_DefaultWinProfile(t *testing.T) {
 	env := map[string]string{}

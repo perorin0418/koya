@@ -427,7 +427,9 @@ func TestAC_0013_06_ScriptIdentical(t *testing.T) {
 	if got := hex.EncodeToString(s[:]); got != scriptSHA256 {
 		t.Errorf("SHA-256 %s", got)
 	}
-	if l := strings.Split(string(b), "\n"); len(l) < 6 || l[5] != "version=${1:?使い方: $0 <バージョン（例: v0.3.0）>}" {
+	if l := strings.Split(string(b), "\n"); len(l) < 6 {
+		t.Errorf("行数が %d で、6 行目が無い", len(l))
+	} else if l[5] != "version=${1:?使い方: $0 <バージョン（例: v0.3.0）>}" {
 		t.Errorf("6 行目 %q", l[5])
 	}
 	out, err := exec.Command("git", "-C", root, "ls-files", "-s", "scripts/build-release.sh").Output()
@@ -435,13 +437,7 @@ func TestAC_0013_06_ScriptIdentical(t *testing.T) {
 		t.Fatalf("git ls-files: %v", err)
 	}
 	if len(out) == 0 {
-		// まだ git に入れていない作業ツリーでは、ファイルの実行の権限で確かめる
-		st, err := os.Stat(p)
-		if err != nil || st.Mode().Perm() != 0o755 {
-			t.Errorf("権限 %v %v", st, err)
-		}
-		t.Log("scripts/build-release.sh はまだ git に入っていないので、ファイルの権限 0755 で確かめた")
-		return
+		t.Fatalf("scripts/build-release.sh が git に入っていないので、git のモードを確かめられない")
 	}
 	if !strings.HasPrefix(string(out), "100755 ") {
 		t.Errorf("git のモード %q", out)
