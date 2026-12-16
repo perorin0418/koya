@@ -30,14 +30,15 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// fakeEngineMain は偽のエンジン。引数を 1 行ずつ記録し、次のように答える。
+// fakeEngineMain は偽のエンジン。1 回の呼び出しの引数を 1 行に記録し（引数の中の改行は \n と書く。
+// ユーザーの登録のスクリプトの行「rm -f "$tmp"」などが、別の呼び出しの行に見えないように）、次のように答える。
 // info は KOYA_FAKE_INFO、image inspect の koya.hash は KOYA_FAKE_HASH、container inspect は KOYA_FAKE_INSPECT（空なら終了コード 1）。
 // コンテナに入る exec -i は、最後の引数が exit3 なら 3、exit0 なら 0 で終わり、KOYA_FAKE_MARK があれば印を作って 10 秒待つ。
 // 待つあいだは、本物のエンジン（コンテナの中へ Ctrl のイベントを渡し、自分は終わらない）と同じく、Ctrl-C・Ctrl-Break では終わらない。
-// 終わると、koya が自身の終わる前に exec の終わりを見て使い捨てを消す（rm -f）ことがあり、AC-0005-23 の前提と合わなくなる。
+// 終わると、koya が自身の終わる前に exec の終わりを見て使い捨てを消す（rm -f）ことがあり、AC-0005-23 の前提（10 秒待って 0 で終わる）と合わなくなる。
 func fakeEngineMain(log string, args []string) int {
 	if f, err := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
-		fmt.Fprintln(f, strings.Join(args, "\x1f"))
+		fmt.Fprintln(f, strings.ReplaceAll(strings.Join(args, "\x1f"), "\n", `\n`))
 		f.Close()
 	}
 	j := strings.Join(args, " ")
