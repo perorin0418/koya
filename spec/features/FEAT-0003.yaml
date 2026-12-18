@@ -116,7 +116,7 @@ requirements:
     touches:
       context: engine
       elements: [POL-0309]
-      flows: [FLOW-0011, FLOW-0007]
+      flows: [FLOW-0011]
   - id: REQ-0003-10
     ears: >-
       プロファイルのイメージをビルドするとき、システムは、その系統のビルドの引数（KEY=VALUE）のうち、Dockerfile が宣言しているものだけを、元の順でビルドに渡さなければならない。
@@ -275,7 +275,7 @@ requirements:
   - id: REQ-0003-20
     ears: >-
       システムは、同梱の Linux コンテナ用のプロファイルとして、次の 5 つを koya の実行ファイルに埋め込まなければならない（リポジトリの profiles/linux/<名前>/ を、. で始まるファイルも含めてフォルダーの全部。中身は旧版の profiles-linux/<名前>/ と 1 文字も変えない。ADR-0003）。
-      各ファイルの中身は、旧版（コミット abf29d8）の同じパスのファイルとバイト単位で同じにする。Dockerfile の継続の文字は \。
+      各ファイルの中身は、旧版（コミット abf29d8）の profiles-linux/<名前>/ の下の、同じ相対パスのファイルとバイト単位で同じにする。Dockerfile の継続の文字は \。
       base：ファイルは Dockerfile・bashrc・tmux.conf。外部のイメージは registry.fedoraproject.org/fedora:latest。親は無い。Fedora の最新版に、dnf で共通の道具（tmux と bash を含む。一覧は Dockerfile のとおり）を入れ、
       bashrc を /etc/koya/bashrc、tmux.conf を /etc/koya/tmux.conf に置く。bashrc は対話シェルの設定で、プロンプトに環境変数 KOYA_PROFILE（無ければ ?）を出す。tmux.conf はセッションの tmux の設定で、新しい窓の既定のコマンドを bash --rcfile /etc/koya/bashrc -i にする。
       python：ファイルは Dockerfile。親は base。外部のイメージは ghcr.io/astral-sh/uv:latest（COPY --from=）。Python 3・pip・C と C++ のコンパイラと、uv・uvx を入れる。
@@ -286,14 +286,14 @@ requirements:
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。バイト単位で同じにするのは、内容のハッシュ（REQ-0003-06）を変えず、koya を新しくしたときに今あるイメージをビルドし直さないため。
       $HOME の下は永続ホームのマウントで隠れ、コンテナの中のユーザーは koya が作成時に登録するため（profile の INV-0108）
-      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。既定の koya run が隔離環境に渡すのは作業ディレクトリだけで、ホストのエンジン・デバイスに届くのは、利用者が --dood・--gpu（設定の gpu を含む）を付けたときだけだから。権限の確認を飛ばす起動は、その隔離環境の中で AI に作業を任せるためのもの
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。権限の確認を飛ばす起動は、その隔離環境の中で AI に作業を任せるためのもの
     touches:
       context: profile
       elements: [INV-0102, INV-0105, INV-0107, INV-0108, INV-0113]
   - id: REQ-0003-21
     ears: >-
       システムは、同梱の Windows コンテナ用のプロファイルとして、次の 5 つを koya の実行ファイルに埋め込まなければならない（リポジトリの profiles/win/<名前>/ を、. で始まるファイルも含めてフォルダーの全部。中身は旧版の profiles-win/<名前>/ と 1 文字も変えない。ADR-0003）。
-      各ファイルの中身は、旧版（コミット abf29d8）の同じパスのファイルとバイト単位で同じにする。どの Dockerfile も 1 行目が # escape=` で、継続の文字はバッククォート。
+      各ファイルの中身は、旧版（コミット abf29d8）の profiles-win/<名前>/ の下の、同じ相対パスのファイルとバイト単位で同じにする。どの Dockerfile も 1 行目が # escape=` で、継続の文字はバッククォート。
       base：ファイルは Dockerfile・fetch.ps1・add-path.ps1・profile.ps1・tmux.conf。最初の FROM より上に ARG BASE_TAG=ltsc2022 を宣言し、FROM mcr.microsoft.com/windows/server:${BASE_TAG}（外部のイメージ。BASE_TAG は REQ-0003-14 で渡す値）。親は無い。
       4 つのファイル（fetch.ps1・add-path.ps1・profile.ps1・tmux.conf）を C:\ProgramData\koya\ に置き、PowerShell 7（pwsh.exe）・Git for Windows（PortableGit。bash を含む）・psmux（psmux.exe）を fetch.ps1 でハッシュを照合して取ってきて入れ、PATH に足す。
       profile.ps1 を Windows PowerShell と PowerShell 7 の全ユーザー用のプロファイルにし、プロンプトに環境変数 KOYA_PROFILE（無ければ win）を出す。tmux.conf はセッションの psmux の設定。
@@ -306,7 +306,7 @@ requirements:
       claude 以外は、目印 koya.home・koya.session を持たない
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001・ADR-0003）。Windows コンテナでは Dockerfile の ENV PATH が PATH を丸ごと置き換えるため、PATH はレジストリのほうに書く。バイト単位で同じにする理由は REQ-0003-20 と同じ
-      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。既定の koya run が隔離環境に渡すのは作業ディレクトリだけで、ホストのエンジン・デバイスに届くのは、利用者が --dood・--gpu（設定の gpu を含む）を付けたときだけだから。権限の確認を飛ばす起動は、その隔離環境の中で AI に作業を任せるためのもの
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。権限の確認を飛ばす起動は、その隔離環境の中で AI に作業を任せるためのもの
     touches:
       context: profile
       elements: [INV-0102, INV-0105, INV-0107, INV-0113, INV-0114]
@@ -778,7 +778,7 @@ acceptance:
     given: >-
       koya の実行ファイルに埋め込んだ同梱のプロファイルと、旧版（コミット abf29d8）の profiles-linux/ がある
     when: >-
-      埋め込んだ profiles-linux/ のファイルの一覧と中身を、旧版のものと比べ、各プロファイルの親と外部のイメージを求める（単体の検査）
+      埋め込んだ Linux コンテナ用の同梱のプロファイル（リポジトリの profiles/linux/）のファイルの一覧と中身を、旧版の profiles-linux/ のものと比べ、各プロファイルの親と外部のイメージを求める（単体の検査）
     then: |
       ファイルの一覧と、各ファイルの SHA-256 は次のとおりである（旧版のものと同じ）。
         base/Dockerfile 339f1bc255c586f5f3136472d51645ac375313c75c1083a821e9de09c9d0e0a5
@@ -795,7 +795,7 @@ acceptance:
     given: >-
       koya の実行ファイルに埋め込んだ同梱のプロファイルと、旧版（コミット abf29d8）の profiles-win/ がある
     when: >-
-      埋め込んだ profiles-win/ のファイルの一覧と中身を、旧版のものと比べ、各プロファイルの親と、ビルドの引数 BASE_TAG=ltsc2022 での外部のイメージを求める（単体の検査）
+      埋め込んだ Windows コンテナ用の同梱のプロファイル（リポジトリの profiles/win/）のファイルの一覧と中身を、旧版の profiles-win/ のものと比べ、各プロファイルの親と、ビルドの引数 BASE_TAG=ltsc2022 での外部のイメージを求める（単体の検査）
     then: |
       ファイルの一覧と、各ファイルの SHA-256 は次のとおりである（旧版のものと同じ）。
         base/Dockerfile e2c3bf92868eb4e9b8b137ee52a9d7d22de0832cdce9a577813f6bb36885e445

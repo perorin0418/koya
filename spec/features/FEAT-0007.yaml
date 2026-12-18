@@ -1,7 +1,7 @@
 format: sdh/feature@1
 id: FEAT-0007
 title: コンテナの一覧・停止・削除（koya ls・koya stop・koya rm）
-purpose: 作った隔離環境を見失わず、要らなくなったものを安全に止めて消せるようにする（人が決めた：2026-12-18）
+purpose: 作った隔離環境を見失わず、今のディレクトリのものだけを止めたり消したりでき、起動中のものを消すのは -f を付けたときだけにする（人が決めた：2026-12-18）
 requirements:
   - id: REQ-0007-01
     ears: |

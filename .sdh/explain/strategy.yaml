@@ -1,23 +1,17 @@
 format: sdh/explain@1
 bundle: strategy
-fingerprint: 611ebbade2d2016c
+fingerprint: afe54e0e53e220d6
 voices:
   z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
   m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
 steps:
-  - { target: page-top, who: z, text: 結論から言います。戦略設計の審査で決めることは 5 件です。気になる所が 2 件あります。 }
-  - { target: sheet-point, who: z, text: 残りは、まとめて引き受けるものが 1 件、確かめるものが 2 件です。中身は設計書にあります。 }
+  - { target: page-top, who: z, text: 結論から言います。戦略設計の審査で決めることは 3 件です。気になる所はありません。 }
+  - { target: sheet-point, who: z, text: どれも確かめるか、まとめて引き受けるものです。中身は設計書にあります。 }
   - { target: sheet-point, who: z, text: よければ sdh examine strategy を打ちます。視野が有効になってから記録できます。, say: よければ、エスディーエイチ、イグザミン、ストラテジーを打ちます。視野が有効になってから記録できます。 }
-  - { target: sheet-decide, who: z, text: ここからは決めることです。まず気になる所の 2 番と 4 番です。 }
-  - { target: q-2, who: z, text: 2 番は、FLOW-0005 の流れが、本体の更新のコンテキストの中だけを通ることです。, say: 2 番は、フロー、ぜろぜろぜろごの流れが、本体の更新のコンテキストの中だけを通ることです。 }
-  - { target: q-2, who: m, text: 中だけを通ると、何が困るのですか？ }
-  - { target: q-2, who: z, text: コンテキストの中の決まりとして探せなくなります。不変条件や方針として書けないかを見ます。 }
-  - { target: q-4, who: z, text: 4 番は、このシステムの目的と、作る背景が、仕様に書かれていないことです。 }
-  - { target: q-4, who: z, text: 書かないと、あとで機能を足すか、やめるかを決めるときの拠りどころがありません。 }
-  - { target: q-4, who: m, text: 目的は、AI が書いてはいけないのですか？, say: 目的は、エーアイが書いてはいけないのですか？ }
-  - { target: q-4, who: z, text: 推測で埋めず、作ることを決めた人に聞きます。 }
-  - { target: q-1, who: z, text: 1 番は、11 本の流れの約束 27 件を、旧版と同じにするという共通の理由でまとめて決めていることです。 }
-  - { target: q-3, who: z, text: 3 番は、16 語がコンテキストによって意味が違うことです。気になる言葉だけ読めば足ります。 }
-  - { target: q-5, who: z, text: 5 番は、4 つのコンテキストと、6 件の関係の向きが、業務の実態どおりかです。 }
-  - { target: diff, who: z, text: 前回から、要素を 6 件足し、3 件変えました。イメージの目印の流れを足したのが主なものです。 }
-  - { target: page-top, who: z, text: まとめます。先に見るのは、中だけを通る流れと、目的と背景が無いことの 2 件です。 }
+  - { target: sheet-decide, who: z, text: ここからは決めることです。3 件あります。 }
+  - { target: q-1, who: z, text: 1 番は、10 本の流れの約束 26 件を、旧版と同じにするという共通の理由でまとめて決めていることです。 }
+  - { target: q-2, who: z, text: 2 番は、16 語がコンテキストによって意味が違うことです。気になる言葉だけ読めば足ります。 }
+  - { target: q-3, who: z, text: 3 番は、4 つのコンテキストと、6 件の関係の向きが、業務の実態どおりかです。 }
+  - { target: diff, who: m, text: 前回の気になる所は、どうなりましたか？ }
+  - { target: diff, who: z, text: システムの目的と背景を書きました。中だけを通る流れは、本体の更新の不変条件に移して消しました。 }
+  - { target: page-top, who: z, text: まとめます。今回は、3 件とも中身が前回の判断のとおりかを確かめれば足ります。 }

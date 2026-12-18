@@ -1,6 +1,6 @@
 format: sdh/explain@1
 bundle: field
-fingerprint: 1390524541bb06db
+fingerprint: e5b8c83b61221785
 voices:
   z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
   m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
@@ -10,7 +10,7 @@ steps:
   - { target: page-top, who: z, text: sdh コマンドが検査するコードと、検査しないものを決めます。中身は設計書にあります。, say: エスディーエイチコマンドが検査するコードと、検査しないものを決めます。中身は設計書にあります。 }
   - { target: sheet-point, who: z, text: よければ sdh examine field を打って記録します。直してほしいときは、番号を添えて伝えます。, say: よければ、エスディーエイチ、イグザミン、フィールドを打って記録します。直してほしいときは、番号を添えて伝えます。 }
   - { target: sheet-decide, who: z, text: ここからは決めることです。気になる所の 6 番から先に話します。 }
-  - { target: q-6, who: z, text: 視野外の 5 件目、リリースのワークフローの説明が 923 字と長くなっています。, say: 視野外の 5 件目、リリースのワークフローの説明が、きゅうひゃくにじゅうさん字と長くなっています。 }
+  - { target: q-6, who: z, text: 視野外の 5 件目、リリースのワークフローの説明が 920 字と長くなっています。, say: 視野外の 5 件目、リリースのワークフローの説明が、きゅうひゃくにじゅう字と長くなっています。 }
   - { target: q-6, who: m, text: 長いと、何が困るのですか？ }
   - { target: q-6, who: z, text: タグの形の扱いなどの決まりが、視野外の欄に入っています。そこに書いた決まりは、仕様の決まりとして検索できません。 }
   - { target: q-6, who: z, text: 確かめ方には、ほかの決まりは設計判断の記録か機能仕様に移す、と示しています。移すかどうかを決めます。 }
@@ -22,6 +22,6 @@ steps:
   - { target: q-4, who: z, text: いいえ。記録を 2、3 行選んで、元のファイルと照らせば足ります。 }
   - { target: q-5, who: z, text: 5 番は、検査しない 8 件です。それぞれ、代わりにどこで確かめるかを書いてあります。 }
   - { target: q-5, who: z, text: その確かめ方で足りるかを見ます。 }
-  - { target: diff, who: z, text: 前回から変わったものは、比べる前回の記録が無いため、出ていません。 }
+  - { target: diff, who: z, text: 前回から変わったのは、リリースのワークフローの項目で、通しの約束の参照先を、本体の更新の不変条件に直したことです。 }
   - { target: page-top, who: z, text: まとめます。いちばん先に見るのは、ワークフローの説明を視野外に置いたままでよいかです。 }
   - { target: page-top, who: z, text: ほかの 5 件は、置き場所、目視、検査しないものの確かめ方です。 }

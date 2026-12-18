@@ -55,7 +55,7 @@ terms:
     code_name: WorkDir
     meanings:
       - context: environment
-        definition: koya を実行したディレクトリ。コンテナにマウントするのはこのディレクトリだけで、コンテナの中でもここで作業を始める
+        definition: koya を実行したディレクトリ。作業ディレクトリとしてコンテナに渡すのはこのディレクトリだけで（ほかにマウントするもの、永続ホーム・パッケージのキャッシュなどは environment の INV-0003）、コンテナの中でもここで作業を始める
   - term: コンテナの中のユーザー
     code_name: ContainerUser
     meanings:

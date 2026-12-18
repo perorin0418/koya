@@ -19,22 +19,22 @@ requirements:
       バイト単位で同じにするのは、エラーの文の行番号（line 6）を含めて、旧版と同じ振る舞いにするため
     touches:
       context: update
-      elements: [INV-0401, INV-0402]
+      elements: [INV-0401, INV-0402, POL-0403]
   - id: REQ-0013-02
     ears: >-
       版を受け取ったとき、システムは、今のディレクトリによらず、cd "$(dirname "$0")/.."（スクリプトのパス $0 の dirname に /.. を付けた先。リポジトリの最上位）に移り、dist を中身ごと消し（無くてもよい）、空の dist を作らなければならない。
       続けて、次の OS・CPU の組を、この順に 1 つずつ処理しなければならない：linux/amd64、linux/arm64、darwin/amd64、darwin/arm64、windows/amd64、windows/arm64。
-      組ごとに、(1) フォルダーの名前を koya_<版の先頭の v を 1 つ除いたもの>_<OS>_<CPU>（vv1.0.0 なら v1.0.0。v で始まらなければ版のまま。update の INV-0401・INV-0410 と同じ）、実行ファイルを Windows なら koya.exe、それ以外なら koya とし、
+      組ごとに、(1) フォルダーの名前を koya_<版の先頭の v を 1 つ除いたもの>_<OS>_<CPU>（vv1.0.0 なら v1.0.0。v で始まらなければ版のまま。update の INV-0401・POL-0403 と同じ）、実行ファイルを Windows なら koya.exe、それ以外なら koya とし、
       (2) dist/<フォルダーの名前> を作り、
       (3) 環境変数 CGO_ENABLED=0・GOOS=<OS>・GOARCH=<CPU> を付けて、go build -trimpath -ldflags "-s -w -X main.version=<版>" -o dist/<フォルダーの名前>/<実行ファイル> ./cmd/koya を実行し（版は v を除かず、受け取ったまま埋め込む。update の INV-0402 の埋め込んだ値）、
       (4) リポジトリの最上位の README.md を dist/<フォルダーの名前>/ に写し、
       (5) Windows なら dist の中で python3 -m zipfile -c <フォルダーの名前>.zip <フォルダーの名前> を実行して配布物 dist/<フォルダーの名前>.zip を作り、それ以外なら tar -C dist -czf dist/<フォルダーの名前>.tar.gz <フォルダーの名前> を実行して配布物 dist/<フォルダーの名前>.tar.gz を作り（どちらもフォルダー <フォルダーの名前>/ ごと入る）、
       (6) dist/<フォルダーの名前> を消す、を (1)〜(6) の順に行わなければならない
     rationale: >-
-      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。配布物の名前は、本体の更新が探す名前（update の INV-0401・INV-0410）と一致させる。CGO_ENABLED=0 で、C のライブラリに頼らない実行ファイルにする
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。配布物の名前は、本体の更新が探す名前（update の INV-0401・POL-0403）と一致させる。CGO_ENABLED=0 で、C のライブラリに頼らない実行ファイルにする
     touches:
       context: update
-      elements: [INV-0401, INV-0402]
+      elements: [INV-0401, INV-0402, POL-0403]
   - id: REQ-0013-03
     ears: >-
       6 つの組をすべて処理し終えたとき、システムは、dist の中で sha256sum koya_* を実行して、その標準出力（配布物ごとに「<SHA-256 の 16 進 64 文字>  <配布物の名前>」の行。行は koya_* のシェルの展開の順）を dist/checksums.txt に書き、
@@ -45,7 +45,7 @@ requirements:
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。本体の更新が、配布物を checksums.txt の SHA-256 で照合するため
     touches:
       context: update
-      elements: [INV-0401]
+      elements: [INV-0401, POL-0403]
 acceptance:
   - id: AC-0013-01
     requirement: REQ-0013-01
@@ -120,3 +120,15 @@ acceptance:
     then: >-
       SHA-256 は cf2888cb51e12f45c449464d91c11b3b217137786ad104bcf261cb966840289e（旧版の scripts/build-release.sh と同じ）で、git のモードは 100755 である。
       6 行目は「version=${1:?使い方: $0 <バージョン（例: v0.3.0）>}」である
+  - id: AC-0013-07
+    requirement: REQ-0013-02
+    given: >-
+      Linux で go・python3・sha256sum がある。このリポジトリの作業ツリーを一時フォルダーに写し、そこで scripts/build-release.sh v9.9.9 を実行して dist/ を作る（リポジトリの dist/ には触れない）。
+      偽の API のサーバー（Go の net/http/httptest で立てたもの）は、/repos/perorin0418/koya/releases/latest に、tag_name が v9.9.9 で、
+      dist/ の各ファイル（配布物 6 つと checksums.txt）を、ファイル名を name、偽の API のサーバーの上の取得先を browser_download_url にした添付として返し、各取得先で dist/ のそのファイルを返す。
+      koya を -ldflags "-X main.version=v1.0.0 -X main.apiBase=<偽の API のサーバーの URL>/" でビルドした実行ファイルを、一時フォルダーに置く
+    when: >-
+      その実行ファイルで koya self-update を実行し、続けて、入れ替わった同じパスの実行ファイルで koya version を実行する
+    then: >-
+      self-update は、今の OS・CPU 向けの配布物（koya_9.9.9_linux_<CPU>.tar.gz）と、checksums.txt のその配布物の行を見つけ、チェックサムが合って、終了コード 0 で終わる。
+      koya version は標準出力に「koya v9.9.9」と改行を出す（リリースのスクリプトが埋め込んだ版と、リリースのタグが同じ文字列で、本体の更新が探す名前・読む形と一致する。update の POL-0403）

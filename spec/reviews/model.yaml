@@ -1,8 +1,8 @@
 format: sdh/review@1
 bundle: model
-round: 2
-at: "2026-12-16T09:07:18Z"
-tool_version: 0.3.1
+round: 1
+at: "2026-12-18T06:11:58Z"
+tool_version: 0.4.0
 files:
     - path: spec/contexts/engine/model.yaml
       blob: 187752c9c225b2c51ac06891871d6092349da703
@@ -11,9 +11,9 @@ files:
     - path: spec/contexts/profile/model.yaml
       blob: 96f84b0e2bdb7a53ef893e0bc127cfd87593186b
     - path: spec/contexts/update/model.yaml
-      blob: 769cc338f94f9c9f2578558fd801dbf098dcb5e7
+      blob: 9f4eceab623bbdaa2ebb8f0ec2a6be377fec7f39
     - path: spec/field.yaml
-      blob: cab221ea7ed170c589e6e2d5e01c5f6636d090b7
+      blob: 7bcd56bf328cd6f4907da62f0dc4d5e0733b93fb
     - path: spec/flows/FLOW-0001.yaml
       blob: e4e1b30c7de1a75c360881d21d77d3a82c125fde
     - path: spec/flows/FLOW-0002.yaml
@@ -22,8 +22,6 @@ files:
       blob: ed5c3d572cd9b80aae213bcf8c1412e0c29730e4
     - path: spec/flows/FLOW-0004.yaml
       blob: 02589f464863144d14aedd21f7c83a8782b2081d
-    - path: spec/flows/FLOW-0005.yaml
-      blob: bc2348c6835be239a3ba5bf3032862c09633d599
     - path: spec/flows/FLOW-0006.yaml
       blob: 684bc0f8b8d2e6e568d23bf2f8fe8c3d93a87fef
     - path: spec/flows/FLOW-0007.yaml
@@ -39,17 +37,21 @@ files:
     - path: spec/polestars.yaml
       blob: e4ceccddb72924ff0d55f4a4e4f24e97d8497c2c
     - path: spec/strategic/context-map.yaml
-      blob: 3dbef60aa426c20599646909cf0972ac603a9fde
+      blob: 4620018c221d9c98cb1de1fc073f2b8ec9bbe3bc
     - path: spec/strategic/glossary.yaml
-      blob: d2776d43c5d8a3823970e9c01ba68189bcdcf562
+      blob: 8f9aaeb6642dc0ef33a64a10559df991823434f7
 reviews:
     - reviewer: spec-reviewer
-      findings:
-          - summary: 「大きい番号」を、文字の順でなく、メジャー・マイナー・修正版の順に数で比べることがはっきりしない
-            at: spec/field.yaml
-            resolution: declined
-            reason: 版の大小は本体の更新の版の比べ方（update の INV-0403。数で比べる）で決まり、同じ項目のすぐ前の文で INV-0403 を参照している。書き足すと同じ規則を二か所に持つことになる
+      findings: []
     - reviewer: domain-reviewer
       findings: []
     - reviewer: flow-reviewer
-      findings: []
+      findings:
+          - summary: FLOW-0007 の段に、WindowsBase がビルドに届く道（REL-0002）が無い
+            at: spec/flows/FLOW-0007.yaml
+            resolution: declined
+            reason: 流れの段は一本道で、作成の経路（REL-0003・REL-0001）とビルドの経路（REL-0002）を 1 本に書けない。ビルドの経路は REL-0002 の carries に WindowsBase があり、FLOW-0007 の注釈に書いた。E2E-0021 のビルドの側は REQ-0011-03 と AC-0011-09 が確かめる
+          - summary: ContainerTarget と ContainerName が、関係で運ばれているのに、どの流れでも運ばれていない
+            at: spec/strategic/context-map.yaml
+            resolution: declined
+            reason: どちらも変換せずにそのまま渡す値で、コンテナの名前の規則は E2E-0012、ボリュームの名前は E2E-0017 の通しの約束にある。関係の carries には宣言してある

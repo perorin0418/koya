@@ -154,7 +154,7 @@ requirements:
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。版が分からない開発版を、利用者の意図なしに入れ替えないため
     touches:
       context: update
-      elements: [POL-0401, INV-0402]
+      elements: [POL-0401, INV-0402, POL-0403]
   - id: REQ-0012-11
     ears: >-
       入れ替えを行うとき、システムは、(1) 今の実行ファイルのパスを求め（REQ-0012-18 と同じく、Go の os.Executable を filepath.EvalSymlinks でシンボリックリンクをたどった先。失敗したら、エラー「今の実行ファイルの場所が分かりません: <Go のエラーの文>」で終わる）、
@@ -176,7 +176,7 @@ requirements:
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。リリースのスクリプトが作る名前（FEAT-0013）と一致させるため
     touches:
       context: update
-      elements: [INV-0401, INV-0405]
+      elements: [INV-0401, INV-0405, POL-0403]
   - id: REQ-0012-13
     ears: >-
       配布物と checksums.txt がリリースの添付にあるとき、システムは、(1) checksums.txt を取得し（失敗したら、エラー「checksums.txt を取ってこられません: <取得のエラーの文>」で終わる）、
@@ -189,7 +189,7 @@ requirements:
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。checksums.txt は sha256sum の出力の形（<ハッシュ>  <名前>、バイナリの印の * 付きも読む）
     touches:
       context: update
-      elements: [INV-0405]
+      elements: [INV-0405, POL-0403]
   - id: REQ-0012-14
     ears: >-
       チェックサムが合ったとき、システムは、配布物から実行ファイルを取り出さなければならない。

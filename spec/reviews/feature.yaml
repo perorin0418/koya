@@ -1,7 +1,7 @@
 format: sdh/review@1
 bundle: feature
-round: 2
-at: "2026-12-18T04:27:59Z"
+round: 1
+at: "2026-12-18T06:11:58Z"
 tool_version: 0.4.0
 files:
     - path: spec/contexts/engine/model.yaml
@@ -11,33 +11,33 @@ files:
     - path: spec/contexts/profile/model.yaml
       blob: 96f84b0e2bdb7a53ef893e0bc127cfd87593186b
     - path: spec/contexts/update/model.yaml
-      blob: 769cc338f94f9c9f2578558fd801dbf098dcb5e7
+      blob: 9f4eceab623bbdaa2ebb8f0ec2a6be377fec7f39
     - path: spec/features/FEAT-0001.yaml
-      blob: ff03058131a0279044ea11e3362a2d71cf57bab2
+      blob: caf6dc8ad115e2b442cc91b71fe280850ad6b626
     - path: spec/features/FEAT-0002.yaml
-      blob: b492ee21e58343e90586624f2ef76d8602e4e1ef
+      blob: 8d9b3157fe4ee36543aae1faa49100f47639aa06
     - path: spec/features/FEAT-0003.yaml
-      blob: a26429020ee5bfc7966fc222c5ed1a0545fd3bed
+      blob: fb6bdff1d2ee476ebb1b52f83cd39fc265a94a1d
     - path: spec/features/FEAT-0004.yaml
-      blob: 5676af7a43bdffa49e4b9881f57ac9e6e10df6af
+      blob: 37cf40f31f92acc4630de325dad92585133a356d
     - path: spec/features/FEAT-0005.yaml
-      blob: f10f35d2e5f5bfc8cf7750c7e34eb0b73564ee91
+      blob: 14fba519e08c64b59b9086dc19a62c33482ac045
     - path: spec/features/FEAT-0006.yaml
-      blob: 5107263f60d859f58534d90d0c392a49bdd31686
+      blob: 11d970a449218d6a44298e93adb609558ec7cc6b
     - path: spec/features/FEAT-0007.yaml
-      blob: aaed6a21b890367b52fbf0549adf27cc2831065b
+      blob: 2fa66e81bc0cb0ddcf08c2a6b8cc0fad57e1e39a
     - path: spec/features/FEAT-0008.yaml
-      blob: b3018b08d8b20426c7e87cc56bfde1406e307a01
+      blob: 6ef93f28989d73d90cabe457a398fddbbbe78231
     - path: spec/features/FEAT-0009.yaml
-      blob: a49c4206918f842d629c935640ec60385b109562
+      blob: 81bcc7fd1fc116d0f5d6ec3d43d1f7a2b3e5ccdb
     - path: spec/features/FEAT-0010.yaml
-      blob: b1a1b4d58538f6d2fd66d79271350e085c7a91de
+      blob: 474d04ffd4f06c52de0a1d206915bfaeecad060b
     - path: spec/features/FEAT-0011.yaml
-      blob: a81bdf186df15cefaecaa81417a890ba139e7dfa
+      blob: 5c79c50071aae4791a5bf8a3aea1f0ca99865c9d
     - path: spec/features/FEAT-0012.yaml
-      blob: 3d1b1a55ee1fa8996149583b5e3a71367d10b553
+      blob: aa9b1cdd9cbf7366f73819d83802c66846630d57
     - path: spec/features/FEAT-0013.yaml
-      blob: 20c997ed50374d5e5c33017d33deb2e6d8758982
+      blob: ded884263d2151a3f245e5d32c3db2fd03374041
     - path: spec/flows/FLOW-0001.yaml
       blob: e4e1b30c7de1a75c360881d21d77d3a82c125fde
     - path: spec/flows/FLOW-0002.yaml
@@ -48,26 +48,22 @@ files:
       blob: 02589f464863144d14aedd21f7c83a8782b2081d
     - path: spec/flows/FLOW-0006.yaml
       blob: 684bc0f8b8d2e6e568d23bf2f8fe8c3d93a87fef
+    - path: spec/flows/FLOW-0007.yaml
+      blob: f03527ff8eac375519fc6b6c726f6ed601742f9b
     - path: spec/flows/FLOW-0008.yaml
       blob: e97a58614a17a688c04e83cabafa8b17ff008069
     - path: spec/flows/FLOW-0009.yaml
       blob: b8251a8b3eaf0af530d2066fb4bb4f7812bff548
     - path: spec/flows/FLOW-0010.yaml
       blob: ca52a2a59975c0c044b824de4022962b6ef2cc7e
+    - path: spec/flows/FLOW-0011.yaml
+      blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
 reviews:
     - reviewer: spec-reviewer
       findings:
-          - summary: REQ-0012-02 の前置き（サブコマンドがあるとき）と、問い合わせない条件の (1)（引数が無い）が食い違う
-            at: spec/features/FEAT-0012.yaml
+          - summary: AC-0013-07 が名前と版で照らすのは、今の OS・CPU の配布物だけ
+            at: spec/features/FEAT-0013.yaml
             resolution: declined
-            reason: (1) は、引数が無いときもお知らせを出さないことを、括弧で使い方を出して終わると添えて示したもの。判定の順は (2)(3)(4)(5) と書き分けていて、(1) を判定に入れていない。振る舞いは environment の POL-0016 の (3) と AC-0012-04 で決まっていて、読み違える余地は無い
-          - summary: REQ-0003-19 の (1) に、Windows コンテナ用のデーモンでは koya のもの以外の名前の無いイメージも消えることが書かれていない
-            at: spec/features/FEAT-0003.yaml
-            resolution: declined
-            reason: 要求は --filter を付けないとコマンドで決めていて、受入基準 AC-0003-43 で検査している。業務上の意味は、要求が touches で指す profile の POL-0105 と、用語集の古いイメージに書いた。同じことを機能仕様にも書くと、二か所に持つことになる
+            reason: ほかの組の名前は、リリースのスクリプトの名前の規則の受入基準（AC-0013）と、本体の更新の探す名前の受入基準（FEAT-0012）でそれぞれ確かめている。AC-0013-07 は作る側と探す側を 1 本でつなぐためのもので、1 組で足りる
     - reviewer: domain-reviewer
-      findings:
-          - summary: REQ-0003-19 の rationale が、Windows コンテナ用のデーモンで koya のもの以外の名前の無いイメージも消すことに触れていない
-            at: spec/features/FEAT-0003.yaml
-            resolution: declined
-            reason: spec-reviewer の同じ趣旨の指摘と同じ理由。業務上の意味は profile の POL-0105 と用語集の古いイメージにあり、要求は touches でそれを指している
+      findings: []
