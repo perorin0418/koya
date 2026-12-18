@@ -1,8 +1,8 @@
 format: sdh/review@1
 bundle: verify
 round: 1
-at: "2026-12-18T07:01:17Z"
-tool_version: 0.4.1
+at: "2026-12-18T10:07:33Z"
+tool_version: 0.4.2
 files:
     - path: spec/contexts/engine/model.yaml
       blob: 187752c9c225b2c51ac06891871d6092349da703
@@ -59,15 +59,7 @@ files:
     - path: spec/flows/FLOW-0011.yaml
       blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
     - path: code#field
-      blob: 39fae7933ebd2aa2a3dc410d326bc321b3dd9c54
+      blob: 6ea65cec690f951785b8d04bd3a7b95a6f2b69f0
 reviews:
     - reviewer: code-reviewer
-      findings:
-          - summary: AC-0006-34 の when は「pwsh.exe -NoProfile -EncodedCommand で動かす」だが、テストは AC-0006-15 の引数の 2 つ目から（-NoLogo -NoProfile -EncodedCommand <B>）で動かす
-            at: spec/features/FEAT-0006.yaml
-            resolution: declined
-            reason: when は「AC-0006-15 と同じ処理で作ったスクリプトを、-NoProfile -EncodedCommand で動かす」ことを言っていて、-NoLogo は表示の挨拶を消すだけで振る舞いに関わらない。確かめる中身（psmux に渡る引数・終了コード・標準エラー）は同じ
-          - summary: AC-0006-34 の (c) の「改行」が CRLF であることを仕様に書いていない
-            at: spec/features/FEAT-0006.yaml
-            resolution: declined
-            reason: AC-0006-34 は Windows で動かす受入基準で、PowerShell の [Console]::Error.WriteLine の改行は Windows の改行（CRLF）。given に Windows と書いてあり、改行の意味は決まる
+      findings: []
