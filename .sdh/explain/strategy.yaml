@@ -1,6 +1,6 @@
 format: sdh/explain@1
 bundle: strategy
-fingerprint: afe54e0e53e220d6
+fingerprint: 1409ed4267fd5bcb
 voices:
   z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
   m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
