@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // actualQ は、テストが確かめた実際の値を「実際: <項目>=<値>」の <値> にする（sdh が受領証に合格の根拠として残す）。
@@ -33,7 +35,7 @@ func hasNewline(v any) bool {
 	case []byte:
 		return strings.Contains(string(x), "\n")
 	case error:
-		return x != nil && strings.Contains(x.Error(), "\n")
+		return x != nil && strings.Contains(fmt.Sprint(x), "\n")
 	case []string:
 		for _, e := range x {
 			if hasNewline(e) {
@@ -63,7 +65,7 @@ func writeMulti(b *strings.Builder, v any, indent string) {
 	case []byte:
 		writeText(b, string(x), indent)
 	case error:
-		writeText(b, x.Error(), indent)
+		writeText(b, fmt.Sprint(x), indent)
 	case []string:
 		fmt.Fprintf(b, "（%d 個）", len(x))
 		for i, e := range x {
@@ -100,10 +102,11 @@ func writeItem(b *strings.Builder, v any, indent string) {
 }
 
 // writeText は、改行を含む文字列を「（N 行・末尾に改行あり）」と、1 行ずつの「| 」に続く行で書く。
-// 改行の CRLF は注記にまとめ、タブ・CR などの制御文字は \t・\r・\xNN と書く。
+// 改行がすべて CRLF なら注記にまとめる（LF と混ざっていれば、行の末尾の CR を \r と書く）。
+// タブ・CR などの制御文字と、表示されない文字は \t・\r・\xNN・\uNNNN と、UTF-8 として正しくないバイトは \xNN と書く。
 func writeText(b *strings.Builder, s, indent string) {
 	var notes []string
-	if strings.Contains(s, "\r\n") {
+	if strings.Count(s, "\r\n") == strings.Count(s, "\n") {
 		notes = append(notes, "改行は CRLF")
 		s = strings.ReplaceAll(s, "\r\n", "\n")
 	}
@@ -117,17 +120,23 @@ func writeText(b *strings.Builder, s, indent string) {
 	fmt.Fprintf(b, "（%d 行・%s）", len(lines), strings.Join(notes, "・"))
 	for _, l := range lines {
 		b.WriteString("\n" + indent + "| ")
-		for _, r := range l {
+		for l != "" {
+			r, n := utf8.DecodeRuneInString(l)
 			switch {
+			case r == utf8.RuneError && n == 1:
+				fmt.Fprintf(b, `\x%02x`, l[0])
 			case r == '\t':
 				b.WriteString(`\t`)
 			case r == '\r':
 				b.WriteString(`\r`)
 			case r < 0x20 || r == 0x7f:
 				fmt.Fprintf(b, `\x%02x`, r)
+			case !unicode.IsPrint(r) && r != ' ' && r != '\u3000':
+				fmt.Fprintf(b, `\u%04x`, r)
 			default:
 				b.WriteRune(r)
 			}
+			l = l[n:]
 		}
 	}
 }
