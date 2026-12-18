@@ -1,0 +1,19 @@
+format: sdh/resolutions@1
+bundle: strategy
+entries:
+    - key: S8:cm-why
+      rule: S8
+      title: ""
+      how: fixed
+      note: システムの目的（今いるディレクトリをマウントした隔離環境で、開発者がホストを汚さずに作業でき、AI のエージェントに任せてもホストを壊されないようにする）と、背景（ホストに直接入れると版がぶつかり消すのも大変、docker run の長い引数を毎回組む手間、AI のエージェントに任せるとホストを壊される不安）を、人が決めて context-map に書いた（2026-12-18）
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T09:08:47Z"
+      via: resolve
+    - key: S5:sheet-flows
+      rule: S5
+      title: ""
+      how: fixed
+      note: 1 つのコンテキストの中だけを通る FLOW-0005 を消し、通しの約束 E2E-0018 を update の方針 POL-0403（ReleaseSelfUpdateContract）に移した。作る側と探す側を照らす受入基準 AC-0013-07 を足した（人が決めた 2026-12-18）
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T09:08:47Z"
+      via: resolve

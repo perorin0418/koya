@@ -1,0 +1,35 @@
+format: sdh/resolutions@1
+bundle: feature
+entries:
+    - key: R2:req-REQ-0006-09
+      rule: R2
+      title: ""
+      how: fixed
+      note: 受入基準の無かった REQ-0006-09 に AC-0006-34（pwsh で新規のスクリプトを動かす）、REQ-0009-06 に AC-0009-23（DooD の作成の引数の順）を足し、テストを書いた（人が決めた 2026-12-18）
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T09:08:47Z"
+      via: resolve
+    - key: R3:feat-flows
+      rule: R3
+      title: ""
+      how: fixed
+      note: どの要求も関わらなかった流れ 2 本のうち、FLOW-0005 は POL-0403 に移して消し、FLOW-0007 は関わる要求の touches に足した
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T09:08:48Z"
+      via: resolve
+    - key: R7:req-REQ-0003-20
+      rule: R7
+      title: 権限を広げる・隔離を外す設定を含む要求が 8 件あります（ほかに、sudo・パスワードなどの語を含む要求が 16 件）。この内容でよいですか。
+      how: fixed
+      note: 振る舞いは旧版どおり残し、権限を広げる 8 件の要求の rationale に、組み合わせても受け入れる理由（書けるのは作業ディレクトリ・永続ホーム・パッケージのキャッシュ・-v で書いたもの、GPU は auto では開けるデバイスだけで開けないものは --gpu のときだけ警告して渡す、--dood ではコンテナの root がホストの root と同じことをできる）を書き足した（人が決めた 2026-12-18。AI レビューで事実との食い違いを 2 回直した）
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T09:08:48Z"
+      via: resolve
+    - key: R9:why-FEAT-0001
+      rule: R9
+      title: ""
+      how: fixed
+      note: 13 本の機能仕様に目的（purpose）を書いた。案の誤りを AI レビューで見つけた FEAT-0002・0005・0007 は、人の了承を得て直した（2026-12-18）
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T09:08:48Z"
+      via: resolve
