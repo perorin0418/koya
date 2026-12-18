@@ -42,7 +42,7 @@ func TestAC_0012_18_LatestReleaseCaseInsensitive(t *testing.T) {
 	if len(reqs) != 1 || reqs[0].Method != http.MethodGet || reqs[0].URL.Path != latestPath {
 		t.Fatalf("要求 %v", api.paths())
 	}
-	t.Logf("実際: 本番の <API の基点>=%q", domain.DefaultAPIBase)
+	t.Logf("実際: 本番の <API の基点>=%s", actualQ(domain.DefaultAPIBase))
 	if domain.DefaultAPIBase != "https://api.github.com/" {
 		t.Errorf("本番の <API の基点> %q", domain.DefaultAPIBase)
 	}
@@ -103,7 +103,7 @@ func TestAC_0012_20_RequestHeaders(t *testing.T) {
 		}
 	}
 	for _, q := range rel.api.reqs() {
-		t.Logf("実際: API の %s の Accept=%q Authorization=%q", q.URL.Path, q.Header.Get("Accept"), q.Header.Get("Authorization"))
+		t.Logf("実際: API の %s の Accept=%s Authorization=%s", q.URL.Path, actualQ(q.Header.Get("Accept")), actualQ(q.Header.Get("Authorization")))
 		if q.Header.Get("Accept") != "application/vnd.github+json" || q.Header.Get("Authorization") != "Bearer abc" {
 			t.Errorf("API の見出し %v", q.Header)
 		}
@@ -134,7 +134,7 @@ func TestAC_0012_20_RequestHeaders(t *testing.T) {
 	}
 	for _, q := range rel.api.reqs()[n:] {
 		_, hasAuth := q.Header["Authorization"]
-		t.Logf("実際: API の %s の Accept=%q Authorization あり=%v", q.URL.Path, q.Header.Get("Accept"), hasAuth)
+		t.Logf("実際: API の %s の Accept=%s Authorization あり=%v", q.URL.Path, actualQ(q.Header.Get("Accept")), hasAuth)
 		if q.Header.Get("Accept") != "application/vnd.github+json" {
 			t.Errorf("API の Accept %v", q.Header)
 		}
@@ -166,7 +166,7 @@ func TestAC_0012_21_Timeouts(t *testing.T) {
 	}
 	s := NewSelfUpdateService("v0.3.0", domain.DefaultAPIBase)
 	if g, ok := s.Source.(*infrastructure.Getter); ok {
-		t.Logf("実際: 本体の更新の取得のタイムアウト=%v <API の基点>=%q", g.Client.Timeout, g.APIBase)
+		t.Logf("実際: 本体の更新の取得のタイムアウト=%v <API の基点>=%s", g.Client.Timeout, actualQ(g.APIBase))
 	} else {
 		t.Logf("実際: 本体の更新の取得=%T", s.Source)
 	}
@@ -634,7 +634,7 @@ func TestAC_0012_38_CleanupOldNoop(t *testing.T) {
 	})
 	t.Run("c_no_path", func(t *testing.T) {
 		CleanupOld(fs, "windows", func() (string, error) { return "", errors.New("unknown") })
-		t.Logf("実際: 片付け=%q", "パニックせずに戻った")
+		t.Logf("実際: 片付け=%s", actualQ("パニックせずに戻った"))
 	})
 	t.Run("d_linux", func(t *testing.T) {
 		d := t.TempDir()

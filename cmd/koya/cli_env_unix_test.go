@@ -74,7 +74,7 @@ func TestAC_0004_04_InterspersedRun(t *testing.T) {
 	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
-	t.Logf("実際: 作成の run に渡した引数=%q", strings.Join(createRun(c.calls("podman")), " "))
+	t.Logf("実際: 作成の run に渡した引数=%s", actualQ(strings.Join(createRun(c.calls("podman")), " ")))
 	if run := createRun(c.calls("podman")); !strings.Contains(strings.Join(run, " "), " -v "+c.wd+":"+c.wd+":z ") {
 		t.Errorf("作成の run %q", run)
 	}
@@ -95,7 +95,7 @@ func TestAC_0004_43_NerdctlWithoutTini(t *testing.T) {
 	}
 	name := containerName("base", c.wd)
 	got := runCalls(c.calls("nerdctl"))
-	t.Logf("実際: エンジン nerdctl に渡した引数（run・rm・exec）=%q", got)
+	t.Logf("実際: エンジン nerdctl に渡した引数（run・rm・exec）=%s", actualQ(got))
 	if len(got) != 5 || !strings.HasPrefix(got[0], "run --init -d --name "+name+" ") || got[1] != "rm -f "+name ||
 		got[2] != strings.Replace(got[0], "run --init -d", "run -d", 1) || !strings.HasPrefix(got[3], "exec -u 0 "+name+" ") || got[4] != "exec -i -w "+c.wd+" "+name+" true" {
 		t.Errorf("%q", got)
@@ -111,7 +111,7 @@ func TestAC_0004_53_ExecReplacesKoya(t *testing.T) {
 	r := runCmd(t, cmd)
 	pid, _ := os.ReadFile(filepath.Join(c.path, "podman.state", "pid"))
 	r.log(t)
-	t.Logf("実際: 偽の podman の PID=%q（koya の PID=%d）", strings.TrimSpace(string(pid)), cmd.Process.Pid)
+	t.Logf("実際: 偽の podman の PID=%s（koya の PID=%d）", actualQ(strings.TrimSpace(string(pid))), cmd.Process.Pid)
 	if r.code != 7 || matchLine(r.stderr, "^koya: ") || strings.TrimSpace(string(pid)) != strconv.Itoa(cmd.Process.Pid) {
 		t.Errorf("%+v pid %q（koya %d）", r, pid, cmd.Process.Pid)
 	}
@@ -188,7 +188,7 @@ func TestAC_0005_18_IgnoreSigint(t *testing.T) {
 	cmd := startOneshot(t, c)
 	cmd.Process.Signal(syscall.SIGINT)
 	err := cmd.Wait()
-	t.Logf("実際: koya の終わり方=%q", fmt.Sprint(err))
+	t.Logf("実際: koya の終わり方=%s", actualQ(fmt.Sprint(err)))
 	if err != nil {
 		t.Errorf("%v %q", err, lines(c.calls("podman")))
 	}
@@ -208,8 +208,8 @@ func signalKills(t *testing.T, sig syscall.Signal, onRun bool) {
 	cmd.Process.Signal(sig)
 	err := cmd.Wait()
 	elapsed := time.Since(start)
-	t.Logf("実際: koya を終わらせたシグナル=%q", signalOf(err).String())
-	t.Logf("実際: シグナルから終わるまで=%q", elapsed.String())
+	t.Logf("実際: koya を終わらせたシグナル=%s", actualQ(signalOf(err).String()))
+	t.Logf("実際: シグナルから終わるまで=%s", actualQ(elapsed.String()))
 	if signalOf(err) != sig || time.Since(start) > 1500*time.Millisecond {
 		t.Errorf("%v（%v）", err, time.Since(start))
 	}
@@ -283,7 +283,7 @@ func TestAC_0007_11_ContainerCommandFlags(t *testing.T) {
 		c.run(x.cmd, "-h").expect(t, 0, x.usage, "")
 		c.run(x.cmd, "-x").expectErr(t, "koya: flag provided but not defined: -x\n\n"+x.usage+"\n")
 	}
-	t.Logf("実際: 使い方の文=%q", lsUsage+"\x00"+stopUsage+"\x00"+rmUsage)
+	t.Logf("実際: 使い方の文=%s", actualQ(lsUsage+"\x00"+stopUsage+"\x00"+rmUsage))
 	if specBlockN(t, "AC-0007-11", 0) != lsUsage || specBlockN(t, "AC-0007-11", 1) != stopUsage || specBlockN(t, "AC-0007-11", 2) != rmUsage {
 		t.Error("使い方の文が仕様と違います")
 	}
@@ -305,7 +305,7 @@ func TestAC_0008_02_GpuFalseCLI(t *testing.T) {
 	c := oneshot(t)
 	r := c.run("run", "--gpu=false", "--no-gpu", "base", "--", "true")
 	r.log(t)
-	t.Logf("実際: 作成の run に渡した引数=%q", strings.Join(createRun(c.calls("podman")), " "))
+	t.Logf("実際: 作成の run に渡した引数=%s", actualQ(strings.Join(createRun(c.calls("podman")), " ")))
 	if r.code != 0 || matchLine(r.stderr, "^koya: GPU") || strings.Contains(strings.Join(createRun(c.calls("podman")), " "), "--device") {
 		t.Errorf("%+v", r)
 	}
@@ -342,7 +342,7 @@ func TestAC_0009_07_DockerSocketCLI(t *testing.T) {
 		c := dockerCLI(t, rules...)
 		c.env["DOCKER_HOST"] = x.host
 		r := c.run("run", "--dood", "--no-gpu", "base", "--", "true")
-		t.Logf("実際: 標準エラー=%q", r.stderr)
+		t.Logf("実際: 標準エラー=%s", actualQ(r.stderr))
 		logCalls(t, "docker", c.calls("docker"))
 		if !strings.Contains(r.stderr, "koya: ホストの docker（"+x.sock+"）をコンテナ内から使えるようにします（/var/run/docker.sock）\n") {
 			t.Errorf("%q: %+v", x.host, r)
@@ -363,7 +363,7 @@ func TestAC_0009_08_GroupAddCLI(t *testing.T) {
 	c := dockerCLI(t, rule{`"context inspect"*`, "echo " + ctxSock + "; exit 0"}, rule{`"` + probe + `"`, "echo 988; exit 0"})
 	r := c.run("run", "--dood", "--no-gpu", "base", "--", "true")
 	calls := c.calls("docker")
-	t.Logf("実際: 標準エラー=%q", r.stderr)
+	t.Logf("実際: 標準エラー=%s", actualQ(r.stderr))
 	logCalls(t, "docker", calls)
 	if hasCall(calls, strings.Fields(probe)...) < 0 || matchLine(r.stderr, "^koya: 警告:") {
 		t.Errorf("%+v %q", r, lines(calls))
@@ -385,8 +385,8 @@ func TestAC_0009_09_GroupWarningCLI(t *testing.T) {
 	} {
 		c := dockerCLI(t, rule{`"context inspect"*`, "echo " + ctxSock + "; exit 0"}, rule{`"` + probe + `"`, x.body})
 		r := c.run("run", "--dood", "--no-gpu", "base", "--", "true")
-		t.Logf("実際: 標準エラー=%q", r.stderr)
-		t.Logf("実際: 作成の run に渡した引数=%q", strings.Join(createRun(c.calls("docker")), " "))
+		t.Logf("実際: 標準エラー=%s", actualQ(r.stderr))
+		t.Logf("実際: 作成の run に渡した引数=%s", actualQ(strings.Join(createRun(c.calls("docker")), " ")))
 		hint := "koya: ホストの docker（/run/user/1000/docker.sock）をコンテナ内から使えるようにします（/var/run/docker.sock）\n"
 		if x.warn != "" && !strings.Contains(r.stderr, hint+x.warn) || x.warn == "" && matchLine(r.stderr, "^koya: 警告:") {
 			t.Errorf("%q", r.stderr)
@@ -426,7 +426,7 @@ func nerdctlCLI(t *testing.T, cniPath, hook string, rules ...rule) *cli {
 func TestAC_0009_16_NerdctlDoodCLI(t *testing.T) {
 	c := nerdctlCLI(t, "/opt/cni/bin", "/usr/bin/nerdctl")
 	r := c.run("run", "--dood", "--no-gpu", "base", "--", "true")
-	t.Logf("実際: 標準エラー=%q", r.stderr)
+	t.Logf("実際: 標準エラー=%s", actualQ(r.stderr))
 	if !strings.Contains(r.stderr, "koya: ホストの nerdctl（/run/containerd/containerd.sock）をコンテナ内から使えるようにします（/run/containerd/containerd.sock）\n") || matchLine(r.stderr, "^koya: 警告:") {
 		t.Errorf("%q", r.stderr)
 	}
@@ -491,13 +491,13 @@ exec '/usr/bin/nerdctl' --data-root='/var/lib/nerdctl' "$@"
 func TestAC_0009_18_IptablesHintCLI(t *testing.T) {
 	c := nerdctlCLI(t, "/opt/cni/bin", "/usr/bin/nerdctl", rule{`"exec "*" sh -c command -v iptables"`, "exit 1"})
 	r := c.run("run", "--dood", "--no-gpu", "base", "--", "true")
-	t.Logf("実際: 標準エラー=%q", r.stderr)
+	t.Logf("実際: 標準エラー=%s", actualQ(r.stderr))
 	hint := "koya: コンテナ内の nerdctl で -p（ポートの公開）を使うには iptables が要ります。sudo dnf install -y iptables-nft などで入れてください（プロファイルの Dockerfile に書いておくと、作り直しても残ります）\n"
 	if !strings.Contains(r.stderr, hint) {
 		t.Errorf("%q", r.stderr)
 	}
 	calls := lines(c.calls("nerdctl"))
-	t.Logf("実際: エンジン nerdctl に渡した引数=%q", calls)
+	t.Logf("実際: エンジン nerdctl に渡した引数=%s", actualQ(calls))
 	ipt, enter := -1, -1
 	for i, l := range calls {
 		if strings.HasSuffix(l, "sh -c command -v iptables") {
@@ -538,7 +538,7 @@ func TestAC_0010_14_RmVolumesCLI(t *testing.T) {
 	}
 	c, name := setup()
 	c.run("rm", "base").expect(t, 0, "", "削除しました: base ("+name+")\n")
-	t.Logf("実際: エンジン podman に渡した引数（rm・volume）=%q", pick(c))
+	t.Logf("実際: エンジン podman に渡した引数（rm・volume）=%s", actualQ(pick(c)))
 	if got := pick(c); strings.Join(got, "\n") != strings.Join([]string{"rm -f " + name, "volume ls -q --filter name=" + name + "-unc", "volume rm -f " + name + "-unc-1", "volume rm -f " + name + "-unc"}, "\n") {
 		t.Errorf("1: %q", got)
 	}

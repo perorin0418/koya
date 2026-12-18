@@ -28,7 +28,7 @@ esac`)
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimRight(buf.String(), "\n"), "\n")
-	t.Logf("実際: 1 つ目の詳細ログ=%q", lines)
+	t.Logf("実際: 1 つ目の詳細ログ=%s", actualQ(lines))
 	if len(lines) != 3 || lines[0] != "koya: [詳細] 実行: podman image inspect web" ||
 		lines[1] != "koya: [詳細] 実行中（10s 経過）: podman image inspect web" ||
 		!regexp.MustCompile(`^koya: \[詳細\] 完了（12(\.\d{1,3})?s）$`).MatchString(lines[2]) {
@@ -41,7 +41,7 @@ esac`)
 		t.Fatal("失敗するはずです")
 	}
 	lines = strings.Split(strings.TrimRight(buf.String(), "\n"), "\n")
-	t.Logf("実際: 2 つ目の詳細ログ=%q", lines)
+	t.Logf("実際: 2 つ目の詳細ログ=%s", actualQ(lines))
 	if len(lines) != 2 || lines[0] != "koya: [詳細] 実行: podman ps -a" ||
 		!regexp.MustCompile(`^koya: \[詳細\] 失敗（\d+(\.\d{1,3})?ms）: podman ps: boom$`).MatchString(lines[1]) {
 		t.Errorf("2 つ目の行が違います:\n%s", buf.String())
@@ -55,7 +55,7 @@ func TestAC_0001_28_VerboseRunFailure(t *testing.T) {
 	bin := fakeEngine(t, t.TempDir(), "podman", `[ "$1" = build ] && exit 1`)
 	err := (&Runner{Bin: bin}).Run("build", "-t", "localhost/koya/base:latest", ".")
 	t.Logf("実際: エラー=%v", err)
-	t.Logf("実際: 詳細ログ=%q", buf.String())
+	t.Logf("実際: 詳細ログ=%s", actualQ(buf.String()))
 	if err == nil || err.Error() != "podman build に失敗しました: exit status 1" {
 		t.Errorf("エラー: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestAC_0001_18_SilentWhenNotVerbose(t *testing.T) {
 	_, _ = r.Output("images")
 	_ = r.Run("build", ".")
 	_ = r.Command("exec", "c", "true")
-	t.Logf("実際: 詳細ログ=%q", buf.String())
+	t.Logf("実際: 詳細ログ=%s", actualQ(buf.String()))
 	if buf.Len() != 0 {
 		t.Errorf("詳細ログが出ています: %s", buf.String())
 	}
@@ -86,7 +86,7 @@ func TestAC_0001_19_CommandLine(t *testing.T) {
 	r := &Runner{Bin: "/usr/bin/podman"}
 	got := r.CommandLine([]string{"volume", "create", "--opt", "o=addr=10.0.0.1,username=u,password=p,w",
 		"", "a b", "a\nbc", strings.Repeat("x", 201), `x"y`})
-	t.Logf("実際: コマンドライン=%q", got)
+	t.Logf("実際: コマンドライン=%s", actualQ(got))
 	want := `podman volume create --opt o=addr=10.0.0.1,username=u,password=*** "" "a b" <4 文字の引数> <201 文字の引数> "x\"y"`
 	if got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
@@ -175,7 +175,7 @@ func TestAC_0004_53_ExecReplacesProcess(t *testing.T) {
 	bin := fakeEngine(t, dir, "podman", `echo $$ > '`+pidFile+`'; exit 7`)
 	code, pid, stderr := runExecHelper(t, bin, false)
 	t.Logf("実際: 終了コード=%d", code)
-	t.Logf("実際: 標準エラー=%q", stderr)
+	t.Logf("実際: 標準エラー=%s", actualQ(stderr))
 	if code != 7 {
 		t.Errorf("終了コード %d（7 のはず）", code)
 	}
@@ -186,7 +186,7 @@ func TestAC_0004_53_ExecReplacesProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: 偽の podman のプロセス ID=%q 起動したプロセス=%d", strings.TrimSpace(string(b)), pid)
+	t.Logf("実際: 偽の podman のプロセス ID=%s 起動したプロセス=%d", actualQ(strings.TrimSpace(string(b))), pid)
 	if got, _ := strconv.Atoi(strings.TrimSpace(string(b))); got != pid {
 		t.Errorf("偽の podman のプロセス ID %d が、起動したプロセス %d と違います", got, pid)
 	}
@@ -197,7 +197,7 @@ func TestAC_0004_53_ExecReplacesProcess(t *testing.T) {
 func TestAC_0001_17_VerboseExecLines(t *testing.T) {
 	bin := fakeEngine(t, t.TempDir(), "podman", `exit 0`)
 	_, _, stderr := runExecHelper(t, bin, true)
-	t.Logf("実際: 常駐のコンテナに入る exec の標準エラー=%q", stderr)
+	t.Logf("実際: 常駐のコンテナに入る exec の標準エラー=%s", actualQ(stderr))
 	if stderr != "koya: [詳細] 実行（ここからはコンテナの中）: podman exec -i -w /w C true\n" {
 		t.Errorf("常駐のコンテナに入る exec の行が違います: %q", stderr)
 	}
@@ -209,7 +209,7 @@ func TestAC_0001_17_VerboseExecLines(t *testing.T) {
 	if err := errRun; err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: 使い捨てのコンテナに入る exec の詳細ログ=%q", buf.String())
+	t.Logf("実際: 使い捨てのコンテナに入る exec の詳細ログ=%s", actualQ(buf.String()))
 	if buf.String() != "koya: [詳細] 実行: podman exec -i -w /w C true\n" {
 		t.Errorf("使い捨てのコンテナに入る exec の行が違います: %q", buf.String())
 	}

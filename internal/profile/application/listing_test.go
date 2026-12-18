@@ -52,7 +52,7 @@ func TestAC_0003_21_ProfilesWithoutEngine(t *testing.T) {
 	}
 	rows, _, err := ProfilesListing(domain.LinuxTarget, cfgDir(t, nil), host(0), noEngine)
 	t.Logf("実際: エラー=%v", err)
-	t.Logf("実際: 一覧の行=%q", cells(rows))
+	t.Logf("実際: 一覧の行=%s", actualQ(cells(rows)))
 	if err != nil || len(rows) != 5 {
 		t.Fatalf("got %v, %v", rows, err)
 	}
@@ -74,7 +74,7 @@ func TestAC_0003_22_ProfilesWinDaemonMissing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: 一覧の行=%q", cells(rows))
+	t.Logf("実際: 一覧の行=%s", actualQ(cells(rows)))
 	var names []string
 	for _, r := range rows {
 		c := r.Cells()
@@ -110,8 +110,8 @@ func TestAC_0003_23_ProfilesRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: 一覧の行=%q", cells(rows))
-	t.Logf("実際: 置き場所の案内=%q", domain.UserProfileLocation(userDir))
+	t.Logf("実際: 一覧の行=%s", actualQ(cells(rows)))
+	t.Logf("実際: 置き場所の案内=%s", actualQ(domain.UserProfileLocation(userDir)))
 	want := [][]string{
 		{"base", "user（同梱を上書き）", "-", "ビルド済み"},
 		{"claude", "builtin", "node", "未ビルド"},
@@ -135,7 +135,7 @@ func TestAC_0003_25_NoConfigDir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: 置き場所の案内=%q", domain.UserProfileLocation(userDir))
+	t.Logf("実際: 置き場所の案内=%s", actualQ(domain.UserProfileLocation(userDir)))
 	if got := domain.UserProfileLocation(userDir); got != "ユーザー定義プロファイルの置き場所: /<名前>/Dockerfile" {
 		t.Errorf("got %q", got)
 	}
@@ -153,7 +153,7 @@ func TestAC_0003_50_ProfilesCycle(t *testing.T) {
 	for _, c := range cells(rows) {
 		got[c[0]] = c
 	}
-	t.Logf("実際: c1 の行=%q c2 の行=%q", got["c1"], got["c2"])
+	t.Logf("実際: c1 の行=%s c2 の行=%s", actualQ(got["c1"]), actualQ(got["c2"]))
 	if c := got["c1"]; c[2] != "c2" || c[3] != "未ビルド" {
 		t.Errorf("c1 %q", c)
 	}
@@ -172,7 +172,7 @@ func TestAC_0003_51_ProfilesWinBuilt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: 一覧の行=%q", cells(rows))
+	t.Logf("実際: 一覧の行=%s", actualQ(cells(rows)))
 	for _, c := range cells(rows) {
 		want := "未ビルド"
 		if c[0] == "base" {
@@ -203,8 +203,8 @@ func TestAC_0003_31_ListImages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
-	t.Logf("実際: 一覧の行=%q", lines)
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(f.joined()))
+	t.Logf("実際: 一覧の行=%s", actualQ(lines))
 	if want := "images --format {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}\t{{.CreatedSince}} --filter label=koya.managed=true"; f.joined()[0] != want {
 		t.Errorf("args %q", f.joined()[0])
 	}
@@ -216,8 +216,8 @@ func TestAC_0003_31_ListImages(t *testing.T) {
 // AC-0003-32：空行だけなら行は無い（呼び出す側が「koya のイメージはありません」を出す）。
 func TestAC_0003_32_ListImagesEmpty(t *testing.T) {
 	lines, err := ListImageLines(newLinuxEngine(&fakeEngine{handle: func([]string) reply { return reply{out: "\n"} }}))
-	t.Logf("実際: 一覧の行=%q エラー=%v", lines, err)
-	t.Logf("実際: 案内の文=%q", domain.NoImagesMessage)
+	t.Logf("実際: 一覧の行=%s エラー=%v", actualQ(lines), err)
+	t.Logf("実際: 案内の文=%s", actualQ(domain.NoImagesMessage))
 	if err != nil || len(lines) != 0 {
 		t.Errorf("got %q, %v", lines, err)
 	}
@@ -234,7 +234,7 @@ func TestAC_0003_33_ListImagesWindows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(f.joined()))
 	if want := "images --format {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}\t{{.CreatedSince}}"; f.joined()[0] != want {
 		t.Errorf("args %q", f.joined()[0])
 	}
@@ -265,7 +265,7 @@ func TestAC_0003_35_RemovalTargetsByName(t *testing.T) {
 	}
 	_, errNo := RemovalTargets(e, []string{"web", "nosuch"}, false)
 	t.Logf("実際: web nosuch のエラー=%v", errNo)
-	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(f.joined()))
 	if err := errNo; err == nil || err.Error() != "nosuch のイメージはありません" {
 		t.Errorf("got %v", err)
 	}
@@ -275,7 +275,7 @@ func TestAC_0003_35_RemovalTargetsByName(t *testing.T) {
 		}
 	}
 	got, err := RemovalTargets(e, []string{"web", "web"}, false)
-	t.Logf("実際: web web の消すもの=%q エラー=%v", got, err)
+	t.Logf("実際: web web の消すもの=%s エラー=%v", actualQ(got), err)
 	if err != nil || !reflect.DeepEqual(got, []string{"web", "web"}) {
 		t.Errorf("重複を除かないはず: %q, %v", got, err)
 	}
@@ -291,11 +291,11 @@ func TestAC_0003_36_RemoveAll(t *testing.T) {
 	}}
 	e := newLinuxEngine(f)
 	names, err := RemovalTargets(e, nil, true)
-	t.Logf("実際: 消すもの=%q エラー=%v", names, err)
+	t.Logf("実際: 消すもの=%s エラー=%v", actualQ(names), err)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(f.joined()))
 	if f.joined()[0] != "images --format {{.Repository}} --filter label=koya.managed=true" {
 		t.Errorf("args %q", f.joined()[0])
 	}
@@ -305,8 +305,8 @@ func TestAC_0003_36_RemoveAll(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: エンジンに渡した rmi=%q", f.named("rmi"))
-	t.Logf("実際: 標準エラー=%q", buf.String())
+	t.Logf("実際: エンジンに渡した rmi=%s", actualQ(f.named("rmi")))
+	t.Logf("実際: 標準エラー=%s", actualQ(buf.String()))
 	if got, want := f.named("rmi"), []string{"rmi localhost/koya/base:latest", "rmi localhost/koya/python:latest"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("rmi %q", got)
 	}
@@ -314,7 +314,7 @@ func TestAC_0003_36_RemoveAll(t *testing.T) {
 		t.Errorf("stderr %q", buf.String())
 	}
 	names, err = RemovalTargets(newLinuxEngine(&fakeEngine{handle: func([]string) reply { return reply{out: "\n"} }}), nil, true)
-	t.Logf("実際: 空の一覧のときの消すもの=%q エラー=%v", names, err)
+	t.Logf("実際: 空の一覧のときの消すもの=%s エラー=%v", actualQ(names), err)
 	if err != nil || len(names) != 0 {
 		t.Errorf("got %q, %v", names, err)
 	}
@@ -349,8 +349,8 @@ func TestAC_0003_38_RemoveImagesRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: エンジンに渡した rmi=%q", f.named("rmi"))
-	t.Logf("実際: 標準エラー=%q", buf.String())
+	t.Logf("実際: エンジンに渡した rmi=%s", actualQ(f.named("rmi")))
+	t.Logf("実際: 標準エラー=%s", actualQ(buf.String()))
 	if got, want := f.named("rmi"), []string{"rmi localhost/koya/base:latest", "rmi localhost/koya/python:latest", "rmi localhost/koya/base:latest"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("rmi %q", got)
 	}
@@ -372,8 +372,8 @@ func TestAC_0003_39_RemoveImagesErrors(t *testing.T) {
 	var buf bytes.Buffer
 	err := RemoveImages(newLinuxEngine(f), []string{"web", "web"}, &buf)
 	t.Logf("実際: web web のエラー=%v", err)
-	t.Logf("実際: エンジンに渡した rmi=%q", f.named("rmi"))
-	t.Logf("実際: 標準エラー=%q", buf.String())
+	t.Logf("実際: エンジンに渡した rmi=%s", actualQ(f.named("rmi")))
+	t.Logf("実際: 標準エラー=%s", actualQ(buf.String()))
 	if err == nil || err.Error() != "podman rmi: image not known" {
 		t.Errorf("got %v", err)
 	}
@@ -384,7 +384,7 @@ func TestAC_0003_39_RemoveImagesErrors(t *testing.T) {
 	f = &fakeEngine{handle: func([]string) reply { return reply{stderr: "image is in use", code: 1} }}
 	err = RemoveImages(newLinuxEngine(f), []string{"a", "b"}, &buf)
 	t.Logf("実際: a b のエラー=%v", err)
-	t.Logf("実際: エンジンに渡した rmi=%q", f.named("rmi"))
+	t.Logf("実際: エンジンに渡した rmi=%s", actualQ(f.named("rmi")))
 	if err == nil || err.Error() != "podman rmi: image is in use\npodman rmi: image is in use" {
 		t.Errorf("got %v", err)
 	}
@@ -402,7 +402,7 @@ func TestAC_0003_40_PruneLinux(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(f.joined()))
 	if got := f.joined(); !reflect.DeepEqual(got, []string{"image prune -f --filter label=koya.managed=true"}) {
 		t.Errorf("calls %q", got)
 	}
@@ -439,8 +439,8 @@ func TestAC_0003_43_PruneWindows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
-	t.Logf("実際: 標準エラー=%q", buf.String())
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(f.joined()))
+	t.Logf("実際: 標準エラー=%s", actualQ(buf.String()))
 	want := []string{"image prune -f", "images --format {{.Repository}}:{{.Tag}}",
 		"rmi mcr.microsoft.com/windows/server:ltsc2019", "rmi mcr.microsoft.com/windows/server:ltsc2022"}
 	if got := f.joined(); !reflect.DeepEqual(got, want) {
@@ -457,7 +457,7 @@ func TestAC_0003_55_PruneWindowsUnknownBase(t *testing.T) {
 	f := &fakeEngine{}
 	err := Prune(newWindowsEngine(f), host(17134), winStoreFor(cfgDir(t, nil)), &bytes.Buffer{})
 	t.Logf("実際: エラー=%v", err)
-	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(f.joined()))
 	if want := "この Windows（ビルド 17134）に合うベースイメージが分かりません。KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION で指定してください"; err == nil || err.Error() != want {
 		t.Errorf("got %v", err)
 	}

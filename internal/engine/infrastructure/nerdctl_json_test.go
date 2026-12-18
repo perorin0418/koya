@@ -11,7 +11,7 @@ func TestAC_0009_13_SnapshotterRoot(t *testing.T) {
 	}
 	for _, c := range ok {
 		got, err := SnapshotterRoot(c.in, "overlayfs")
-		t.Logf("実際: 置き場所=%q エラー=%v", got, err)
+		t.Logf("実際: 置き場所=%s エラー=%v", actualQ(got), err)
 		if err != nil || got != c.want {
 			t.Errorf("%s = %q, %v; want %q", c.in, got, err, c.want)
 		}
@@ -36,7 +36,7 @@ func TestAC_0009_13_SnapshotterRoot(t *testing.T) {
 // AC-0009-14: フックの設定から nerdctl 本体のパスを決める。
 func TestAC_0009_14_HookPath(t *testing.T) {
 	got, err := HookPath(`{"createRuntime":[{"path":"nerdctl"},{"path":"/usr/local/libexec/nerdctl","args":["nerdctl","oci-hook","createRuntime"]}],"postStop":[{"path":"/p"}]}`)
-	t.Logf("実際: (a) 本体のパス=%q エラー=%v", got, err)
+	t.Logf("実際: (a) 本体のパス=%s エラー=%v", actualQ(got), err)
 	if err != nil || got != "/usr/local/libexec/nerdctl" {
 		t.Errorf("(a) = %q, %v", got, err)
 	}

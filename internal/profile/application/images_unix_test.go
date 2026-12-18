@@ -56,8 +56,8 @@ func TestAC_0003_06_BuildContextFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	sort.Strings(seen)
-	t.Logf("実際: 書き出したファイルと権限=%q", seen)
-	t.Logf("実際: 一時ディレクトリ=%q", filepath.Base(dir))
+	t.Logf("実際: 書き出したファイルと権限=%s", actualQ(seen))
+	t.Logf("実際: 一時ディレクトリ=%s", actualQ(filepath.Base(dir)))
 	_, statErr := os.Stat(dir)
 	t.Logf("実際: ビルドの後の一時ディレクトリの有無のエラー=%v", statErr)
 	want := []string{"Dockerfile -rw-r--r--", "dockerignore -rw-r--r--", "sub drwxr-xr-x", "sub/.keep -rw-r--r--", "sub/run.sh -rw-r--r--"}
@@ -89,7 +89,7 @@ func TestAC_0003_46_DotCollision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: 書き出したファイルと中身=%q", got)
+	t.Logf("実際: 書き出したファイルと中身=%s", actualQ(got))
 	if want := map[string]string{"Dockerfile": fromScratch, "x": "1\n", "-a": "4\n"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q", got)
 	}
@@ -110,7 +110,7 @@ func TestAC_0003_47_UnreadableAndSymlinkDockerfile(t *testing.T) {
 	s, _ := newService(t, linuxStore(cfg), newLinuxEngine(f), false)
 	errP := s.BuildAll([]string{"p"})
 	t.Logf("実際: p のエラー=%v", errP)
-	t.Logf("実際: エンジンに渡した build=%q", f.named("build"))
+	t.Logf("実際: エンジンに渡した build=%s", actualQ(f.named("build")))
 	if err := errP; err == nil || err.Error() != "open sub: permission denied" {
 		t.Errorf("got %v", err)
 	}
@@ -135,9 +135,9 @@ func TestAC_0003_47_UnreadableAndSymlinkDockerfile(t *testing.T) {
 	if err := errQ; err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: 標準エラー=%q", buf.String())
-	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
-	t.Logf("実際: 書き出したファイルと中身=%q", files)
+	t.Logf("実際: 標準エラー=%s", actualQ(buf.String()))
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(f.joined()))
+	t.Logf("実際: 書き出したファイルと中身=%s", actualQ(files))
 	if buf.String() != "koya: イメージ localhost/koya/q:latest をビルドします（user）\n" || len(f.named("build")) != 1 {
 		t.Errorf("stderr %q, calls %q", buf.String(), f.joined())
 	}
@@ -161,7 +161,7 @@ func TestAC_0003_24_UnreadableProfileRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := cells(rows)
-	t.Logf("実際: 一覧の行=%q", got)
+	t.Logf("実際: 一覧の行=%s", actualQ(got))
 	if len(got) != 6 || !reflect.DeepEqual(got[0], []string{"bad", "(エラー: open secret: permission denied)", "", ""}) {
 		t.Errorf("got %q", got)
 	}
@@ -183,7 +183,7 @@ func TestAC_0003_55_PruneWindowsUnreadableBase(t *testing.T) {
 	f := &fakeEngine{}
 	err := Prune(newWindowsEngine(f), host(26100), winStoreFor(cfg), &bytes.Buffer{})
 	t.Logf("実際: エラー=%v", err)
-	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(f.joined()))
 	if err == nil || err.Error() != "open secret: permission denied" {
 		t.Errorf("got %v", err)
 	}

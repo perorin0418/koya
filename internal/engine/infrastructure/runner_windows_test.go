@@ -42,7 +42,7 @@ func TestAC_0001_20_WindowsCommandLine(t *testing.T) {
 	p := domain.DaemonPathsFor("", "")
 	r := &Runner{Bin: p.DockerCLI(), Prefix: domain.WindowsEnginePrefix()}
 	line := r.CommandLine([]string{"ps", "-a"})
-	t.Logf("実際: コマンドライン=%q", line)
+	t.Logf("実際: コマンドライン=%s", actualQ(line))
 	if got := line; got != "docker.exe -H npipe:////./pipe/koya_docker ps -a" {
 		t.Errorf("got %s", got)
 	}
@@ -52,7 +52,7 @@ func TestAC_0001_20_WindowsCommandLine(t *testing.T) {
 func TestAC_0011_01_PathsMatchFilepathJoin(t *testing.T) {
 	for _, c := range [][2]string{{`D:\PF`, `D:\PD`}, {`C:\Program Files`, `C:\ProgramData`}, {`C:\Program Files\`, `C:/ProgramData`}} {
 		p := domain.DaemonPathsFor(c[0], c[1])
-		t.Logf("実際: %v の置き場所 BinDir=%q Config=%q", c, p.BinDir, p.Config)
+		t.Logf("実際: %v の置き場所 BinDir=%s Config=%s", c, actualQ(p.BinDir), actualQ(p.Config))
 		if p.BinDir != filepath.Join(c[0], "koya", "docker-29.9.3") || p.Config != filepath.Join(c[1], "koya", "daemon.json") {
 			t.Errorf("%v: %+v", c, p)
 		}
@@ -75,7 +75,7 @@ func TestAC_0004_64_WindowsExecExitCode(t *testing.T) {
 	c, se := fakeEngineCmd("exit3", filepath.Join(t.TempDir(), "mark"))
 	err := c.Run()
 	t.Logf("実際: 終了=%v", err)
-	t.Logf("実際: 標準エラー=%q", se.String())
+	t.Logf("実際: 標準エラー=%s", actualQ(se.String()))
 	ee, ok := err.(*exec.ExitError)
 	if !ok || ee.ExitCode() != 3 {
 		t.Errorf("終了コード: %v", err)

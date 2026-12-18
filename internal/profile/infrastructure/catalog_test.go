@@ -35,7 +35,7 @@ func builtinSums(t *testing.T, target domain.ContainerTarget) []string {
 			short[i] = l
 		}
 	}
-	t.Logf("実際: 同梱の系統 %d のファイル=%d 件（SHA-256 の先頭 12 桁）%q", target, len(out), short)
+	t.Logf("実際: 同梱の系統 %d のファイル=%d 件（SHA-256 の先頭 12 桁）%s", target, len(out), actualQ(short))
 	return out
 }
 
@@ -46,12 +46,12 @@ func checkProfiles(t *testing.T, target domain.ContainerTarget, args []string, p
 		files, _ := b.Files(target, n)
 		df := files["Dockerfile"]
 		parent := domain.ParentOf(df)
-		t.Logf("実際: %s の親=%q", n, parent)
+		t.Logf("実際: %s の親=%s", n, actualQ(parent))
 		if got := parent; got != parents[n] {
 			t.Errorf("%s の親: got %q, want %q", n, got, parents[n])
 		}
 		got := strings.Join(domain.ExternalImages(df, domain.UsedBuildArgs(df, args)), ",")
-		t.Logf("実際: %s の外部のイメージ=%q", n, got)
+		t.Logf("実際: %s の外部のイメージ=%s", n, actualQ(got))
 		if got != externals[n] {
 			t.Errorf("%s の外部のイメージ: got %q, want %q", n, got, externals[n])
 		}
@@ -112,7 +112,7 @@ func TestAC_0003_45_BuiltinWindows(t *testing.T) {
 		files, _ := b.Files(domain.WindowsTarget, n)
 		df := files["Dockerfile"]
 		first, _, _ := strings.Cut(string(df), "\n")
-		t.Logf("実際: %s の 1 行目=%q", n, first)
+		t.Logf("実際: %s の 1 行目=%s", n, actualQ(first))
 		if !strings.HasPrefix(string(df), "# escape=`\n") && !strings.HasPrefix(string(df), "# escape=`\r\n") {
 			t.Errorf("%s の 1 行目が # escape=` でない", n)
 		}
@@ -132,7 +132,7 @@ func TestAC_0003_42_KeepFromBuiltinBase(t *testing.T) {
 		t.Fatal(err)
 	}
 	keep := domain.KeepBaseImage(files["Dockerfile"], []string{"BASE_TAG=ltsc2025"})
-	t.Logf("実際: 残すイメージ=%q", keep)
+	t.Logf("実際: 残すイメージ=%s", actualQ(keep))
 	if got := keep; got != "mcr.microsoft.com/windows/server:ltsc2025" {
 		t.Errorf("got %q", got)
 	}

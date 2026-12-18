@@ -22,8 +22,8 @@ func TestAC_0003_01_EnsureRejectsInvalidName(t *testing.T) {
 		f := &fakeEngine{}
 		s, _ := newService(t, linuxStore(cfg), newLinuxEngine(f), false)
 		err := s.BuildAll([]string{c.name})
-		t.Logf("実際: %q のエラー=%v", c.name, err)
-		t.Logf("実際: エンジンに渡した引数=%q", f.joined())
+		t.Logf("実際: %s のエラー=%v", actualQ(c.name), err)
+		t.Logf("実際: エンジンに渡した引数=%s", actualQ(f.joined()))
 		if err == nil || err.Error() != c.want {
 			t.Errorf("got %v, want %q", err, c.want)
 		}
@@ -49,8 +49,8 @@ func TestAC_0003_02_UserProfileOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: 標準エラー=%q", buf.String())
-	t.Logf("実際: ビルドに使った Dockerfile=%q", dockerfile)
+	t.Logf("実際: 標準エラー=%s", actualQ(buf.String()))
+	t.Logf("実際: ビルドに使った Dockerfile=%s", actualQ(dockerfile))
 	if want := "koya: イメージ localhost/koya/base:latest をビルドします（user）\n"; buf.String() != want {
 		t.Errorf("stderr %q", buf.String())
 	}
@@ -64,7 +64,7 @@ func TestAC_0003_02_UserProfileOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: 標準エラー=%q", buf.String())
+	t.Logf("実際: 標準エラー=%s", actualQ(buf.String()))
 	if want := "koya: イメージ localhost/koya/old:latest をビルドします（user）\n"; buf.String() != want {
 		t.Errorf("stderr %q", buf.String())
 	}
@@ -96,7 +96,7 @@ func TestAC_0003_05_Names(t *testing.T) {
 		t.Skip("シンボリックリンクを作れない:", err)
 	}
 	got := linuxStore(cfg).Names()
-	t.Logf("実際: 一覧=%q", got)
+	t.Logf("実際: 一覧=%s", actualQ(got))
 	if want := []string{"base", "claude", "go", "node", "old", "python", "zz"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -120,7 +120,7 @@ func TestAC_0003_08_CycleAndInvalidParent(t *testing.T) {
 		if err == nil || err.Error() != c.want {
 			t.Errorf("%s: got %v", c.name, err)
 		}
-		t.Logf("実際: エンジンに渡した build=%q", f.named("build"))
+		t.Logf("実際: エンジンに渡した build=%s", actualQ(f.named("build")))
 		if b := f.named("build"); len(b) != 0 {
 			t.Errorf("build を出さないはず: %q", b)
 		}
@@ -141,7 +141,7 @@ func TestAC_0003_09_Hashes(t *testing.T) {
 		t.Fatal(err)
 	}
 	builds := f.named("build")
-	t.Logf("実際: エンジンに渡した build=%q", builds)
+	t.Logf("実際: エンジンに渡した build=%s", actualQ(builds))
 	if len(builds) != 2 || !strings.Contains(builds[0], "-t localhost/koya/a:latest") || !strings.Contains(builds[0], "--label koya.hash=eb15c63a9a2c9ad0 ") ||
 		!strings.Contains(builds[1], "--label koya.hash=d1e7f3deaa7bd67e ") {
 		t.Errorf("builds %q", builds)
@@ -155,7 +155,7 @@ func TestAC_0003_09_Hashes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: エンジンに渡した build=%q", f.named("build"))
+	t.Logf("実際: エンジンに渡した build=%s", actualQ(f.named("build")))
 	if b := f.named("build"); len(b) != 1 || !strings.Contains(b[0], "--label koya.hash=5f7c379b6402a7f7 ") {
 		t.Errorf("builds %q", b)
 	}
@@ -175,12 +175,12 @@ func TestAC_0003_11_ImageHash(t *testing.T) {
 	e := newLinuxEngine(f)
 	for name, want := range map[string]domain.ContentHash{"a": "abc", "b": "", "c": ""} {
 		got := ImageHash(e, name)
-		t.Logf("実際: %s の目印=%q", name, got)
+		t.Logf("実際: %s の目印=%s", name, actualQ(got))
 		if got != want {
 			t.Errorf("%s: got %q, want %q", name, got, want)
 		}
 	}
-	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(f.joined()))
 	if got, want := f.joined()[0][:len(`image inspect --format {{index .Config.Labels "koya.hash"}} `)], `image inspect --format {{index .Config.Labels "koya.hash"}} `; got != want {
 		t.Errorf("args %q", f.joined()[0])
 	}
@@ -205,7 +205,7 @@ func TestAC_0003_12_EnsureWithoutForce(t *testing.T) {
 	}
 	inspect := `image inspect --format {{index .Config.Labels "koya.hash"}} `
 	got := f.joined()
-	t.Logf("実際: 1 回目にエンジンに渡した引数=%q", got)
+	t.Logf("実際: 1 回目にエンジンに渡した引数=%s", actualQ(got))
 	if len(got) != 3 || got[0] != inspect+"localhost/koya/a:latest" || got[1] != inspect+"localhost/koya/b:latest" ||
 		!strings.HasPrefix(got[2], "build -t localhost/koya/b:latest ") || !strings.Contains(got[2], "--label koya.hash=d1e7f3deaa7bd67e ") {
 		t.Errorf("1 回目 %q", got)
@@ -216,7 +216,7 @@ func TestAC_0003_12_EnsureWithoutForce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: 2 回目にエンジンに渡した引数=%q", f.joined())
+	t.Logf("実際: 2 回目にエンジンに渡した引数=%s", actualQ(f.joined()))
 	if got, want := f.joined(), []string{inspect + "localhost/koya/a:latest", inspect + "localhost/koya/b:latest"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("2 回目 %q", got)
 	}
@@ -233,7 +233,7 @@ func TestAC_0003_13_BuildForcesNamed(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := f.joined()
-	t.Logf("実際: エンジンに渡した引数=%q", got)
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(got))
 	if len(got) != 2 || got[0] != `image inspect --format {{index .Config.Labels "koya.hash"}} localhost/koya/a:latest` ||
 		!strings.HasPrefix(got[1], "build -t localhost/koya/b:latest ") {
 		t.Errorf("calls %q", got)
@@ -250,8 +250,8 @@ func TestAC_0003_14_BuildArgs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: 標準エラー=%q", buf.String())
-	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
+	t.Logf("実際: 標準エラー=%s", actualQ(buf.String()))
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(f.joined()))
 	if want := "koya: イメージ localhost/koya/a:latest をビルドします（user）\n"; buf.String() != want {
 		t.Errorf("stderr %q", buf.String())
 	}
@@ -274,7 +274,7 @@ func TestAC_0003_15_BuildFailure(t *testing.T) {
 	s, _ := newService(t, linuxStore(cfg), newLinuxEngine(f), false)
 	err := s.BuildAll([]string{"a"})
 	t.Logf("実際: エラー=%v", err)
-	t.Logf("実際: 残った一時ディレクトリ=%q", tmpLeft(t))
+	t.Logf("実際: 残った一時ディレクトリ=%s", actualQ(tmpLeft(t)))
 	if want := "イメージのビルドに失敗しました: podman build に失敗しました: exit status 1"; err == nil || err.Error() != want {
 		t.Errorf("got %v", err)
 	}
@@ -292,8 +292,8 @@ func TestAC_0003_18_NoCachePullsExternalImages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
-	t.Logf("実際: 標準エラー=%q", buf.String())
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(f.joined()))
+	t.Logf("実際: 標準エラー=%s", actualQ(buf.String()))
 	var got []string
 	for _, c := range f.joined() {
 		if strings.HasPrefix(c, "build ") {
@@ -326,8 +326,8 @@ func TestAC_0003_19_PullFailure(t *testing.T) {
 	s, buf := newService(t, linuxStore(cfgDir(t, nil)), newLinuxEngine(f), true)
 	err := s.BuildAll([]string{"base"})
 	t.Logf("実際: エラー=%v", err)
-	t.Logf("実際: 標準エラー=%q", buf.String())
-	t.Logf("実際: エンジンに渡した build=%q", f.named("build"))
+	t.Logf("実際: 標準エラー=%s", actualQ(buf.String()))
+	t.Logf("実際: エンジンに渡した build=%s", actualQ(f.named("build")))
 	if want := "イメージの取得に失敗しました: podman pull に失敗しました: exit status 1"; err == nil || err.Error() != want {
 		t.Errorf("got %v", err)
 	}
@@ -348,7 +348,7 @@ func TestAC_0003_27_BuildAll(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: ビルドしたイメージ=%q", f.buildTags())
+	t.Logf("実際: ビルドしたイメージ=%s", actualQ(f.buildTags()))
 	want := []string{"localhost/koya/base:latest", "localhost/koya/node:latest", "localhost/koya/claude:latest",
 		"localhost/koya/go:latest", "localhost/koya/node:latest", "localhost/koya/python:latest"}
 	if got := f.buildTags(); !reflect.DeepEqual(got, want) {
@@ -386,7 +386,7 @@ func TestAC_0003_28_BuildAllNoCacheAndDuplicates(t *testing.T) {
 		"pull docker.io/library/golang:latest", "build -t localhost/koya/go:latest",
 		"pull ghcr.io/astral-sh/uv:latest", "build -t localhost/koya/python:latest",
 	}
-	t.Logf("実際: エンジンに渡した pull と build=%q", got)
+	t.Logf("実際: エンジンに渡した pull と build=%s", actualQ(got))
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q", got)
 	}
@@ -398,7 +398,7 @@ func TestAC_0003_28_BuildAllNoCacheAndDuplicates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: ビルドしたイメージ=%q", f.buildTags())
+	t.Logf("実際: ビルドしたイメージ=%s", actualQ(f.buildTags()))
 	n := 0
 	for _, tag := range f.buildTags() {
 		if tag == "localhost/koya/go:latest" {
@@ -422,7 +422,7 @@ func TestAC_0003_30_WindowsSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := f.joined()
-	t.Logf("実際: エンジンに渡した引数=%q", got)
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(got))
 	if len(got) != 3 || got[0] != "pull mcr.microsoft.com/windows/server:ltsc2025" {
 		t.Fatalf("calls %q", got)
 	}
@@ -437,7 +437,7 @@ func TestAC_0003_30_WindowsSettings(t *testing.T) {
 	}
 	other := NewStoreWith(domain.WindowsSettings(domain.WindowsBase{Tag: "ltsc2022", Isolation: "process"}), defaultBuiltin(), nil)
 	h3, _ := other.Hash("base")
-	t.Logf("実際: base のハッシュ ltsc2025=%q ltsc2022=%q", h1, h3)
+	t.Logf("実際: base のハッシュ ltsc2025=%s ltsc2022=%s", actualQ(h1), actualQ(h3))
 	if h := h3; h == h1 {
 		t.Errorf("BASE_TAG が違えばハッシュも違うはず: %s", h)
 	}
@@ -457,7 +457,7 @@ func TestAC_0003_59_StoreCache(t *testing.T) {
 	}
 	p, err := store.Get("a")
 	if p != nil {
-		t.Logf("実際: a の 2 回目 出どころ=%v Dockerfile=%q エラー=%v", p.Source, p.Dockerfile(), err)
+		t.Logf("実際: a の 2 回目 出どころ=%v Dockerfile=%s エラー=%v", p.Source, actualQ(p.Dockerfile()), err)
 	} else {
 		t.Logf("実際: a の 2 回目 プロファイル=nil エラー=%v", err)
 	}

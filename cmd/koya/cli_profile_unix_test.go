@@ -38,7 +38,7 @@ func buildTags(calls [][]string) []string {
 
 func noneOf(t *testing.T, calls [][]string, names ...string) {
 	t.Helper()
-	t.Logf("実際: エンジンに渡した引数=%q", lines(calls))
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(lines(calls)))
 	for _, n := range names {
 		if i := hasCall(calls, strings.Fields(n)...); i >= 0 {
 			t.Errorf("%s を出しました: %q", n, calls[i])
@@ -68,12 +68,12 @@ func TestAC_0003_02_UserProfileDirs(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 	df, _ := os.ReadFile(filepath.Join(c.path, "podman.state", "df"))
-	t.Logf("実際: ビルドに渡した Dockerfile=%q", df)
+	t.Logf("実際: ビルドに渡した Dockerfile=%s", actualQ(df))
 	if b, _ := os.ReadFile(filepath.Join(c.path, "podman.state", "df")); string(b) != "FROM scratch\n" {
 		t.Errorf("Dockerfile %q", b)
 	}
 	r2 := c.run("build", "old")
-	t.Logf("実際: 標準エラー=%q", r2.stderr)
+	t.Logf("実際: 標準エラー=%s", actualQ(r2.stderr))
 	if r := r2; !strings.Contains(r.stderr, "koya: イメージ localhost/koya/old:latest をビルドします（user）\n") {
 		t.Errorf("%+v", r)
 	}
@@ -161,8 +161,8 @@ func TestAC_0003_15_BuildFailureCLI(t *testing.T) {
 	}
 	dir, _ := os.ReadFile(filepath.Join(c.path, "podman.state", "dir"))
 	_, dirErr := os.Stat(string(dir))
-	t.Logf("実際: 一時ディレクトリ=%q", dir)
-	t.Logf("実際: 一時ディレクトリが残っているか=%q", fmt.Sprint(dirErr == nil))
+	t.Logf("実際: 一時ディレクトリ=%s", actualQ(dir))
+	t.Logf("実際: 一時ディレクトリが残っているか=%s", actualQ(fmt.Sprint(dirErr == nil)))
 	if _, err := os.Stat(string(dir)); len(dir) == 0 || err == nil {
 		t.Errorf("一時ディレクトリ %q が残っています", dir)
 	}
@@ -239,7 +239,7 @@ func TestAC_0003_25_NoConfigDirCLI(t *testing.T) {
 	c.fake("podman")
 	c.env["XDG_CONFIG_HOME"], c.env["HOME"] = "", ""
 	r := c.run("profiles")
-	t.Logf("実際: 標準エラー=%q", r.stderr)
+	t.Logf("実際: 標準エラー=%s", actualQ(r.stderr))
 	if !strings.HasSuffix(r.stderr, "\nユーザー定義プロファイルの置き場所: /<名前>/Dockerfile\n") {
 		t.Errorf("%q", r.stderr)
 	}
@@ -256,7 +256,7 @@ func TestAC_0003_27_BuildAllCLI(t *testing.T) {
 	c.fake("podman")
 	r := c.run("build")
 	r.log(t)
-	t.Logf("実際: build の -t=%q", buildTags(c.calls("podman")))
+	t.Logf("実際: build の -t=%s", actualQ(buildTags(c.calls("podman"))))
 	want := "localhost/koya/base:latest localhost/koya/node:latest localhost/koya/claude:latest localhost/koya/go:latest localhost/koya/node:latest localhost/koya/python:latest"
 	if got := strings.Join(buildTags(c.calls("podman")), " "); got != want || r.code != 0 || r.stdout != "" {
 		t.Errorf("build %q・%+v", got, r)
@@ -320,7 +320,7 @@ func TestAC_0003_37_ImageRmContainers(t *testing.T) {
 			got = append(got, l)
 		}
 	}
-	t.Logf("実際: エンジン podman に渡した引数（rm・rmi・volume）=%q", got)
+	t.Logf("実際: エンジン podman に渡した引数（rm・rmi・volume）=%s", actualQ(got))
 	want := []string{"rm -f koya-y", "volume ls -q --filter name=koya-y-unc", "rm -f koya-x", "volume ls -q --filter name=koya-x-unc", "rmi localhost/koya/web:latest"}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("%q", got)
@@ -351,7 +351,7 @@ func TestAC_0003_39_RemoveRepeatedly(t *testing.T) {
 			rmi = append(rmi, l)
 		}
 	}
-	t.Logf("実際: エンジン podman に渡した rmi=%q", rmi)
+	t.Logf("実際: エンジン podman に渡した rmi=%s", actualQ(rmi))
 	if strings.Join(rmi, ",") != "rmi localhost/koya/a:latest,rmi localhost/koya/b:latest" {
 		t.Errorf("%q", rmi)
 	}
@@ -400,13 +400,13 @@ func TestAC_0003_47_ProfileFiles(t *testing.T) {
 	os.MkdirAll(q, 0o755)
 	os.Symlink(out, filepath.Join(q, "Dockerfile"))
 	r := c.run("build", "q")
-	t.Logf("実際: 標準エラー=%q", r.stderr)
+	t.Logf("実際: 標準エラー=%s", actualQ(r.stderr))
 	logCalls(t, "podman", c.calls("podman"))
 	if !strings.Contains(r.stderr, "koya: イメージ localhost/koya/q:latest をビルドします（user）\n") || hasCall(c.calls("podman"), "build") < 0 {
 		t.Errorf("%+v", r)
 	}
 	files, _ := os.ReadFile(filepath.Join(c.path, "podman.state", "files"))
-	t.Logf("実際: 一時ディレクトリのファイル=%q", files)
+	t.Logf("実際: 一時ディレクトリのファイル=%s", actualQ(files))
 	if regexp.MustCompile(`(?m)^Dockerfile$`).Match(files) {
 		t.Errorf("一時ディレクトリに Dockerfile があります: %q", files)
 	}
@@ -486,7 +486,7 @@ func TestAC_0003_18_NoCacheBuildCLI(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	calls := lines(c.calls("podman"))
-	t.Logf("実際: エンジン podman に渡した引数=%q", calls)
+	t.Logf("実際: エンジン podman に渡した引数=%s", actualQ(calls))
 	i := 0
 	for i < len(calls) && strings.HasPrefix(calls[i], "info ") {
 		i++
@@ -550,7 +550,7 @@ func TestAC_0003_36_ImageRmAllCLI(t *testing.T) {
 			rmi = append(rmi, l)
 		}
 	}
-	t.Logf("実際: エンジン podman に渡した rmi=%q", rmi)
+	t.Logf("実際: エンジン podman に渡した rmi=%s", actualQ(rmi))
 	if strings.Join(rmi, "|") != "rmi localhost/koya/base:latest|rmi localhost/koya/python:latest" {
 		t.Errorf("rmi %q", rmi)
 	}

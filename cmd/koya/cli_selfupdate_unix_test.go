@@ -115,7 +115,7 @@ func noTempFiles(t *testing.T, dir string) {
 	for _, e := range ents {
 		names = append(names, e.Name())
 	}
-	t.Logf("実際: %s のファイル=%q", dir, names)
+	t.Logf("実際: %s のファイル=%s", dir, actualQ(names))
 	for _, e := range ents {
 		if strings.HasPrefix(e.Name(), ".koya-update-") {
 			t.Errorf("一時ファイル %s が残っています", e.Name())
@@ -128,11 +128,11 @@ func logContent(t *testing.T, label, p string) {
 	t.Helper()
 	s := content(t, p)
 	if len(s) <= 1024 {
-		t.Logf("実際: %s=%q", label, s)
+		t.Logf("実際: %s=%s", label, actualQ(s))
 		return
 	}
 	sum := sha256.Sum256([]byte(s))
-	t.Logf("実際: %s=%q", label, fmt.Sprintf("%d バイト・SHA-256 %s", len(s), hex.EncodeToString(sum[:])))
+	t.Logf("実際: %s=%s", label, actualQ(fmt.Sprintf("%d バイト・SHA-256 %s", len(s), hex.EncodeToString(sum[:]))))
 }
 
 func content(t *testing.T, p string) string {
@@ -150,7 +150,7 @@ func TestAC_0012_15_SelfUpdateHelp(t *testing.T) {
 	for _, args := range [][]string{{"-h"}, {"-help"}, {"--h"}, {"--help"}, {"foo", "-h"}} {
 		c.run(append([]string{"self-update"}, args...)...).expect(t, 0, want, "")
 	}
-	t.Logf("実際: 使い方の文=%q", updpres.SelfUpdateUsage)
+	t.Logf("実際: 使い方の文=%s", actualQ(updpres.SelfUpdateUsage))
 	logAPI(t)
 	if want != updpres.SelfUpdateUsage {
 		t.Errorf("使い方の文 %q", updpres.SelfUpdateUsage)
@@ -192,7 +192,7 @@ func TestAC_0012_18_CheckCLI(t *testing.T) {
 	c := newCLI(t)
 	c.run("self-update", "--check").expect(t, 0, "新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）\n", "")
 	logAPI(t)
-	t.Logf("実際: 本番の <API の基点>=%q", apiBase)
+	t.Logf("実際: 本番の <API の基点>=%s", actualQ(apiBase))
 	if got := apiRequests(); len(got) != 1 || got[0] != "/repos/perorin0418/koya/releases/latest" {
 		t.Errorf("要求 %q", got)
 	}
@@ -241,10 +241,10 @@ func TestAC_0012_20_HeadersCLI(t *testing.T) {
 			t.Fatalf("%+v", r)
 		}
 		for i, hd := range apiHeaders {
-			t.Logf("実際: API への要求 %d の見出し=%q", i+1, fmt.Sprintf("User-Agent: %s / Accept: %s / Authorization: %s", hd.Get("User-Agent"), hd.Get("Accept"), hd.Get("Authorization")))
+			t.Logf("実際: API への要求 %d の見出し=%s", i+1, actualQ(fmt.Sprintf("User-Agent: %s / Accept: %s / Authorization: %s", hd.Get("User-Agent"), hd.Get("Accept"), hd.Get("Authorization"))))
 		}
 		for i, hd := range d.headers {
-			t.Logf("実際: 配布への要求 %d の見出し=%q", i+1, fmt.Sprintf("User-Agent: %s / Accept: %s / Authorization: %s", hd.Get("User-Agent"), hd.Get("Accept"), hd.Get("Authorization")))
+			t.Logf("実際: 配布への要求 %d の見出し=%s", i+1, actualQ(fmt.Sprintf("User-Agent: %s / Accept: %s / Authorization: %s", hd.Get("User-Agent"), hd.Get("Accept"), hd.Get("Authorization"))))
 		}
 		for _, hd := range append(append([]http.Header(nil), apiHeaders...), d.headers...) {
 			if hd.Get("User-Agent") != "koya-self-update" {
@@ -299,7 +299,7 @@ func TestAC_0012_22_RedirectsCLI(t *testing.T) {
 			continue
 		}
 		r.expectErr(t, "koya: v0.4.0 を取ってきます\nkoya: checksums.txt を取ってこられません: Get \""+d.srv.URL+"/r10\": stopped after 10 redirects\n")
-		t.Logf("実際: 配布への要求=%q", d.requests())
+		t.Logf("実際: 配布への要求=%s", actualQ(d.requests()))
 		logContent(t, "koya のファイル", exe)
 		for _, p := range d.requests() {
 			if p == "/r10" {
@@ -341,7 +341,7 @@ func TestAC_0012_24_CheckOnlyCLI(t *testing.T) {
 			args = append(args, "--force")
 		}
 		c.run(args...).expect(t, 0, x.want+"\n", "")
-		t.Logf("実際: 配布への要求=%q", d.requests())
+		t.Logf("実際: 配布への要求=%s", actualQ(d.requests()))
 		logContent(t, "koya のファイル", exe)
 		if len(d.requests()) != 0 || content(t, exe) == "NEWBIN" {
 			t.Errorf("(%s, %s): 配布 %q", x.cur, x.tag, d.requests())
@@ -365,7 +365,7 @@ func TestAC_0012_25_NoReplaceCLI(t *testing.T) {
 		c := newCLI(t)
 		exe := c.placeKoya(x.cur)
 		c.run("self-update").expect(t, x.code, x.out, x.stderr)
-		t.Logf("実際: 配布への要求=%q", d.requests())
+		t.Logf("実際: 配布への要求=%s", actualQ(d.requests()))
 		logContent(t, "koya のファイル", exe)
 		if len(d.requests()) != 0 || content(t, exe) == "NEWBIN" {
 			t.Errorf("%s: 配布 %q", x.cur, d.requests())
@@ -382,18 +382,18 @@ func TestAC_0012_26_ReplaceCLI(t *testing.T) {
 	st, _ := os.Stat(exe)
 	logContent(t, "koya のファイル", exe)
 	if st != nil {
-		t.Logf("実際: koya のファイルの権限=%q", st.Mode().Perm().String())
+		t.Logf("実際: koya のファイルの権限=%s", actualQ(st.Mode().Perm().String()))
 	}
 	if content(t, exe) != "NEWBIN" || st.Mode().Perm() != 0o755 {
 		t.Errorf("中身 %q・権限 %v", content(t, exe), st.Mode())
 	}
 	noTempFiles(t, filepath.Dir(exe))
 	_, oldErr := os.Stat(exe + ".old")
-	t.Logf("実際: .old があるか=%q", fmt.Sprint(oldErr == nil))
+	t.Logf("実際: .old があるか=%s", actualQ(fmt.Sprint(oldErr == nil)))
 	if _, err := os.Stat(exe + ".old"); err == nil {
 		t.Error(".old ができました")
 	}
-	t.Logf("実際: 配布への要求=%q", d.requests())
+	t.Logf("実際: 配布への要求=%s", actualQ(d.requests()))
 	if got := strings.Join(d.requests(), " "); got != "/checksums.txt /"+archiveName {
 		t.Errorf("配布の要求 %q", got)
 	}
@@ -437,7 +437,7 @@ func TestAC_0012_28_SymlinkCLI(t *testing.T) {
 	c.bin = filepath.Join(bin, "koya")
 	c.run("self-update").expect(t, 0, "koya を更新しました: v0.3.0 → v0.4.0（"+filepath.Join(real, "koya")+"）\n", "koya: v0.4.0 を取ってきます\n")
 	link, _ := os.Readlink(c.bin)
-	t.Logf("実際: リンクの先=%q", link)
+	t.Logf("実際: リンクの先=%s", actualQ(link))
 	logContent(t, "リンクの先の koya のファイル", filepath.Join(real, "koya"))
 	if l, _ := os.Readlink(c.bin); content(t, filepath.Join(real, "koya")) != "NEWBIN" || l != filepath.Join(real, "koya") {
 		t.Errorf("リンク %q", l)
@@ -461,7 +461,7 @@ func TestAC_0012_30_MissingAssetsCLI(t *testing.T) {
 		exe := c.placeKoya("v0.3.0")
 		before := content(t, exe)
 		c.run("self-update").expectErr(t, "koya: v0.4.0 を取ってきます\n"+x.want)
-		t.Logf("実際: 配布への要求=%q", d.requests())
+		t.Logf("実際: 配布への要求=%s", actualQ(d.requests()))
 		logContent(t, "koya のファイル", exe)
 		if len(d.requests()) != 0 || content(t, exe) != before {
 			t.Errorf("配布 %q", d.requests())
@@ -498,7 +498,7 @@ func TestAC_0012_31_VerifyFailuresCLI(t *testing.T) {
 		before := content(t, exe)
 		c.run("self-update").expectErr(t, "koya: v0.4.0 を取ってきます\n"+want+"\n")
 		logContent(t, "koya のファイル", exe)
-		t.Logf("実際: 配布への要求=%q", d.requests())
+		t.Logf("実際: 配布への要求=%s", actualQ(d.requests()))
 		if content(t, exe) != before {
 			t.Errorf("%s: 入れ替わりました", x)
 		}

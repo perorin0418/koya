@@ -75,7 +75,7 @@ func TestAC_0013_07_ReleaseMatchesSelfUpdate(t *testing.T) {
 		names = append(names, e.Name())
 	}
 	sort.Strings(names)
-	t.Logf("実際: dist の中身=%q", names)
+	t.Logf("実際: dist の中身=%s", actualQ(names))
 
 	// 偽の配布のサーバーと、dist/ の各ファイルを添付にした最新のリリース（tag_name はスクリプトに渡した版と同じ）。
 	d := newDist(t)
@@ -91,11 +91,11 @@ func TestAC_0013_07_ReleaseMatchesSelfUpdate(t *testing.T) {
 	exe := c.placeKoya("v1.0.0")
 	r := c.run("self-update")
 	t.Logf("実際: self-update の終了コード=%d", r.code)
-	t.Logf("実際: self-update の標準出力=%q", r.stdout)
-	t.Logf("実際: self-update の標準エラー=%q", r.stderr)
+	t.Logf("実際: self-update の標準出力=%s", actualQ(r.stdout))
+	t.Logf("実際: self-update の標準エラー=%s", actualQ(r.stderr))
 	want := "koya_9.9.9_linux_" + runtime.GOARCH + ".tar.gz"
 	got := strings.Join(d.requests(), " ")
-	t.Logf("実際: 配布の要求=%q", got)
+	t.Logf("実際: 配布の要求=%s", actualQ(got))
 	if r.code != 0 || r.stdout != "koya を更新しました: v1.0.0 → v9.9.9（"+exe+"）\n" {
 		t.Fatalf("self-update %+v", r)
 	}
@@ -103,6 +103,6 @@ func TestAC_0013_07_ReleaseMatchesSelfUpdate(t *testing.T) {
 		t.Errorf("配布の要求 %q（ほしいのは /checksums.txt /%s）", got, want)
 	}
 	v := c.run("version")
-	t.Logf("実際: 入れ替わった koya の version=%q", v.stdout)
+	t.Logf("実際: 入れ替わった koya の version=%s", actualQ(v.stdout))
 	v.expect(t, 0, "koya v9.9.9\n", "")
 }

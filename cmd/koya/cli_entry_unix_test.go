@@ -55,7 +55,7 @@ func TestAC_0001_03_VerboseEnv(t *testing.T) {
 	c.fake("podman")
 	c.env["KOYA_VERBOSE"] = "0"
 	r := c.run("profiles")
-	t.Logf("実際: 標準エラー=%q", r.stderr)
+	t.Logf("実際: 標準エラー=%s", actualQ(r.stderr))
 	if !matchLine(r.stderr, `^koya: \[詳細\] 実行: `) {
 		t.Errorf("詳細ログが出ません: %q", r.stderr)
 	}
@@ -286,7 +286,7 @@ func TestAC_0001_29_RuntimePath(t *testing.T) {
 	c.env["KOYA_RUNTIME"] = bin
 	c.env["KOYA_VERBOSE"] = "1"
 	r := c.run("ls")
-	t.Logf("実際: 標準エラー=%q", r.stderr)
+	t.Logf("実際: 標準エラー=%s", actualQ(r.stderr))
 	info := "koya: [詳細] 実行: podman-remote info --format {{.Host.Security.Rootless}}"
 	if strings.Count(r.stderr, info+"\n") != 1 || strings.Index(r.stderr, info) > strings.Index(r.stderr, "実行: podman-remote ps") {
 		t.Errorf("%q", r.stderr)
@@ -351,14 +351,14 @@ func TestAC_0001_35_WinLog(t *testing.T) {
 	log := c.write("log", "")
 	c.run("win", "foo", "--log", log).expect(t, 1, "", "")
 	lb, _ := os.ReadFile(log)
-	t.Logf("実際: ログのファイル=%q", lb)
+	t.Logf("実際: ログのファイル=%s", actualQ(lb))
 	if b, _ := os.ReadFile(log); string(b) != "koya: koya win foo というコマンドはありません（koya help win）\n" {
 		t.Errorf("ログ %q", b)
 	}
 	none := filepath.Join(c.root, "none")
 	c.run("win", "foo", "--log", none).expectErr(t, "koya: open "+none+": no such file or directory\n")
 	_, statErr := os.Stat(none)
-	t.Logf("実際: ログのファイルを作ったか=%q", fmt.Sprint(statErr == nil))
+	t.Logf("実際: ログのファイルを作ったか=%s", actualQ(fmt.Sprint(statErr == nil)))
 	if _, err := os.Stat(none); err == nil {
 		t.Error("ログのファイルを作りました")
 	}
@@ -406,8 +406,8 @@ func TestAC_0001_36_VerboseNotInLog(t *testing.T) {
 		finish(err)
 	})
 	b, _ := os.ReadFile(log)
-	t.Logf("実際: ログのファイル=%q", b)
-	t.Logf("実際: 起動したときの標準エラー=%q", term.String())
+	t.Logf("実際: ログのファイル=%s", actualQ(b))
+	t.Logf("実際: 起動したときの標準エラー=%s", actualQ(term.String()))
 	if strings.Contains(string(b), "[詳細]") || !strings.Contains(term.String(), "koya: [詳細] 実行: podman ps -a\n") {
 		t.Errorf("ログ %q・起動したときの標準エラー %q", b, term.String())
 	}
@@ -432,8 +432,8 @@ func TestAC_0001_41_RunOutputInLog(t *testing.T) {
 		finish(e.Run("build", "."))
 	})
 	b, _ := os.ReadFile(log)
-	t.Logf("実際: ログのファイル=%q", b)
-	t.Logf("実際: 起動したときの標準エラー=%q", term)
+	t.Logf("実際: ログのファイル=%s", actualQ(b))
+	t.Logf("実際: 起動したときの標準エラー=%s", actualQ(term))
 	if string(b) != "out\nerr\nkoya: podman build に失敗しました: exit status 1\n" || term != "" {
 		t.Errorf("ログ %q・起動したときの標準エラー %q", b, term)
 	}
@@ -447,14 +447,14 @@ func TestAC_0001_37_OneshotStartFailure(t *testing.T) {
 	var code int
 	out := captureStderr(t, func() {
 		err := e.Command("exec", "x", "true").Run()
-		t.Logf("実際: 起動のエラー=%q", fmt.Sprintf("%T: %v", err, err))
+		t.Logf("実際: 起動のエラー=%s", actualQ(fmt.Sprintf("%T: %v", err, err)))
 		if _, ok := err.(*exec.ExitError); ok {
 			t.Fatal("起動できたことになっています")
 		}
 		code = exitCode(err)
 	})
 	t.Logf("実際: 終了コード=%d", code)
-	t.Logf("実際: 標準エラー=%q", out)
+	t.Logf("実際: 標準エラー=%s", actualQ(out))
 	if code != 1 || out != "koya: fork/exec "+bin+": no such file or directory\n" {
 		t.Errorf("終了コード %d・標準エラー %q", code, out)
 	}

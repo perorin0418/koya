@@ -22,7 +22,7 @@ func TestAC_0009_23_DoodCreateArgs(t *testing.T) {
 	r := c.run("run", "--dood", "--no-gpu", "base", "--", "true")
 	t.Logf("実際: (a) 終了コード=%d", r.code)
 	got := leftOfImage(createRun(c.calls("docker")), image, 8)
-	t.Logf("実際: (a) イメージの名前のすぐ左=%q", got)
+	t.Logf("実際: (a) イメージの名前のすぐ左=%s", actualQ(got))
 	if want := "-v /run/user/1000/docker.sock:/var/run/docker.sock -e DOCKER_HOST=unix:///var/run/docker.sock --group-add 988 --security-opt label=disable"; got != want {
 		t.Errorf("(a) 作成の run %q\nほしいのは %q", got, want)
 	}
@@ -41,7 +41,7 @@ func TestAC_0009_23_DoodCreateArgs(t *testing.T) {
 	r = c.run("run", "--dood", "--no-gpu", "base", "--", "true")
 	t.Logf("実際: (b) 終了コード=%d", r.code)
 	got = leftOfImage(createRun(c.calls("podman")), image, 10)
-	t.Logf("実際: (b) イメージの名前のすぐ左=%q", got)
+	t.Logf("実際: (b) イメージの名前のすぐ左=%s", actualQ(got))
 	if want := "-v /run/user/1000/podman/podman.sock:/run/podman/podman.sock -e DOCKER_HOST=unix:///run/podman/podman.sock -e CONTAINER_HOST=unix:///run/podman/podman.sock --group-add 0 --security-opt label=disable"; got != want {
 		t.Errorf("(b) 作成の run %q\nほしいのは %q\n標準エラー %q", got, want, r.stderr)
 	}

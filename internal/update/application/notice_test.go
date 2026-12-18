@@ -105,7 +105,7 @@ func TestAC_0012_06_NoticeNotApplicable(t *testing.T) {
 			t.Setenv("HOME", c.home)
 			n := NewNoticeService(api.apiBase())
 			msg, ok := n.Notice("v0.3.0")
-			t.Logf("実際: お知らせ=%q あり=%v", msg, ok)
+			t.Logf("実際: お知らせ=%s あり=%v", actualQ(msg), ok)
 			if ok || msg != "" {
 				t.Errorf("お知らせ %q", msg)
 			}
@@ -155,7 +155,7 @@ func TestAC_0012_09_NoticeQueries(t *testing.T) {
 			from := time.Now()
 			got := askNotice(api.apiBase(), cache, "v0.3.0")
 			to := time.Now()
-			t.Logf("実際: お知らせ=%q", got)
+			t.Logf("実際: お知らせ=%s", actualQ(got))
 			if got != notice("v0.3.0", "v0.9.0") {
 				t.Errorf("お知らせ %q", got)
 			}
@@ -163,7 +163,7 @@ func TestAC_0012_09_NoticeQueries(t *testing.T) {
 				t.Errorf("要求 %d 回", n)
 			}
 			rec := infrastructure.LoadUpdateCheck(recordPath(cache))
-			t.Logf("実際: 記録の checked_at=%v latest=%q", rec.CheckedAt, rec.Latest)
+			t.Logf("実際: 記録の checked_at=%v latest=%s", rec.CheckedAt, actualQ(rec.Latest))
 			if !within(rec.CheckedAt, from, to) || rec.Latest != "v0.9.0" {
 				t.Errorf("記録 %+v", rec)
 			}
@@ -259,13 +259,13 @@ func TestAC_0012_10_NoticeQueryFailureKeepsLatest(t *testing.T) {
 			from := time.Now()
 			got := askNotice(api.apiBase(), cache, "v0.3.0")
 			to := time.Now()
-			t.Logf("実際: 1 回目のお知らせ=%q", got)
+			t.Logf("実際: 1 回目のお知らせ=%s", actualQ(got))
 			t.Logf("実際: 要求の回数=%d", len(api.reqs()))
 			if got != notice("v0.3.0", "v0.4.0") || len(api.reqs()) != 1 {
 				t.Fatalf("1 回目 %q・要求 %d 回", got, len(api.reqs()))
 			}
 			rec := infrastructure.LoadUpdateCheck(recordPath(cache))
-			t.Logf("実際: 記録の checked_at=%v latest=%q", rec.CheckedAt, rec.Latest)
+			t.Logf("実際: 記録の checked_at=%v latest=%s", rec.CheckedAt, actualQ(rec.Latest))
 			if !within(rec.CheckedAt, from, to) || rec.Latest != "v0.4.0" {
 				t.Errorf("記録 %+v", rec)
 			}
@@ -293,7 +293,7 @@ func TestAC_0012_11_NoticeTimeout(t *testing.T) {
 	got := askNotice(api.apiBase(), cache, "v0.3.0")
 	took := time.Since(start)
 	t.Logf("実際: かかった時間=%v", took)
-	t.Logf("実際: お知らせ=%q", got)
+	t.Logf("実際: お知らせ=%s", actualQ(got))
 	if took < 3*time.Second || took >= 8*time.Second {
 		t.Errorf("かかった時間 %v", took)
 	}
@@ -301,7 +301,7 @@ func TestAC_0012_11_NoticeTimeout(t *testing.T) {
 		t.Errorf("お知らせ %q", got)
 	}
 	rec := infrastructure.LoadUpdateCheck(recordPath(cache))
-	t.Logf("実際: 記録の latest=%q", rec.Latest)
+	t.Logf("実際: 記録の latest=%s", actualQ(rec.Latest))
 	if readFile(t, recordPath(cache)) == before || rec.Latest != "v0.4.0" {
 		t.Errorf("記録 %+v", rec)
 	}

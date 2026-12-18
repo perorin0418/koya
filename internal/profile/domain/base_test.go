@@ -12,7 +12,7 @@ func TestAC_0011_07_BaseForBuild(t *testing.T) {
 	}
 	for build, want := range ok {
 		b, err := BaseFor(build, envOf(nil))
-		t.Logf("実際: ビルド %d のベースイメージ=%q 分離方式=%q エラー=%v", build, b.Tag, b.Isolation, err)
+		t.Logf("実際: ビルド %d のベースイメージ=%s 分離方式=%s エラー=%v", build, actualQ(b.Tag), actualQ(b.Isolation), err)
 		if err != nil || b != want {
 			t.Errorf("%d: %v %v", build, b, err)
 		}

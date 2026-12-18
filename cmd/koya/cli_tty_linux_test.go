@@ -54,7 +54,7 @@ func TestAC_0005_08_ChildWithTTYCLI(t *testing.T) {
 	}
 	b, _ := os.ReadFile(filepath.Join(c.path, "podman.state", "pids"))
 	f := strings.Fields(string(b))
-	t.Logf("実際: 偽の podman の $$ $PPID=%q（koya の PID=%d）", strings.TrimSpace(string(b)), pid)
+	t.Logf("実際: 偽の podman の $$ $PPID=%s（koya の PID=%d）", actualQ(strings.TrimSpace(string(b))), pid)
 	if len(f) != 2 || f[1] != strconv.Itoa(pid) || f[0] == strconv.Itoa(pid) {
 		t.Errorf("$$ $PPID = %q（koya %d）", b, pid)
 	}
@@ -80,7 +80,7 @@ func TestAC_0006_19_AttachReplacesKoya(t *testing.T) {
 		t.Errorf("%q", lines(calls))
 	}
 	b, _ := os.ReadFile(filepath.Join(c.path, "podman.state", "pid"))
-	t.Logf("実際: 偽の podman の PID=%q（koya の PID=%d）", strings.TrimSpace(string(b)), pid)
+	t.Logf("実際: 偽の podman の PID=%s（koya の PID=%d）", actualQ(strings.TrimSpace(string(b))), pid)
 	if strings.TrimSpace(string(b)) != strconv.Itoa(pid) {
 		t.Errorf("$$ = %q（koya %d）", b, pid)
 	}

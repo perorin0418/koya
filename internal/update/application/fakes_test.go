@@ -202,8 +202,8 @@ func runSelfUpdate(t *testing.T, cur, apiBase, exe string, check, force bool) re
 		code = 1
 	}
 	t.Logf("実際: 終了コード=%d", code)
-	t.Logf("実際: 標準出力=%q", out.String())
-	t.Logf("実際: 標準エラー=%q", errb.String())
+	t.Logf("実際: 標準出力=%s", actualQ(out.String()))
+	t.Logf("実際: 標準エラー=%s", actualQ(errb.String()))
 	return result{out.String(), errb.String(), code}
 }
 
@@ -213,7 +213,7 @@ func readFile(t *testing.T, p string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: %s の中身=%q", filepath.Base(p), b)
+	t.Logf("実際: %s の中身=%s", filepath.Base(p), actualQ(b))
 	return string(b)
 }
 
@@ -230,7 +230,7 @@ func noTempLeft(t *testing.T, d string) {
 			left = append(left, e.Name())
 		}
 	}
-	t.Logf("実際: 残った一時ファイル=%q", left)
+	t.Logf("実際: 残った一時ファイル=%s", actualQ(left))
 	for _, e := range ents {
 		if strings.HasPrefix(e.Name(), ".koya-update-") {
 			t.Errorf("一時ファイル %s が残っている", e.Name())
@@ -254,9 +254,9 @@ func actual[T any](t *testing.T, label string, v T) T {
 	t.Helper()
 	switch x := any(v).(type) {
 	case string:
-		t.Logf("実際: %s=%q", label, x)
+		t.Logf("実際: %s=%s", label, actualQ(x))
 	case []string:
-		t.Logf("実際: %s=%q", label, x)
+		t.Logf("実際: %s=%s", label, actualQ(x))
 	default:
 		t.Logf("実際: %s=%v", label, x)
 	}

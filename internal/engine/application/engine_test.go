@@ -13,8 +13,8 @@ import (
 func TestAC_0007_19_ListOnWindowsEngine(t *testing.T) {
 	e, r := newWindowsRecorder(nil)
 	list, err := e.ListContainers(`D:\src\my app`, "")
-	t.Logf("実際: 一覧=%q エラー=%v", list, err)
-	t.Logf("実際: エンジンに渡した引数=%q", r.calls)
+	t.Logf("実際: 一覧=%s エラー=%v", actualQ(list), err)
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(r.calls))
 	if err != nil || len(list) != 0 {
 		t.Fatalf("%v %v", list, err)
 	}
@@ -32,7 +32,7 @@ func TestAC_0007_31_StopOnWindowsEngine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: エンジンに渡した引数=%q", r.calls)
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(r.calls))
 	want := [][]string{{"-H", "npipe:////./pipe/koya_docker", "stop", "-t", "2", "koya-base-myapp-0123abcd"}}
 	if !reflect.DeepEqual(r.calls, want) {
 		t.Errorf("got %q", r.calls)
@@ -47,7 +47,7 @@ func TestAC_0010_15_RemoveOnWindowsEngine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: エンジンに渡した引数=%q", r.joined())
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(r.joined()))
 	if got := r.joined(); !reflect.DeepEqual(got, []string{"-H npipe:////./pipe/koya_docker rm -f koya-base-proj-12345678"}) {
 		t.Errorf("got %q", got)
 	}
@@ -82,7 +82,7 @@ func TestAC_0011_34_CreateWindowsContainer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: エンジンに渡した引数=%q", r.joined())
+	t.Logf("実際: エンジンに渡した引数=%s", actualQ(r.joined()))
 	run := append([]string{"-H", "npipe:////./pipe/koya_docker"}, strings.Fields(`run -d --name koya-node-app-0123abcd --entrypoint powershell.exe --label koya.managed=true --label koya.profile=node --label koya.workdir=D:\src\app --label koya.hash=0123456789abcdef --label koya.opts=net=none;ro;e=A=1;e=B=2;p=8080:80;v=C:\data:C:\data;home=D:\koya\home-win\node --hostname koya-node -e KOYA_PROFILE=node -v D:\koya\home-win\node:C:\Users\taro -e USERPROFILE=C:\Users\taro -e HOME=C:\Users\taro -e APPDATA=C:\Users\taro\AppData\Roaming -e LOCALAPPDATA=C:\Users\taro\AppData\Local -v D:\src\app:C:\mnt\d\src\app:ro -w C:\mnt\d\src\app --isolation process --network none -e B=2 -e A=1 -p 8080:80 -v C:\data:C:\data localhost/koya/node:latest -NoLogo -NoProfile -Command`)...)
 	run = append(run, "while ($true) { Start-Sleep -Seconds 3600 }")
 	reg := func(name, value string) []string {
@@ -116,7 +116,7 @@ func TestAC_0011_35_CreateWindowsContainerVariants(t *testing.T) {
 	if err := errA; err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: (a) エンジンに渡した引数=%q", r.joined())
+	t.Logf("実際: (a) エンジンに渡した引数=%s", actualQ(r.joined()))
 	want := "-H npipe:////./pipe/koya_docker run -d --name N --entrypoint powershell.exe --label koya.oneshot=true --label koya.managed=true --label koya.profile=P --label koya.workdir=W --label koya.hash=H --label koya.opts= --hostname koya-P -e KOYA_PROFILE=P -v W:CW -w CW I -NoLogo -NoProfile -Command while ($true) { Start-Sleep -Seconds 3600 }"
 	if got := r.joined(); len(got) != 1 || got[0] != want {
 		t.Errorf("(a) %q", got)
@@ -130,7 +130,7 @@ func TestAC_0011_35_CreateWindowsContainerVariants(t *testing.T) {
 	})
 	err := e.CreateContainer(windowsSpec())
 	t.Logf("実際: (b) エラー=%v", err)
-	t.Logf("実際: (b) エンジンに渡した引数=%q", r.joined())
+	t.Logf("実際: (b) エンジンに渡した引数=%s", actualQ(r.joined()))
 	if err == nil || err.Error() != "永続ホームのフォルダの設定に失敗しました: docker.exe exec: denied" {
 		t.Errorf("(b) %v", err)
 	}
@@ -154,7 +154,7 @@ func TestAC_0011_35_CreateWindowsContainerVariants(t *testing.T) {
 	})
 	err = e.CreateContainer(windowsSpec())
 	t.Logf("実際: (c) エラー=%v", err)
-	t.Logf("実際: (c) エンジンに渡した引数=%q", r.joined())
+	t.Logf("実際: (c) エンジンに渡した引数=%s", actualQ(r.joined()))
 	if err == nil || err.Error() != "docker.exe run: no such image" || len(r.calls) != 1 {
 		t.Errorf("(c) %v %q", err, r.joined())
 	}
@@ -204,7 +204,7 @@ func TestAC_0010_11_CreateUncVolumes(t *testing.T) {
 		if err := err2; err != nil {
 			t.Fatal(err)
 		}
-		t.Logf("実際: rootless=%v エンジンに渡した引数=%q", rootless, r.calls)
+		t.Logf("実際: rootless=%v エンジンに渡した引数=%s", rootless, actualQ(r.calls))
 		t.Logf("実際: 1 つ目のボリュームの状態=%s", v1.State())
 		ids := "uid=1000,gid=1000"
 		if rootless {
@@ -226,7 +226,7 @@ func TestAC_0010_11_CreateUncVolumes(t *testing.T) {
 	// ドメインが空のときは domain= の項目が無い
 	v, _ := domain.NewUncVolume(domain.NewEngineTraits(domain.Docker, false, false, 1000), "n", "w",
 		domain.UncShare{Addr: "1.2.3.4", Share: "s", User: "u", Password: "p"}, domain.ContainerUser{UID: 1000, GID: 1000}, false)
-	t.Logf("実際: ドメインが空のときの作成の引数=%q", v.CreateArgs())
+	t.Logf("実際: ドメインが空のときの作成の引数=%s", actualQ(v.CreateArgs()))
 	if o := v.CreateArgs()[13]; o != "o=addr=1.2.3.4,username=u,uid=1000,gid=1000,vers=3.0,password=p" {
 		t.Errorf("ドメインが空: %s", o)
 	}

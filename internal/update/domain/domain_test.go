@@ -41,7 +41,7 @@ func TestAC_0012_23_CompareVersions(t *testing.T) {
 		if cmp, ok := Compare(c.a, c.b); ok {
 			got = map[int]string{-1: older, 0: same, 1: newer}[cmp]
 		}
-		t.Logf("実際: 比べた結果(%q, %q)=%q", c.a, c.b, got)
+		t.Logf("実際: 比べた結果(%s, %s)=%s", actualQ(c.a), actualQ(c.b), actualQ(got))
 		if got != c.want {
 			t.Errorf("(%q, %q) = %s、want %s", c.a, c.b, got, c.want)
 		}
@@ -81,7 +81,7 @@ func TestAC_0012_29_AssetName(t *testing.T) {
 	}
 	for _, c := range cases {
 		got := AssetName(c.tag, c.goos, c.goarch)
-		t.Logf("実際: 配布物の名前(%q, %q, %q)=%q", c.tag, c.goos, c.goarch, got)
+		t.Logf("実際: 配布物の名前(%s, %s, %s)=%s", actualQ(c.tag), actualQ(c.goos), actualQ(c.goarch), actualQ(got))
 		if got != c.want {
 			t.Errorf("AssetName(%q, %q, %q) = %q", c.tag, c.goos, c.goarch, got)
 		}
@@ -102,7 +102,7 @@ func TestAC_0012_32_ExpectedChecksum(t *testing.T) {
 	}
 	for _, c := range cases {
 		got, ok := ExpectedChecksum([]byte(c.sums), name)
-		t.Logf("実際: 期待値(%q)=%q 見つかった=%v", c.sums, got, ok)
+		t.Logf("実際: 期待値(%s)=%s 見つかった=%v", actualQ(c.sums), actualQ(got), ok)
 		if got != c.want || ok != c.ok {
 			t.Errorf("%q: %q %v", c.sums, got, ok)
 		}
@@ -197,7 +197,7 @@ func TestAC_0012_33_ExtractBinary(t *testing.T) {
 	}
 	for _, c := range ok {
 		got, err := ExtractBinary(c.archive, c.archiveName)
-		t.Logf("実際: (%s) 取り出した中身=%q エラー=%v", c.name, got, err)
+		t.Logf("実際: (%s) 取り出した中身=%s エラー=%v", c.name, actualQ(got), err)
 		if err != nil || string(got) != c.want {
 			t.Errorf("(%s) %q %v", c.name, got, err)
 		}
@@ -226,13 +226,13 @@ func TestAC_0012_33_ExtractBinary(t *testing.T) {
 func TestAC_0012_37_PermissionHint(t *testing.T) {
 	perm := &os.LinkError{Op: "rename", Old: "a", New: "b", Err: syscall.EACCES}
 	got := PermissionHint("/x", perm)
-	t.Logf("実際: (a) エラーの文=%q", got.Error())
+	t.Logf("実際: (a) エラーの文=%s", actualQ(got.Error()))
 	if want := "/x に書き込めません。管理者権限で実行するか（例: sudo koya self-update）、書き込める場所に置いた koya で実行してください: rename a b: permission denied"; got.Error() != want {
 		t.Errorf("(a) %q", got)
 	}
 	nospace := &os.LinkError{Op: "rename", Old: "a", New: "b", Err: syscall.ENOSPC}
 	got = PermissionHint("/x", nospace)
-	t.Logf("実際: (b) 元のエラーのまま=%v エラーの文=%q", got == error(nospace), got.Error())
+	t.Logf("実際: (b) 元のエラーのまま=%v エラーの文=%s", got == error(nospace), actualQ(got.Error()))
 	if got != error(nospace) || got.Error() != "rename a b: no space left on device" {
 		t.Errorf("(b) %q", got)
 	}

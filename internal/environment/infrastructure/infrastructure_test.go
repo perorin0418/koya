@@ -13,6 +13,11 @@ import (
 // 長いときは、長さ・SHA-256・先頭だけにする。
 func logActual(t *testing.T, label string, v any) {
 	t.Helper()
+	// 改行を含む値は複数行にする（長くても縮めない。受領証に残る長さは sdh が切る）
+	if m, ok := actualMulti(v); ok {
+		t.Logf("実際: %s=%s", label, m)
+		return
+	}
 	var s string
 	switch x := v.(type) {
 	case string:

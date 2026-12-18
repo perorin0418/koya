@@ -126,8 +126,8 @@ func (e *scriptEnv) run(t *testing.T, dir string, extraEnv []string, name string
 		t.Fatal(err)
 	}
 	t.Logf("実際: 終了コード=%d", code)
-	t.Logf("実際: 標準出力=%q", out.String())
-	t.Logf("実際: 標準エラー=%q", errb.String())
+	t.Logf("実際: 標準出力=%s", actualQ(out.String()))
+	t.Logf("実際: 標準エラー=%s", actualQ(errb.String()))
 	return scriptResult{out.String(), errb.String(), code}
 }
 
@@ -151,7 +151,7 @@ func lines(t *testing.T, p string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("実際: %s の行=%q", filepath.Base(p), strings.Split(strings.TrimSuffix(string(b), "\n"), "\n"))
+	t.Logf("実際: %s の行=%s", filepath.Base(p), actualQ(strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")))
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 }
 
@@ -171,7 +171,7 @@ func (e *scriptEnv) distEntries(t *testing.T) []string {
 		out = append(out, n)
 	}
 	sort.Strings(out)
-	t.Logf("実際: dist の中身=%q", out)
+	t.Logf("実際: dist の中身=%s", actualQ(out))
 	return out
 }
 
@@ -314,7 +314,7 @@ func logEntries(t *testing.T, p string, got map[string]string) map[string]string
 	for _, k := range keys {
 		items = append(items, k+"="+got[k])
 	}
-	t.Logf("実際: %s の項目=%q", filepath.Base(p), items)
+	t.Logf("実際: %s の項目=%s", filepath.Base(p), actualQ(items))
 	return got
 }
 
@@ -418,7 +418,7 @@ func TestAC_0013_05_Checksums(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := sha256.Sum256(b)
-		t.Logf("実際: checksums.txt の %d 行目=%q（%s の長さ=%d SHA-256=%s）", i+1, got[i], n, len(b), hex.EncodeToString(s[:]))
+		t.Logf("実際: checksums.txt の %d 行目=%s（%s の長さ=%d SHA-256=%s）", i+1, actualQ(got[i]), n, len(b), hex.EncodeToString(s[:]))
 		if want := hex.EncodeToString(s[:]) + "  " + n; got[i] != want {
 			t.Errorf("%d 行目 %q、want %q", i+1, got[i], want)
 		}
@@ -452,7 +452,7 @@ func TestAC_0013_06_ScriptIdentical(t *testing.T) {
 		t.Errorf("SHA-256 %s", got)
 	}
 	if l := strings.Split(string(b), "\n"); len(l) >= 6 {
-		t.Logf("実際: 6 行目=%q", l[5])
+		t.Logf("実際: 6 行目=%s", actualQ(l[5]))
 	} else {
 		t.Logf("実際: 行数=%d", len(l))
 	}
@@ -465,7 +465,7 @@ func TestAC_0013_06_ScriptIdentical(t *testing.T) {
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}
-	t.Logf("実際: git ls-files -s=%q", out)
+	t.Logf("実際: git ls-files -s=%s", actualQ(out))
 	if len(out) == 0 {
 		t.Fatalf("scripts/build-release.sh が git に入っていないので、git のモードを確かめられない")
 	}

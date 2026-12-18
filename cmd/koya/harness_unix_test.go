@@ -83,7 +83,7 @@ func apiRequests() []string {
 // logAPI は判定に使う、偽の API のサーバーが受けた要求のパス（受けた順）を出す。
 func logAPI(t *testing.T) {
 	t.Helper()
-	t.Logf("実際: API への要求=%q", apiRequests())
+	t.Logf("実際: API への要求=%s", actualQ(apiRequests()))
 }
 
 func resetAPIHits() {
@@ -235,14 +235,14 @@ func runCmd(t *testing.T, cmd *exec.Cmd) result {
 func (r result) log(t *testing.T) {
 	t.Helper()
 	t.Logf("実際: 終了コード=%d", r.code)
-	t.Logf("実際: 標準出力=%q", r.stdout)
-	t.Logf("実際: 標準エラー=%q", r.stderr)
+	t.Logf("実際: 標準出力=%s", actualQ(r.stdout))
+	t.Logf("実際: 標準エラー=%s", actualQ(r.stderr))
 }
 
 // logCalls は判定に使う、偽のエンジン name に渡された引数（呼ばれた順）を出す。
 func logCalls(t *testing.T, name string, calls [][]string) {
 	t.Helper()
-	t.Logf("実際: エンジン %s に渡した引数=%q", name, lines(calls))
+	t.Logf("実際: エンジン %s に渡した引数=%s", name, actualQ(lines(calls)))
 }
 
 // expect は終了コード・標準出力・標準エラーをちょうどの値と比べる。
@@ -385,7 +385,7 @@ func (c *cli) clearCalls(name string) {
 func (c *cli) noCalls(name string) {
 	c.t.Helper()
 	got := c.calls(name)
-	c.t.Logf("実際: 偽の %s に出したコマンド=%q", name, lines(got))
+	c.t.Logf("実際: 偽の %s に出したコマンド=%s", name, actualQ(lines(got)))
 	if len(got) != 0 {
 		c.t.Errorf("偽の %s に出したコマンド %q（何も出さないはず）", name, lines(got))
 	}

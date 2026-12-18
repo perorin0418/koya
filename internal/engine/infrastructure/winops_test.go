@@ -140,12 +140,12 @@ func TestAC_0011_28_Extract(t *testing.T) {
 	for _, e := range ents {
 		names = append(names, e.Name())
 	}
-	t.Logf("実際: 取り出したもの=%q", names)
+	t.Logf("実際: 取り出したもの=%s", actualQ(names))
 	if strings.Join(names, ",") != "DOCKER-PROXY.EXE,docker.exe,dockerd.exe" {
 		t.Errorf("取り出したもの: %v", names)
 	}
 	dockerd, _ := os.ReadFile(filepath.Join(dir, "dockerd.exe"))
-	t.Logf("実際: dockerd.exe の中身=%q", dockerd)
+	t.Logf("実際: dockerd.exe の中身=%s", actualQ(dockerd))
 	if b := dockerd; string(b) != "bin:docker/dockerd.exe" {
 		t.Errorf("dockerd.exe の中身: %q", b)
 	}
@@ -183,9 +183,9 @@ func TestAC_0011_22_Elevate(t *testing.T) {
 			},
 		}
 		err := e.Elevate("_start")
-		t.Logf("実際: 終了コード %d のとき 実行したもの=%q 引数=%q", code, gotName, gotArgs)
-		t.Logf("実際: ログのファイル名=%q", filepath.Base(logPath))
-		t.Logf("実際: 標準エラー=%q", stderr.String())
+		t.Logf("実際: 終了コード %d のとき 実行したもの=%s 引数=%s", code, actualQ(gotName), actualQ(gotArgs))
+		t.Logf("実際: ログのファイル名=%s", actualQ(filepath.Base(logPath)))
+		t.Logf("実際: 標準エラー=%s", actualQ(stderr.String()))
 		_, logStat := os.Stat(logPath)
 		t.Logf("実際: ログのファイルの有無のエラー=%v", logStat)
 		t.Logf("実際: エラー=%v", err)

@@ -32,6 +32,10 @@ func logActual(t *testing.T, label string, v any) {
 
 // actualText は値を文字列にする。長いときは、長さ・SHA-256・先頭だけにする。
 func actualText(v any) string {
+	// 改行を含む値は複数行にする（長くても縮めない。受領証に残る長さは sdh が切る）
+	if m, ok := actualMulti(v); ok {
+		return m
+	}
 	var s string
 	switch x := v.(type) {
 	case string:

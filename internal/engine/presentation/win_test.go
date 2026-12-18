@@ -33,7 +33,7 @@ func TestAC_0011_18_WinSetup(t *testing.T) {
 	d := &fakeDaemon{}
 	errA := Win(d, "setup", "", func(string) string { return "" }, &out, &errOut)
 	t.Logf("実際: (a) エラー=%v 用意した回数=%d", errA, d.ensured)
-	t.Logf("実際: (a) 標準エラー=%q", errOut.String())
+	t.Logf("実際: (a) 標準エラー=%s", actualQ(errOut.String()))
 	if err := errA; err != nil || d.ensured != 1 {
 		t.Fatalf("(a) %v", err)
 	}
@@ -45,7 +45,7 @@ func TestAC_0011_18_WinSetup(t *testing.T) {
 	d = &fakeDaemon{ensureErr: errors.New("Windows コンテナ用のデーモンが応答しません: x")}
 	err := Win(d, "setup", "", func(string) string { return "" }, &out, &errOut)
 	t.Logf("実際: (b) エラー=%v", err)
-	t.Logf("実際: (b) 標準エラー=%q", errOut.String())
+	t.Logf("実際: (b) 標準エラー=%s", actualQ(errOut.String()))
 	if err == nil || err.Error() != "Windows コンテナ用のデーモンが応答しません: x" || strings.Contains(errOut.String(), "使えます") {
 		t.Errorf("(b) %v %q", err, errOut.String())
 	}
