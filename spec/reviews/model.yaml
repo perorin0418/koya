@@ -1,8 +1,8 @@
 format: sdh/review@1
 bundle: model
 round: 1
-at: "2026-12-18T06:11:58Z"
-tool_version: 0.4.0
+at: "2026-12-18T14:16:56Z"
+tool_version: 0.4.3
 files:
     - path: spec/contexts/engine/model.yaml
       blob: 187752c9c225b2c51ac06891871d6092349da703
@@ -37,7 +37,7 @@ files:
     - path: spec/polestars.yaml
       blob: e4ceccddb72924ff0d55f4a4e4f24e97d8497c2c
     - path: spec/strategic/context-map.yaml
-      blob: 4620018c221d9c98cb1de1fc073f2b8ec9bbe3bc
+      blob: b7034e9374c9eb0465bae917de0c9b4a2a16d3a0
     - path: spec/strategic/glossary.yaml
       blob: 8f9aaeb6642dc0ef33a64a10559df991823434f7
 reviews:
