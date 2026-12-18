@@ -33,3 +33,11 @@ entries:
       by: 16815485+perorin0418@users.noreply.github.com
       at: "2026-12-18T09:08:53Z"
       via: resolve
+    - key: V6:verify-receipt
+      rule: V6
+      title: テストのコマンドが、ほかで作ったテストの結果のファイルを 2 件読んでいます。その結果は、どこで作られたものか確かめましたか。
+      how: accepted
+      note: 2 件は、GitHub Actions の test ワークフローが、受領証と同じコミットを Windows と podman 入りの Linux で動かした go test -json の結果で、その実行から取ってきたことを確かめた。Windows でしか動かないテストと、本物の podman が要るテストを受領証に入れるために読む。Linux の結果は、手元で合格しなかったテストの分だけを使う。
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T15:42:45Z"
+      via: examine

@@ -17,3 +17,27 @@ entries:
       by: 16815485+perorin0418@users.noreply.github.com
       at: "2026-12-18T09:08:47Z"
       via: resolve
+    - key: S4:sec-e2e-FLOW-0001
+      rule: S4
+      title: 10 本の流れの通しの約束 26 件を、共通の理由でまとめて決めています。この理由で、まとめて決めてよいですか。
+      how: accepted
+      note: 26 件はどれも、旧版で作ったコンテナ・イメージ・設定を、新しい koya でもそのまま扱えるようにするための約束で、目的は ADR-0001 の 1 つ。守られないと何が起きるかは約束ごとに書き足してあるので、まとめて決めてよい。
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T15:42:43Z"
+      via: examine
+    - key: S6:term-対象
+      rule: S6
+      title: 16 語は、コンテキストによって意味が違います。この区別でよいですか。
+      how: accepted
+      note: 16 語は、同じものを、受け持つコンテキストの側から見た意味で書き分けている。例えば「対象」は、隔離環境では利用者が選ぶ Linux か Windows か、プロファイルでは系統、エンジンでは使うエンジンの選び分けになる。どのコンテキストでも指すものは同じで、受け持つ仕事に合わせて定義を分けているので、この区別でよい。
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T15:42:43Z"
+      via: examine
+    - key: S7:sheet-summary
+      rule: S7
+      title: 業務を 4 つのコンテキストに分け、コンテキストどうしの関係を 6 件にしています。このコンテキストの分け方と関係の向きは、業務の実態どおりですか。
+      how: accepted
+      note: koya の仕事は、隔離環境を作って入る、イメージの作り方を持つ、コンテナエンジンごとの違いを閉じ込める、本体を新しくする、の 4 つに分かれる。関係は、値を決める側を上流にした。environment と engine、profile と engine は、決めた値がエンジンへ進む流れも、エンジンから読み戻す流れもあるので、両方向にした。業務の実態どおりである。
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T15:42:43Z"
+      via: examine

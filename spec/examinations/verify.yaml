@@ -2,8 +2,8 @@ format: sdh/signoff@1
 kind: examination
 bundle: verify
 by: 16815485+perorin0418@users.noreply.github.com
-at: "2026-12-18T07:05:11Z"
-tool_version: 0.4.1
+at: "2026-12-18T15:42:45Z"
+tool_version: 0.4.4
 files:
     - path: spec/contexts/engine/model.yaml
       blob: 187752c9c225b2c51ac06891871d6092349da703
