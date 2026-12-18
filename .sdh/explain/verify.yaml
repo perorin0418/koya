@@ -1,23 +1,23 @@
 format: sdh/explain@1
 bundle: verify
-fingerprint: ebf10c614a4e89d1
+fingerprint: 90dd2a115b87ae96
 voices:
   z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
   m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
 steps:
-  - { target: page-top, who: z, text: 結論から言います。実装と検証の承認で決めることは 6 件です。そのうち気になる所が 5 件あります。 }
-  - { target: sheet-point, who: z, text: よければ sdh approve verify を打ちます。前の工程がすべて有効になってから記録できます。, say: よければ、エスディーエイチ、アプルーブ、ベリファイを打ちます。前の工程がすべて有効になってから記録できます。 }
-  - { target: verify-receipt, who: z, text: 先に検証の結果です。受領証では、424 件の受入基準のうち、合格が 424 件です。 }
-  - { target: verify-receipt, who: m, text: 全部合格なら、気になる所は無いのでは？ }
-  - { target: q-1, who: z, text: 合格の中身に、確かめが要る所があります。1 番は、ほかで作ったテストの結果のファイルを 2 件読んでいることです。 }
-  - { target: q-1, who: z, text: その結果が、どのコミットで、どこで作られたかを、書いた人に聞きます。 }
-  - { target: q-2, who: z, text: 2 番は、合格した 424 件で、テストが確かめた実際の値を記録していないことです。 }
-  - { target: q-3, who: z, text: 3 番はカバレッジ、4 番は静的解析を、記録していないことです。 }
-  - { target: q-4, who: m, text: それは、どうすれば記録できますか？ }
-  - { target: q-4, who: z, text: 結果のファイルを sdh attest に渡して、テストをやり直します。, say: 結果のファイルを、エスディーエイチ、アテストに渡して、テストをやり直します。 }
-  - { target: q-5, who: z, text: 5 番は、コミットしていない変更があるファイルが 2 件あることです。ワークフローと README です。, say: 5 番は、コミットしていない変更があるファイルが 2 件あることです。ワークフローとリードミーです。 }
-  - { target: q-5, who: z, text: コミットしてから受領証を作り直すと、今のコードの合否になります。 }
-  - { target: q-6, who: z, text: 6 番は、AI レビューで直さずに残した指摘が 1 件あることです。, say: 6 番は、エーアイレビューで直さずに残した指摘が 1 件あることです。 }
-  - { target: verify-finding-1, who: z, text: 同梱プロファイルの置き場所の書き方が、仕様の文言と違うという指摘です。意図どおりとして残しました。 }
-  - { target: diff, who: z, text: 前回から変えたのは 2 件で、方針の名前と、古いイメージの掃除の方針です。 }
-  - { target: page-top, who: z, text: まとめます。先に見るのは、テストの結果の出どころと記録の不足、コミットしていない変更です。 }
+  - { target: page-top, who: z, text: 結論から言います。実装と検証の承認で決めることは 2 件です。前回の 6 件から減りました。 }
+  - { target: sheet-point, who: z, text: よければ sdh examine verify を打ちます。前の工程はすべて有効です。, say: よければ、エスディーエイチ、イグザミン、ベリファイを打ちます。前の工程はすべて有効です。 }
+  - { target: verify-receipt, who: z, text: 先に検証の結果です。受領証では、427 件の受入基準のうち、合格が 427 件です。 }
+  - { target: verify-evidence, who: z, text: どの受入基準も、テストが確かめた実際の値を記録しています。前回は記録が無かったところです。 }
+  - { target: verify-receipt, who: m, text: カバレッジと静的解析は、どうなりましたか？ }
+  - { target: verify-receipt, who: z, text: どちらも受領証に入りました。画面に、その数が出ています。 }
+  - { target: sheet-decide, who: z, text: ここからは決めることです。2 件あります。 }
+  - { target: q-1, who: z, text: 1 番は、ほかで作ったテストの結果のファイルを 2 件読んでいることです。 }
+  - { target: q-1, who: z, text: これは CI で、Windows と、本物の podman 入りの Linux で動かした結果です。同じコミットで動かしました。 }
+  - { target: q-2, who: z, text: 2 番は、AI レビューで直さずに残した指摘が 2 件あることです。 }
+  - { target: verify-finding-1, who: z, text: 1 件目は、Windows のテストで PowerShell に渡す引数の書き方が、受入基準の文言と少し違うという指摘です。 }
+  - { target: verify-finding-2, who: z, text: 2 件目は、Windows の改行が CRLF であることを、受入基準に書いていないという指摘です。 }
+  - { target: q-2, who: m, text: どちらも、確かめる中身は変わらないのですか？ }
+  - { target: q-2, who: z, text: はい。直さない理由を、それぞれの指摘に書いています。その理由でよいかを見ます。 }
+  - { target: diff, who: z, text: 前回からは、受入基準を 3 件足し、すべてのテストに実際の値の出力を足しました。 }
+  - { target: verify-receipt, who: z, text: まとめます。427 件がすべて合格しました。決めることは、CI の結果の出どころと、残した指摘 2 件です。 }
