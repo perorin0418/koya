@@ -1,4 +1,11 @@
 format: sdh/context-map@1
+purpose: 今いるディレクトリをマウントした隔離コンテナを、用途ごとのプロファイルからコマンド一つで起動して入れるようにし、開発者がホストを汚さずに作業できるようにする
+background: |
+  人が決めた（2026-12-18）。
+  言語やツールをホストに直接入れると、版がぶつかり、消すのも大変だった。
+  コンテナで分けるには、毎回 docker run の長い引数（マウント・ユーザー・グループなど）を組む手間がかかった。
+  また、AI のエージェントに権限の確認なしで作業させたいが、ホストのファイルや設定を壊されるのが不安だった。
+  作業ディレクトリだけを渡した隔離環境が要った。
 contexts:
   - name: environment
     title: 隔離環境
@@ -58,11 +65,11 @@ relations:
     downstream: environment
     pattern: open-host-service
     carries: [EngineTraits, DoodResult, ContainerState, WorkDir, ContentHash, CreationOptions, ContainerUser, Labels]
-  # コンテナエンジンが、読み戻したイメージの目印（koya.hash・koya.home・koya.session）とイメージの一覧を差し出し、プロファイルがそれで判断する（ビルドの要求の向きは REL-0002）。
+  # コンテナエンジンが、読み戻したイメージの目印（koya.hash・koya.home・koya.session）と、目印 koya.managed=true で絞ったイメージの一覧（絞るかは engine の POL-0309）を差し出し、プロファイルがそれで判断する（ビルドの要求の向きは REL-0002）。
   # profile と engine も、型を持つ側を上流とする両方向の関係にする（REL-0002 は profile の型 BuildSpec、REL-0006 は engine の型 ImageState）。
   # engine だけを上流にすると、プロファイルが決めた値（内容のハッシュ・ベースイメージ）がエンジンへ進む流れ（FLOW-0003）を宣言できないため。
   - id: REL-0006
     upstream: engine
     downstream: profile
     pattern: open-host-service
-    carries: [ImageState, ContentHash, ProfileDefaults]
+    carries: [ImageState, ContentHash, ProfileDefaults, Labels]

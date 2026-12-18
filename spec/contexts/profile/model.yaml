@@ -169,7 +169,7 @@ policies:
   - id: POL-0105
     name: ImagePrune
     statement: >-
-      koya image prune は、名前の無くなったイメージ（古いイメージ）を消す。どのイメージを消す候補にするか（koya.managed=true で絞るか）は、エンジンが決める（engine の POL-0309）。
+      koya image prune は、名前の無くなったイメージ（古いイメージ）を消す。どのイメージを消す候補にするか（koya.managed=true で絞るか）は、エンジンが決める（engine の POL-0309）。Windows コンテナ用のデーモンでは目印で絞らないので、koya のもの以外の名前の無いイメージも消す。
       Windows コンテナでは、さらに mcr.microsoft.com/windows/ のイメージのうち、今のホストのベースイメージ（base の Dockerfile の最初の FROM に BASE_TAG を入れたもの）でないものを消す。
       手順は次のとおり。
       (1) 古いイメージの掃除をエンジンに頼む（Linux・Windows とも）。Windows コンテナでなければ、ここで終わる。

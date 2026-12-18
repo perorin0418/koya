@@ -1,6 +1,7 @@
 format: sdh/feature@1
 id: FEAT-0002
 title: 設定ファイル（~/.config/koya/config の場所・読み方・各キー・既定値・エラー）
+purpose: 毎回同じオプションを打たずに、使うエンジンや既定の振る舞いを利用者ごとに決められるようにする（人が決めた：2026-12-18）
 requirements:
   - id: REQ-0002-01
     ears: >-

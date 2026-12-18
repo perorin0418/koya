@@ -1,6 +1,7 @@
 format: sdh/feature@1
 id: FEAT-0005
 title: koya run --rm（使い捨ての隔離環境）
+purpose: 一度きりのコマンドを、後に何も残さない隔離環境で実行できるようにする（人が決めた：2026-12-18）
 requirements:
   - id: REQ-0005-01
     ears: >-

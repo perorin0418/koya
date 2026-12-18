@@ -1,6 +1,7 @@
 format: sdh/feature@1
 id: FEAT-0001
 title: 入口（コマンドの振り分け・版・ヘルプ・詳細ログ・対象の選び方）
+purpose: 利用者が、覚えるコマンドを koya 一つにし、使い方や版をその場で確かめられるようにする（人が決めた：2026-12-18）
 requirements:
   - id: REQ-0001-01
     ears: >-

@@ -1,6 +1,7 @@
 format: sdh/feature@1
 id: FEAT-0006
 title: セッション（koya run --session・--no-session）と koya attach
+purpose: 端末を閉じても隔離環境の中の作業（AI のエージェントなど）を続け、あとで戻れるようにする（人が決めた：2026-12-18）
 requirements:
   - id: REQ-0006-01
     ears: >-
@@ -524,3 +525,16 @@ acceptance:
     then: >-
       一覧は a、b、c、d の 4 つで、この順に並び、つながっているのは b、c、d である（a だけがつながっていない）。
       e は、行の前後の空白を取ると末尾のタブも取れてタブが無い行になるので、一覧に入らない
+
+  - id: AC-0006-34
+    requirement: REQ-0006-09
+    given: >-
+      AC-0006-15 と同じ単体の検査
+    when: >-
+      名前 a'b、コマンド claude と「x‘y」（2 語）で作る
+    then: >-
+      戻したスクリプトの次の行が、AC-0006-15 の文のとおりに、この順で並ぶ。
+      (1) 1〜5 行目：psmux.exe がアプリケーションとして見つからなければ、標準エラーに AC-0006-15 の 3 行目の文を出し、終了コード 127 で終わる。
+      (2) 7〜8 行目：C:\ProgramData\koya\tmux.conf があれば、psmux に -f C:\ProgramData\koya\tmux.conf を付ける。
+      (3) 11〜20 行目：コマンドが無ければ pwsh.exe -NoLogo にし、最初の語が拡張子 .exe のアプリケーションでなければ、各語を単一引用符で囲んで「& 」と「; exit $LASTEXITCODE」で挟み、UTF-16LE の Base64 にして pwsh.exe -NoLogo -NoProfile -EncodedCommand に渡す。
+      (4) 21〜22 行目：psmux に new-session -A -D -s <名前> -- <コマンド…> を渡して動かし、その終了コードで終わる

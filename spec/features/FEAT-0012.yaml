@@ -1,6 +1,7 @@
 format: sdh/feature@1
 id: FEAT-0012
 title: 本体の更新（self-update）と新しい版のお知らせ・古い実行ファイルの片付け
+purpose: 利用者が、新しい版に気づき、中身を確かめたうえで手間なく入れ替えられるようにする（人が決めた：2026-12-18）
 requirements:
   - id: REQ-0012-01
     ears: >-

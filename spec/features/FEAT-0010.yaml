@@ -1,6 +1,7 @@
 format: sdh/feature@1
 id: FEAT-0010
 title: 共有フォルダー（Windows のネットワーク上のパス \\server\share を CIFS のボリュームでマウントする）
+purpose: Windows で、ネットワーク上の共有フォルダーにある作業ディレクトリでも隔離環境を使えるようにする（人が決めた：2026-12-18）
 requirements:
   - id: REQ-0010-01
     ears: >-

@@ -1,15 +1,15 @@
 format: sdh/review@1
 bundle: feature
-round: 1
-at: "2026-12-15T09:26:25Z"
-tool_version: 0.3.0
+round: 2
+at: "2026-12-18T04:27:59Z"
+tool_version: 0.4.0
 files:
     - path: spec/contexts/engine/model.yaml
       blob: 187752c9c225b2c51ac06891871d6092349da703
     - path: spec/contexts/environment/model.yaml
-      blob: 849f9964348b42f6efbcaf5021b45adf4a9b465b
+      blob: 43edf4776741bf6c1a0a3b86b5b406683424bfd1
     - path: spec/contexts/profile/model.yaml
-      blob: e9cb1da93da12dc489138980985e8c0982341832
+      blob: 96f84b0e2bdb7a53ef893e0bc127cfd87593186b
     - path: spec/contexts/update/model.yaml
       blob: 769cc338f94f9c9f2578558fd801dbf098dcb5e7
     - path: spec/features/FEAT-0001.yaml
@@ -19,7 +19,7 @@ files:
     - path: spec/features/FEAT-0003.yaml
       blob: a26429020ee5bfc7966fc222c5ed1a0545fd3bed
     - path: spec/features/FEAT-0004.yaml
-      blob: b10fd02a2cdb81f31e700494ef57fb99885cbf10
+      blob: 5676af7a43bdffa49e4b9881f57ac9e6e10df6af
     - path: spec/features/FEAT-0005.yaml
       blob: f10f35d2e5f5bfc8cf7750c7e34eb0b73564ee91
     - path: spec/features/FEAT-0006.yaml
@@ -29,7 +29,7 @@ files:
     - path: spec/features/FEAT-0008.yaml
       blob: b3018b08d8b20426c7e87cc56bfde1406e307a01
     - path: spec/features/FEAT-0009.yaml
-      blob: f9eeb6ac080560229ba8fe57c9bbfe7c1a2613c6
+      blob: a49c4206918f842d629c935640ec60385b109562
     - path: spec/features/FEAT-0010.yaml
       blob: b1a1b4d58538f6d2fd66d79271350e085c7a91de
     - path: spec/features/FEAT-0011.yaml
@@ -57,13 +57,17 @@ files:
 reviews:
     - reviewer: spec-reviewer
       findings:
-          - summary: FEAT-0003 の REQ-0003-15・19 の「Windows コンテナ用のデーモンでは付けない」を「Windows コンテナ用のエンジンでは付けない」にしたほうがよい
+          - summary: REQ-0012-02 の前置き（サブコマンドがあるとき）と、問い合わせない条件の (1)（引数が無い）が食い違う
+            at: spec/features/FEAT-0012.yaml
+            resolution: declined
+            reason: (1) は、引数が無いときもお知らせを出さないことを、括弧で使い方を出して終わると添えて示したもの。判定の順は (2)(3)(4)(5) と書き分けていて、(1) を判定に入れていない。振る舞いは environment の POL-0016 の (3) と AC-0012-04 で決まっていて、読み違える余地は無い
+          - summary: REQ-0003-19 の (1) に、Windows コンテナ用のデーモンでは koya のもの以外の名前の無いイメージも消えることが書かれていない
             at: spec/features/FEAT-0003.yaml
             resolution: declined
-            reason: 審査済みの engine の POL-0309 と同じ言い方にそろえている。付けるかどうかは、つなぐ先のデーモンの種類で決まるため
-          - summary: koya image rm などで同じ順位のコンテナの並びを決めたほうがよい
-            at: spec/features/FEAT-0003.yaml
-            resolution: declined
-            reason: 人が決めた：審査済みの engine の POL-0310 のとおり決めない（旧版は安定でない並べ替え）。受入基準はその順に頼らない形にした
+            reason: 要求は --filter を付けないとコマンドで決めていて、受入基準 AC-0003-43 で検査している。業務上の意味は、要求が touches で指す profile の POL-0105 と、用語集の古いイメージに書いた。同じことを機能仕様にも書くと、二か所に持つことになる
     - reviewer: domain-reviewer
-      findings: []
+      findings:
+          - summary: REQ-0003-19 の rationale が、Windows コンテナ用のデーモンで koya のもの以外の名前の無いイメージも消すことに触れていない
+            at: spec/features/FEAT-0003.yaml
+            resolution: declined
+            reason: spec-reviewer の同じ趣旨の指摘と同じ理由。業務上の意味は profile の POL-0105 と用語集の古いイメージにあり、要求は touches でそれを指している

@@ -1,6 +1,7 @@
 format: sdh/feature@1
 id: FEAT-0011
 title: Windows コンテナ（koya win・--win のデーモン・ベースイメージ・Windows コンテナの作り方）
+purpose: Windows のツールが要る開発も、Linux と同じ操作で隔離できるようにする（人が決めた：2026-12-18）
 requirements:
   - id: REQ-0011-01
     ears: >-
@@ -52,7 +53,7 @@ requirements:
     touches:
       context: profile
       elements: [INV-0112]
-      flows: [FLOW-0003]
+      flows: [FLOW-0003, FLOW-0007]
   - id: REQ-0011-04
     ears: >-
       Windows のサービスの状態を調べるとき、システムは、advapi32 の OpenSCManagerW（接続の権限）でサービスの管理につなぎ、OpenServiceW（状態の問い合わせの権限）でサービスを開き、
@@ -255,6 +256,7 @@ requirements:
     touches:
       context: engine
       elements: [POL-0305, POL-0301]
+      flows: [FLOW-0007]
   - id: REQ-0011-16
     ears: >-
       Windows コンテナの中のパスを決めるとき、システムは、ホストのパスの / を \ に変え、末尾の \ をすべて取り、

@@ -1,6 +1,7 @@
 format: sdh/feature@1
 id: FEAT-0013
 title: リリースのスクリプト（scripts/build-release.sh）
+purpose: 配布する人が、各 OS・CPU 向けの配布物と checksums.txt を、本体の更新が探す形で取り違えずに作れるようにする（人が決めた：2026-12-18）
 requirements:
   - id: REQ-0013-01
     ears: >-
@@ -23,14 +24,14 @@ requirements:
     ears: >-
       版を受け取ったとき、システムは、今のディレクトリによらず、cd "$(dirname "$0")/.."（スクリプトのパス $0 の dirname に /.. を付けた先。リポジトリの最上位）に移り、dist を中身ごと消し（無くてもよい）、空の dist を作らなければならない。
       続けて、次の OS・CPU の組を、この順に 1 つずつ処理しなければならない：linux/amd64、linux/arm64、darwin/amd64、darwin/arm64、windows/amd64、windows/arm64。
-      組ごとに、(1) フォルダーの名前を koya_<版の先頭の v を 1 つ除いたもの>_<OS>_<CPU>（vv1.0.0 なら v1.0.0。v で始まらなければ版のまま。update の INV-0401・FLOW-0005 と同じ）、実行ファイルを Windows なら koya.exe、それ以外なら koya とし、
+      組ごとに、(1) フォルダーの名前を koya_<版の先頭の v を 1 つ除いたもの>_<OS>_<CPU>（vv1.0.0 なら v1.0.0。v で始まらなければ版のまま。update の INV-0401・INV-0410 と同じ）、実行ファイルを Windows なら koya.exe、それ以外なら koya とし、
       (2) dist/<フォルダーの名前> を作り、
       (3) 環境変数 CGO_ENABLED=0・GOOS=<OS>・GOARCH=<CPU> を付けて、go build -trimpath -ldflags "-s -w -X main.version=<版>" -o dist/<フォルダーの名前>/<実行ファイル> ./cmd/koya を実行し（版は v を除かず、受け取ったまま埋め込む。update の INV-0402 の埋め込んだ値）、
       (4) リポジトリの最上位の README.md を dist/<フォルダーの名前>/ に写し、
       (5) Windows なら dist の中で python3 -m zipfile -c <フォルダーの名前>.zip <フォルダーの名前> を実行して配布物 dist/<フォルダーの名前>.zip を作り、それ以外なら tar -C dist -czf dist/<フォルダーの名前>.tar.gz <フォルダーの名前> を実行して配布物 dist/<フォルダーの名前>.tar.gz を作り（どちらもフォルダー <フォルダーの名前>/ ごと入る）、
       (6) dist/<フォルダーの名前> を消す、を (1)〜(6) の順に行わなければならない
     rationale: >-
-      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。配布物の名前は、本体の更新が探す名前（FLOW-0005 の E2E-0018・update の INV-0401）と一致させる。CGO_ENABLED=0 で、C のライブラリに頼らない実行ファイルにする
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。配布物の名前は、本体の更新が探す名前（update の INV-0401・INV-0410）と一致させる。CGO_ENABLED=0 で、C のライブラリに頼らない実行ファイルにする
     touches:
       context: update
       elements: [INV-0401, INV-0402]

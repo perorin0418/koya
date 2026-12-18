@@ -401,7 +401,7 @@ policies:
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。親のイメージは子が残っていると消せないため
   - id: POL-0011
-    name: UpdateNoticeOnStartup
+    name: UpdateNoticeGate
     statement: >-
       入口は、サブコマンドを振り分ける前に、新しい版のお知らせを出すかを決める。次のどれかに当たれば、本体の更新に問い合わせない。
       判定は、--verbose を取り除いた引数で行う（POL-0016）。(1) 引数が無い。(2) サブコマンドが self-update・version・--version・help・-h・--help。(3) サブコマンドが win で、2 つ目の引数が _ で始まる。

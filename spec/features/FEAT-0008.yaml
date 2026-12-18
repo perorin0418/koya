@@ -1,6 +1,7 @@
 format: sdh/feature@1
 id: FEAT-0008
 title: GPU（koya run の --gpu・--no-gpu と設定の gpu）
+purpose: 機械学習など GPU が要る作業を、隔離環境の中でも行えるようにする（人が決めた：2026-12-18）
 requirements:
   - id: REQ-0008-01
     ears: |
@@ -102,6 +103,7 @@ requirements:
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。rootless の podman ではユーザー名前空間の中でホストの GID を指定できないので、ホストのユーザーの補助グループを引き継ぐ。
       rootless のエンジンを docker の CLI から使うときは、補助グループがそのまま引き継がれる。SELinux が有効なホストでもコンテナからデバイスを開けるよう、ラベルによる隔離を外す
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。既定の koya run が隔離環境に渡すのは作業ディレクトリだけで、ホストのエンジン・デバイスに届くのは、利用者が --dood・--gpu（設定の gpu を含む）を付けたときだけだから。
     touches:
       context: engine
       elements: [POL-0306, POL-0303]

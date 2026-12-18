@@ -1,45 +1,27 @@
 format: sdh/explain@1
 bundle: field
-fingerprint: d1d82c410d397e37
+fingerprint: 1390524541bb06db
 voices:
   z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
   m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
 steps:
-  - { target: field-scope, who: z, text: 結論から言います。新しいkoyaでは、四つの業務の区切りのコードを検査します。 }
-  - { target: field-out, who: z, text: 検査できない外のソフトや環境の七件は、実機の動作確認で確かめることにして外しました。 }
-  - { target: field-scope, who: m, text: そもそも、ここでは何を決めているのですか？ }
-  - { target: field-scope, who: z, text: sdh コマンドに、どのコードを、どう読んで検査させるかです。, say: エスディーエイチコマンドに、どのコードを、どう読んで検査させるかです。 }
-  - { target: field-scope, who: z, text: 検査するのは、cmd、internal、profiles、scripts の四つのフォルダーの下です。, say: 検査するのは、コマンド、インターナル、プロファイルズ、スクリプツの、四つのフォルダーのしたです。 }
-  - { target: field-scope, who: m, text: 旧版のコードは、検査しないのですか？ }
-  - { target: field-scope, who: z, text: 検査しません。旧版は参考に読むだけで、このブランチでは一から書き直します。 }
-  - { target: sec-field-contexts, who: z, text: 次は、業務の区切りです。区切りのことをコンテキストと呼びます。 }
-  - { target: field-row-environment, who: z, text: 一つめは隔離環境です。ディレクトリとプロファイルの組ごとのコンテナを受け持ちます。 }
-  - { target: field-row-profile, who: z, text: 二つめはプロファイルです。同梱のプロファイルと、イメージのビルドを受け持ちます。 }
-  - { target: field-row-engine, who: z, text: 三つめはコンテナエンジンです。podman、docker、nerdctl との橋渡しをします。, say: 三つめはコンテナエンジンです。ポッドマン、ドッカー、ナードコントロールとの橋渡しをします。 }
-  - { target: field-row-update, who: z, text: 四つめは本体の更新です。koya 自身を新しい版に入れ替えます。, say: 四つめは本体の更新です。コヤ自身を新しい版に入れ替えます。 }
-  - { target: field-map-2, who: m, text: コードは、どこに置くのですか？ }
-  - { target: field-map-2, who: z, text: internal の下に、コンテキストの名前、層の名前の順でフォルダーを作ります。, say: インターナルのしたに、コンテキストの名前、層の名前の順でフォルダーを作ります。 }
-  - { target: field-map-2, who: z, text: 層は、業務の規則、手順、外とのやり取り、表示の四つです。 }
-  - { target: field-map-1, who: m, text: どの区切りにも入らない入口の main は、どうなりますか？, say: どの区切りにも入らない入口のメインは、どうなりますか？ }
-  - { target: field-map-1, who: z, text: 入口は、利用者のコマンドを各区切りへ振り分けるだけです。 }
-  - { target: field-map-1, who: z, text: いちばん多く使う koya run が隔離環境のものなので、隔離環境の表示に置きます。, say: いちばん多く使うコヤランが隔離環境のものなので、隔離環境の表示に置きます。 }
-  - { target: field-map-10, who: z, text: 同梱プロファイルのファイルは、プロファイルの外とのやり取りの層に置きます。 }
-  - { target: field-map-10, who: z, text: Linux 用とWindows 用で、フォルダーを分けます。 }
-  - { target: field-map-19, who: m, text: リリースを作るスクリプトが本体の更新に入っているのは、なぜですか？ }
-  - { target: field-map-19, who: z, text: 配布物の名前と、中身を確かめるチェックサムの約束を、更新の処理と共有するからです。 }
-  - { target: sec-field-readers, who: z, text: 次は、読み方です。Go のコードは、sdh コマンドが機械で読みます。これを望遠鏡と呼びます。, say: 次は、読み方です。ゴーのコードは、エスディーエイチコマンドが機械で読みます。これを望遠鏡と呼びます。 }
-  - { target: field-reader-dockerfile, who: z, text: Dockerfile、シェル、PowerShell、tmux の設定は、AI が読みます。これを目視と呼びます。, say: ドッカーファイル、シェル、パワーシェル、ティーマックスの設定は、エーアイが読みます。これを目視と呼びます。 }
-  - { target: field-reader-dockerfile, who: m, text: 業務の規則が無いファイルまで、読む必要がありますか？ }
-  - { target: field-reader-dockerfile, who: z, text: 環境のユーザーや、入れるツールを決めるので、koya の動きに関わります。, say: 環境のユーザーや、入れるツールを決めるので、コヤの動きに関わります。 }
-  - { target: field-laws, who: z, text: 検査の物差しは、sdh が持つ法則と、この案件の法則の両方を使います。, say: 検査の物差しは、エスディーエイチが持つ法則と、この案件の法則の両方を使います。 }
-  - { target: field-out, who: z, text: 最後は、検査しない七件です。三つのまとまりに分かれます。 }
-  - { target: field-out-1, who: z, text: 一つめは、外のソフトの中身です。コンテナエンジンや、tmux などの端末のソフトです。, say: 一つめは、外のソフトの中身です。コンテナエンジンや、ティーマックスなどの端末のソフトです。 }
-  - { target: field-out-3, who: z, text: Windows の OS の振る舞いも、ここに入ります。, say: ウィンドウズのオーエスの振る舞いも、ここに入ります。 }
-  - { target: field-out-4, who: z, text: 二つめは、外のサービスです。GitHub の配布物と、Docker の配布元です。, say: 二つめは、外のサービスです。ギットハブの配布物と、ドッカーの配布元です。 }
-  - { target: field-out-6, who: z, text: 同梱イメージに入るパッケージの中身も、外から取るものなので、ここに入ります。 }
-  - { target: field-out-7, who: z, text: 三つめは、利用者の環境です。GPU のドライバーや、SELinux の設定などです。, say: 三つめは、利用者の環境です。ジーピーユーのドライバーや、セリナックスの設定などです。 }
-  - { target: field-out-1, who: m, text: つまり、koya が渡す引数までは検査して、その先は実機で確かめるのですね。, say: つまり、コヤが渡す引数までは検査して、その先は実機で確かめるのですね。 }
-  - { target: field-out-1, who: z, text: そうです。どの件にも、確かめる先として実機の動作確認を決めています。 }
-  - { target: field-out-5, who: z, text: ただし、Docker の配布物の版と、中身を確かめる値は、koya に固定するので検査します。, say: ただし、ドッカーの配布物の版と、中身を確かめるあたいは、コヤに固定するので検査します。 }
-  - { target: field-scope, who: z, text: まとめます。四つのフォルダーの下のコードを、四つの区切りに分けて検査します。 }
-  - { target: field-out, who: z, text: 外のソフト、外のサービス、利用者の環境の七件は検査せず、実機で確かめます。 }
+  - { target: page-top, who: z, text: 結論から言います。視野の審査で決めることは 6 件です。気になる所が 1 件、確かめるものが 5 件です。 }
+  - { target: page-top, who: m, text: 視野では、何を決めるのですか？ }
+  - { target: page-top, who: z, text: sdh コマンドが検査するコードと、検査しないものを決めます。中身は設計書にあります。, say: エスディーエイチコマンドが検査するコードと、検査しないものを決めます。中身は設計書にあります。 }
+  - { target: sheet-point, who: z, text: よければ sdh examine field を打って記録します。直してほしいときは、番号を添えて伝えます。, say: よければ、エスディーエイチ、イグザミン、フィールドを打って記録します。直してほしいときは、番号を添えて伝えます。 }
+  - { target: sheet-decide, who: z, text: ここからは決めることです。気になる所の 6 番から先に話します。 }
+  - { target: q-6, who: z, text: 視野外の 5 件目、リリースのワークフローの説明が 923 字と長くなっています。, say: 視野外の 5 件目、リリースのワークフローの説明が、きゅうひゃくにじゅうさん字と長くなっています。 }
+  - { target: q-6, who: m, text: 長いと、何が困るのですか？ }
+  - { target: q-6, who: z, text: タグの形の扱いなどの決まりが、視野外の欄に入っています。そこに書いた決まりは、仕様の決まりとして検索できません。 }
+  - { target: q-6, who: z, text: 確かめ方には、ほかの決まりは設計判断の記録か機能仕様に移す、と示しています。移すかどうかを決めます。 }
+  - { target: q-1, who: z, text: 1 番から 3 番は、コードの置き場所と、コンテキストと層の対応です。 }
+  - { target: q-1, who: z, text: cmd/koya は、ほかの割り当てと形が違います。隔離環境の表示層として検査します。, say: コマンドのコヤは、ほかの割り当てと形が違います。隔離環境の表示層として検査します。 }
+  - { target: q-3, who: z, text: profiles と scripts も同じく形が違います。どれも置き場所の理由を書いてあるので、理由が正しいかを見ます。, say: プロファイルズとスクリプツも同じく形が違います。どれも置き場所の理由を書いてあるので、理由が正しいかを見ます。 }
+  - { target: q-4, who: z, text: 4 番は、sdh コマンドが読めない 4 つの言語を、AI が目視で読むことです。, say: 4 番は、エスディーエイチコマンドが読めない 4 つの言語を、エーアイが目視で読むことです。 }
+  - { target: q-4, who: m, text: 全部の記録を照らし合わせるのですか？ }
+  - { target: q-4, who: z, text: いいえ。記録を 2、3 行選んで、元のファイルと照らせば足ります。 }
+  - { target: q-5, who: z, text: 5 番は、検査しない 8 件です。それぞれ、代わりにどこで確かめるかを書いてあります。 }
+  - { target: q-5, who: z, text: その確かめ方で足りるかを見ます。 }
+  - { target: diff, who: z, text: 前回から変わったものは、比べる前回の記録が無いため、出ていません。 }
+  - { target: page-top, who: z, text: まとめます。いちばん先に見るのは、ワークフローの説明を視野外に置いたままでよいかです。 }
+  - { target: page-top, who: z, text: ほかの 5 件は、置き場所、目視、検査しないものの確かめ方です。 }

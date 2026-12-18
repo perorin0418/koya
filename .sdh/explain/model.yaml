@@ -1,138 +1,19 @@
 format: sdh/explain@1
 bundle: model
-fingerprint: a09616321fa24f48
+fingerprint: 8f017280fda4a360
 voices:
   z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
   m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
 steps:
-  - { target: model-environment, who: z, text: 結論から言います。koya を四つの受け持ちに分け、それぞれで守る決まりと、進め方の方針を決めました。, say: 結論から言います。コヤを四つの受け持ちに分け、それぞれで守る決まりと、進め方の方針を決めました。 }
-  - { target: model-environment, who: z, text: 決まりは五十二、方針は四十二あり、どれも旧版とまったく同じふるまいにしています。 }
-  - { target: model-environment, who: z, text: 今回は、入口の振り分け、作成に失敗したときの残り方、作った後の手順の順番を書き足しました。 }
-  - { target: model-environment, who: m, text: この工程では、そもそも何を決めるのですか？ }
-  - { target: model-environment, who: z, text: 受け持ちの単位を、区切りと呼びます。区切りの中で、何を必ず守り、どの順に進めるかを決めます。 }
-  - { target: model-engine, who: z, text: 区切りは、コンテナエンジン、隔離環境、プロファイル、本体の更新の四つです。 }
-  - { target: agg-environment-Environment, who: z, text: 守る決まりは、まとまりごとに書きます。たとえば、隔離環境というまとまりです。 }
-  - { target: agg-environment-Environment, who: z, text: 状態を持つまとまりは、どの操作で、どの状態に移るかも書きました。 }
-  - { target: agg-environment-Environment, who: m, text: 隔離環境なら、動いている、止まっている、消えた、の三つですか？ }
-  - { target: agg-environment-Environment, who: z, text: そうです。利用者がエンジンで手で止めるような、koya の外の出来事も、移り方に入れました。, say: そうです。利用者がエンジンで手で止めるような、コヤの外の出来事も、移り方に入れました。 }
-  - { target: sec-vo-compare, who: z, text: 最初の表は、区切りをまたいで受け渡す値を、区切りごとに並べたものです。, say: 最初の表は、区切りをまたいで受け渡すあたいを、区切りごとに並べたものです。 }
-  - { target: sec-vo-compare, who: m, text: 同じ名前の値が、区切りの数だけ並んでいますね。, say: 同じ名前のあたいが、区切りの数だけ並んでいますね。 }
-  - { target: sec-vo-compare, who: z, text: どれも、区切りの間で同じ書き方にしました。受け渡しのときに、変換しないためです。 }
-  - { target: vo-engine-EngineTraits, who: z, text: 今回、エンジンの性質から、DooD の結果を分けました。, say: 今回、エンジンの性質から、ドゥードの結果を分けました。 }
-  - { target: vo-engine-EngineTraits, who: z, text: DooD は、ホストのエンジンを、コンテナの中から使えるようにすることです。, say: ドゥードは、ホストのエンジンを、コンテナの中から使えるようにすることです。 }
-  - { target: vo-engine-EngineTraits, who: m, text: エンジンの性質には、何が残ったのですか？ }
-  - { target: vo-engine-EngineTraits, who: z, text: エンジンで決まり、作るコンテナごとには変わらない事実だけです。エンジンの種類やルートレスかどうかです。 }
-  - { target: vo-engine-DoodResult, who: z, text: DooD の結果は、作るコンテナ一つについての結果なので、性質とは分けました。, say: ドゥードの結果は、作るコンテナ一つについての結果なので、性質とは分けました。 }
-  - { target: vo-engine-DoodResult, who: z, text: 作る前にソケットの場所を、作った後に要るコマンドがあるかを、二回に分けて返します。 }
-  - { target: vo-engine-DoodResult, who: m, text: つまり、性質はエンジンで一度決まり、DooD の結果はコンテナごとに変わるのですね。, say: つまり、性質はエンジンで一度決まり、ドゥードの結果はコンテナごとに変わるのですね。 }
-  - { target: vo-engine-DoodResult, who: z, text: そうです。 }
-  - { target: model-engine, who: z, text: ここから区切りごとに見ます。一つ目はコンテナエンジンで、エンジンごとの違いをすべてここに閉じました。 }
-  - { target: pol-POL-0312, who: z, text: 使うエンジンは、環境変数で指定が無ければ、podman、docker、nerdctl の順に探します。, say: 使うエンジンは、環境変数で指定が無ければ、ポッドマン、ドッカー、ナードシーティーエルの順に探します。 }
-  - { target: pol-POL-0301, who: z, text: コンテナの中のユーザーの番号は、エンジンの種類と、ルートレスかどうかで決めます。 }
-  - { target: pol-POL-0301, who: m, text: 隔離環境の側でも、同じ判定をするのですか？ }
-  - { target: pol-POL-0317, who: z, text: しません。判定はエンジンだけが行い、結果をエンジンの性質として返します。 }
-  - { target: pol-POL-0303, who: z, text: コンテナを作るときの引数は、並べる順まで、十二に分けて決めました。 }
-  - { target: pol-POL-0307, who: z, text: DooD のソケットの探し方と、要るコマンドの確かめ方も、エンジンの種類ごとにエンジンが決めます。, say: ドゥードのソケットの探し方と、要るコマンドの確かめ方も、エンジンの種類ごとにエンジンが決めます。 }
-  - { target: agg-engine-UncVolume, who: z, text: 共有フォルダーのボリュームは、作るのも消すのもエンジンです。いつ作って消すかは、隔離環境が決めます。 }
-  - { target: inv-INV-0307, who: m, text: ボリュームのパスワードが、ログに出てしまいませんか？ }
-  - { target: inv-INV-0307, who: z, text: 出ません。詳細ログで伏せられるよう、パスワードをオプションの最後に置きます。 }
-  - { target: agg-engine-WindowsDaemon, who: z, text: Windows コンテナ用のデーモンは、未導入、停止中、起動中の三つの状態を持ちます。, say: ウィンドウズコンテナ用のデーモンは、未導入、停止中、起動中の三つの状態を持ちます。 }
-  - { target: agg-engine-WindowsDaemon, who: m, text: 停止中には、どうやって移るのですか？ koya には止めるコマンドが無いですよね。, say: 停止中には、どうやって移るのですか？ コヤには止めるコマンドが無いですよね。 }
-  - { target: agg-engine-WindowsDaemon, who: z, text: 利用者が手で止める、外の出来事として書きました。外で起動する、外で消すも同じです。 }
-  - { target: agg-engine-WindowsDaemon, who: z, text: 入れる途中や外す途中で失敗して、サービスが残る道も、三つ書き足しました。 }
-  - { target: agg-engine-WindowsDaemon, who: m, text: 失敗したら、元の状態に戻すのではないのですか？ }
-  - { target: agg-engine-WindowsDaemon, who: z, text: 戻しません。旧版は、登録したサービスを残したまま終わるからです。 }
-  - { target: inv-INV-0311, who: z, text: 管理者の権限が要るときは、自分自身を昇格して実行します。 }
-  - { target: inv-INV-0309, who: z, text: デーモンは、Docker の決まった版を、ハッシュを確かめてから入れます。, say: デーモンは、ドッカーの決まった版を、ハッシュを確かめてから入れます。 }
-  - { target: pol-POL-0316, who: z, text: Windows では、コンテナの中のコマンドを、子のプロセスとして動かします。, say: ウィンドウズでは、コンテナの中のコマンドを、子のプロセスとして動かします。 }
-  - { target: pol-POL-0316, who: z, text: このとき Ctrl-C を押すと、koya 自身も終わります。旧版のふるまいのとおりで、変えません。, say: このときコントロールシーを押すと、コヤ自身も終わります。旧版のふるまいのとおりで、変えません。 }
-  - { target: pol-POL-0316, who: m, text: 使い捨てのコンテナでそうなると、コンテナは消えますか？ }
-  - { target: pol-POL-0316, who: z, text: 消えずに残ります。使い捨ては、隔離環境のところで説明します。 }
-  - { target: model-environment, who: z, text: 二つ目は、隔離環境です。koya の中心になる区切りです。, say: 二つ目は、隔離環境です。コヤの中心になる区切りです。 }
-  - { target: inv-INV-0001, who: z, text: 隔離環境は、作業ディレクトリとプロファイルの組ごとに一つです。 }
-  - { target: inv-INV-0001, who: m, text: 同じ組で koya run を繰り返すと、同じコンテナに入るのですね。, say: 同じ組でコヤランを繰り返すと、同じコンテナに入るのですね。 }
-  - { target: inv-INV-0001, who: z, text: そうです。入れたパッケージや履歴を、次に入ったときも残すためです。 }
-  - { target: inv-INV-0003, who: z, text: マウントするのは決めたものだけで、ホーム全体や SSH の鍵は渡しません。隔離が目的だからです。, say: マウントするのは決めたものだけで、ホーム全体やエスエスエイチの鍵は渡しません。隔離が目的だからです。 }
-  - { target: inv-INV-0006, who: z, text: 作った直後に、ホストのユーザーをコンテナの中に登録します。 }
-  - { target: inv-INV-0006, who: z, text: 登録の途中の失敗は見ません。失敗として扱うのは、実行そのものが失敗したときだけです。 }
-  - { target: agg-environment-Environment, who: z, text: 今回、作成の途中で失敗しても、コンテナが残る道を二つ書き足しました。 }
-  - { target: agg-environment-Environment, who: m, text: 失敗したら、後始末で消すのではないのですか？ }
-  - { target: inv-INV-0009, who: z, text: 後始末をするのは、ユーザーの登録の失敗など、三つの場合だけです。 }
-  - { target: agg-environment-Environment, who: z, text: それ以外で起動に失敗すると、止まったコンテナが残ります。 }
-  - { target: agg-environment-Environment, who: z, text: 後始末の削除まで失敗すると、動いたまま残ります。 }
-  - { target: inv-INV-0011, who: z, text: 次の koya run は、残ったものに既存のコンテナとして入り、ユーザーの登録はやり直しません。, say: 次のコヤランは、残ったものに既存のコンテナとして入り、ユーザーの登録はやり直しません。 }
-  - { target: inv-INV-0010, who: z, text: 共有フォルダーのボリュームを消す繰り返しは、最初の失敗で止まり、残りは消そうとしません。 }
-  - { target: inv-INV-0010, who: m, text: それだと、パスワードを含むボリュームが残りませんか？ }
-  - { target: inv-INV-0010, who: z, text: 残ります。同じ作業ディレクトリとプロファイルのコンテナを、作り直すか消すときに消えます。 }
-  - { target: inv-INV-0019, who: z, text: 既存のコンテナで設定が変わっていたら、作り直すよう警告して、そのまま入ります。 }
-  - { target: inv-INV-0019, who: m, text: 自動で作り直さないのは、なぜですか？ }
-  - { target: inv-INV-0019, who: z, text: 利用者がコンテナの中に入れたものを、黙って消さないためです。 }
-  - { target: agg-environment-OneShotEnvironment, who: z, text: --rm を付けると、毎回作って、終わったら消す、使い捨ての隔離環境になります。, say: アールエムを付けると、毎回作って、終わったら消す、使い捨ての隔離環境になります。 }
-  - { target: agg-environment-OneShotEnvironment, who: z, text: 使い捨てにも、作成に失敗してコンテナが残る道を、同じく二つ書きました。 }
-  - { target: agg-environment-OneShotEnvironment, who: m, text: 残ったものに、次の --rm で入ってしまいませんか？, say: 残ったものに、次のアールエムで入ってしまいませんか？ }
-  - { target: inv-INV-0012, who: z, text: 入りません。名前に koya のプロセスの番号が入るので、毎回別の名前になります。, say: 入りません。名前にコヤのプロセスの番号が入るので、毎回別の名前になります。 }
-  - { target: inv-INV-0012, who: z, text: Ctrl-C 以外のシグナルで終わったときも、消えずに残ります。, say: コントロールシー以外のシグナルで終わったときも、消えずに残ります。 }
-  - { target: inv-INV-0013, who: z, text: Windows の koya では、Ctrl-C で終わったときも残ります。さきほどの子のプロセスの話です。, say: ウィンドウズのコヤでは、コントロールシーで終わったときも残ります。さきほどの子のプロセスの話です。 }
-  - { target: pol-POL-0003, who: z, text: koya run の進め方は、十五の手順に分けて、順番まで書きました。, say: コヤランの進め方は、十五の手順に分けて、順番まで書きました。 }
-  - { target: pol-POL-0003, who: z, text: 今回、コンテナを作った後の手順の順番も、ここに書きました。 }
-  - { target: pol-POL-0003, who: m, text: 作った後には、何をするのですか？ }
-  - { target: pol-POL-0003, who: z, text: Linux では、ユーザーの登録、nerdctl のスクリプト、dnf のキャッシュの設定の順です。, say: リナックスでは、ユーザーの登録、ナードシーティーエルのスクリプト、ディーエヌエフのキャッシュの設定の順です。 }
-  - { target: pol-POL-0003, who: z, text: そのあとで、DooD で要るコマンドを確かめて、無ければ案内します。, say: そのあとで、ドゥードで要るコマンドを確かめて、無ければ案内します。 }
-  - { target: pol-POL-0003, who: z, text: Windows では、ホームを向けるフォルダーの設定だけです。, say: ウィンドウズでは、ホームを向けるフォルダーの設定だけです。 }
-  - { target: pol-POL-0003, who: m, text: つまり、順番はエンジンではなく、隔離環境が決めるのですね。 }
-  - { target: pol-POL-0003, who: z, text: そうです。エンジンは、この順で呼ばれるだけです。 }
-  - { target: pol-POL-0007, who: z, text: DooD の案内も、隔離環境はエンジンの種類で文を選ぶだけで、確かめ方の中身は持ちません。, say: ドゥードの案内も、隔離環境はエンジンの種類で文を選ぶだけで、確かめ方の中身は持ちません。 }
-  - { target: pol-POL-0015, who: z, text: 一緒に付けられないオプションの組も、確かめる順に九つ並べました。 }
-  - { target: pol-POL-0016, who: z, text: 今回、入口の振り分けと終わり方を、方針として一つ足しました。 }
-  - { target: pol-POL-0016, who: m, text: 入口とは、koya を打ったときに最初に動くところですか？, say: 入口とは、コヤを打ったときに最初に動くところですか？ }
-  - { target: pol-POL-0016, who: z, text: そうです。サブコマンドを見て、どの区切りの表示に任せるかを決めます。 }
-  - { target: pol-POL-0016, who: z, text: 進める順は五つです。お知らせを出すかは、--verbose を取り除いてから決めます。, say: 進める順は五つです。お知らせを出すかは、バーボースを取り除いてから決めます。 }
-  - { target: pol-POL-0016, who: z, text: エラーなら終了コード 1 です。使い捨てのコンテナでは、中のコマンドの終了コードを引き継ぎます。, say: エラーなら終了コードいちです。使い捨てのコンテナでは、中のコマンドの終了コードを引き継ぎます。 }
-  - { target: pol-POL-0016, who: m, text: koya run の手順と、なぜ分けたのですか？, say: コヤランの手順と、なぜ分けたのですか？ }
-  - { target: pol-POL-0016, who: z, text: 機能仕様の要求が、入口を指し示せるようにするためです。 }
-  - { target: pol-POL-0014, who: z, text: 設定ファイルは、値を空にして書いたときの扱いまで、キーごとに決めました。, say: 設定ファイルは、あたいを空にして書いたときの扱いまで、キーごとに決めました。 }
-  - { target: model-profile, who: z, text: 三つ目は、プロファイルです。コンテナのイメージの元を受け持ちます。 }
-  - { target: inv-INV-0102, who: z, text: 同梱のプロファイルは、Linux 用と Windows 用に五つずつで、実行ファイルに埋め込みます。, say: 同梱のプロファイルは、リナックス用とウィンドウズ用に五つずつで、実行ファイルに埋め込みます。 }
-  - { target: inv-INV-0104, who: z, text: 利用者のプロファイルでは、一番上のドットで始まるファイルの、先頭のドットが落ちます。 }
-  - { target: inv-INV-0104, who: m, text: それは、旧版の不具合ではないのですか？ }
-  - { target: inv-INV-0104, who: z, text: 旧版のふるまいです。今あるイメージをビルドし直さずに済むよう、引き継ぐと決めました。 }
-  - { target: inv-INV-0111, who: z, text: 内容のハッシュは、計算の順番を一つずつ書きました。違うと、全部のイメージがビルドし直しになるからです。 }
-  - { target: pol-POL-0102, who: z, text: ビルドの引数は、ハッシュにはすべて入れ、ビルドには Dockerfile が宣言したものだけを渡します。, say: ビルドの引数は、ハッシュにはすべて入れ、ビルドにはドッカーファイルが宣言したものだけを渡します。 }
-  - { target: pol-POL-0102, who: m, text: 宣言したかどうかは、どう見分けるのですか？ }
-  - { target: pol-POL-0102, who: z, text: 行の頭の ARG を、大文字と小文字を区別せずに、一行ずつ探します。, say: ぎょうのあたまのアーグを、大文字と小文字を区別せずに、いちぎょうずつ探します。 }
-  - { target: pol-POL-0102, who: z, text: --no-cache のときは、外部のイメージを取り直します。探し方は五つの手順に分けました。, say: ノーキャッシュのときは、外部のイメージを取り直します。探し方は五つの手順に分けました。 }
-  - { target: inv-INV-0115, who: z, text: 永続ホームは、コンテナを作り直しても残る、ホストに置いたホームです。 }
-  - { target: inv-INV-0115, who: z, text: 永続ホームとセッションを既定で使うのは、イメージに付けた札が、ちょうど小文字の true のときだけです。, say: 永続ホームとセッションを既定で使うのは、イメージに付けた札が、ちょうど小文字のトゥルーのときだけです。 }
-  - { target: model-update, who: z, text: 四つ目は、本体の更新です。 }
-  - { target: inv-INV-0405, who: z, text: 入れ替える前に、配布物のハッシュを確かめます。合わなければ、何も入れ替えません。 }
-  - { target: inv-INV-0405, who: m, text: 合っているかは、何と比べるのですか？ }
-  - { target: inv-INV-0405, who: z, text: リリースに一緒に置いた、配布物すべてのハッシュの一覧と比べます。 }
-  - { target: inv-INV-0408, who: z, text: Windows では、入れ替えで退避した古い実行ファイルを、次の起動で片付けます。, say: ウィンドウズでは、入れ替えで退避した古い実行ファイルを、次の起動で片付けます。 }
-  - { target: pol-POL-0402, who: z, text: 起動のたびのお知らせは、前の確認から六時間以上たったときだけ、GitHub に問い合わせます。, say: 起動のたびのお知らせは、前の確認から六時間以上たったときだけ、ギットハブに問い合わせます。 }
-  - { target: inv-INV-0409, who: z, text: 確認の記録が壊れていても、エラーにはしません。読めたところまでを使います。 }
-  - { target: pol-POL-0402, who: m, text: 問い合わせに失敗したら、どうなりますか？ }
-  - { target: pol-POL-0402, who: z, text: 確認した時刻だけを記録します。お知らせは、前に記録したタグで決めます。 }
-  - { target: flow-FLOW-0008, who: z, text: 区切りをまたいで値が運ばれる道筋を、流れと呼びます。今回、流れを三つ足しました。, say: 区切りをまたいであたいが運ばれる道筋を、流れと呼びます。今回、流れを三つ足しました。 }
-  - { target: flow-FLOW-0008, who: z, text: 一つ目は、DooD のソケットを渡し、要るコマンドを確かめて案内する流れです。, say: 一つ目は、ドゥードのソケットを渡し、要るコマンドを確かめて案内する流れです。 }
-  - { target: e2e-E2E-0022, who: z, text: 要るコマンドを確かめるのは、作成が終わった直後の一回だけです。 }
-  - { target: e2e-E2E-0022, who: z, text: 無くても、案内を出すだけで、作成は成功のまま続けます。 }
-  - { target: e2e-E2E-0023, who: m, text: 既存のコンテナに入るときも、確かめるのですか？ }
-  - { target: e2e-E2E-0023, who: z, text: 確かめません。ソケットも探さず、案内も出しません。作るときにだけ効くからです。 }
-  - { target: flow-FLOW-0009, who: z, text: 二つ目は、GPU のデバイスと、その持ち主のグループを渡す流れです。, say: 二つ目は、ジーピーユーのデバイスと、その持ち主のグループを渡す流れです。 }
-  - { target: e2e-E2E-0024, who: z, text: GPU を渡すのは Linux コンテナを作るときだけで、既存のコンテナには渡し直しません。, say: ジーピーユーを渡すのはリナックスコンテナを作るときだけで、既存のコンテナには渡し直しません。 }
-  - { target: e2e-E2E-0024, who: m, text: ルートレスのエンジンでも、同じ渡し方ですか？ }
-  - { target: e2e-E2E-0024, who: z, text: 違います。ルートレスでは、ホストのグループの番号を指定できないので、渡し方を分けます。 }
-  - { target: flow-FLOW-0010, who: z, text: 三つ目は、コンテナに目印を記録し、読み戻して koya のコンテナを見分ける流れです。, say: 三つ目は、コンテナに目印を記録し、読み戻してコヤのコンテナを見分ける流れです。 }
-  - { target: flow-FLOW-0010, who: z, text: 目印は、koya がコンテナやイメージに付ける札です。一覧や削除は、この札で相手を選びます。, say: 目印は、コヤがコンテナやイメージに付ける札です。一覧や削除は、この札で相手を選びます。 }
-  - { target: e2e-E2E-0026, who: m, text: 札を新しく付け直すと、何が困るのですか？ }
-  - { target: e2e-E2E-0026, who: z, text: 旧版で作ったコンテナが一覧に出なくなり、消せなくなります。 }
-  - { target: e2e-E2E-0026, who: z, text: そのため、札の名前と値は、旧版と同じにしました。, say: そのため、札の名前とあたいは、旧版と同じにしました。 }
-  - { target: sec-polestars, who: z, text: 最後に、北極星を二つ決めました。あとから書くコードが、真似てよい手本です。 }
-  - { target: polestar-1, who: z, text: 一つは、共有フォルダーのボリュームの集約です。決まりを、外に頼らずに一つのファイルに持っています。 }
-  - { target: polestar-2, who: z, text: もう一つは、ウィンドウズのデーモンを扱う型です。手順の順番だけを持ち、判断はドメインに任せます。, say: もう一つは、ウィンドウズのデーモンを扱う型です。手順の順番だけを持ち、判断はドメインに任せます。 }
-  - { target: polestar-2, who: m, text: 手本は、いつ使うのですか？ }
-  - { target: polestar-2, who: z, text: コードを書き始める前に読みます。迷ったときに目指す書き方です。 }
-  - { target: model-environment, who: z, text: まとめます。四つの区切りに、旧版のふるまいを省かずに書きました。 }
-  - { target: vo-engine-DoodResult, who: z, text: DooD の結果はエンジンの性質から分け、作った後の手順の順番は、隔離環境が決めます。, say: ドゥードの結果はエンジンの性質から分け、作った後の手順の順番は、隔離環境が決めます。 }
-  - { target: pol-POL-0016, who: z, text: 入口の振り分けと、作成に失敗して残る道と、三つの流れを、今回書き足しました。 }
-  - { target: inv-INV-0104, who: z, text: 旧版の細かいふるまいも、人が決めたとおりに引き継いでいます。 }
+  - { target: page-top, who: z, text: 結論から言います。戦術設計の承認で決めることは 3 件です。気になる所が 1 件あります。 }
+  - { target: sheet-point, who: z, text: ほかは、まとめて引き受けるものと、確かめるものが 1 件ずつです。中身は設計書にあります。 }
+  - { target: sheet-point, who: z, text: よければ sdh approve model を打ちます。視野と戦略設計が有効になってから記録できます。, say: よければ、エスディーエイチ、アプルーブ、モデルを打ちます。視野と戦略設計が有効になってから記録できます。 }
+  - { target: sheet-decide, who: z, text: ここからは決めることです。3 件あります。 }
+  - { target: q-1, who: z, text: 1 番は、不変条件と方針の 92 件を、旧版と同じにするという共通の理由でまとめて決めていることです。 }
+  - { target: q-1, who: m, text: まとめて引き受けると、何を引き受けたことになりますか？ }
+  - { target: q-1, who: z, text: この理由でまとめて決めてよい、ということだけです。1 件ずつが旧版どおりかは、sdh コマンドは確かめません。, say: この理由でまとめて決めてよい、ということだけです。1 件ずつが旧版どおりかは、エスディーエイチコマンドは確かめません。 }
+  - { target: q-2, who: z, text: 2 番は気になる所です。4 件に、共通の理由とは別の決定を、補足として書き足しています。 }
+  - { target: q-2, who: z, text: たとえば、DooD の結果をエンジンの性質から分けた決定です。1 件ずつ、業務の事情として正しいかを見ます。, say: たとえば、ドゥードの結果をエンジンの性質から分けた決定です。1 件ずつ、業務の事情として正しいかを見ます。 }
+  - { target: q-3, who: z, text: 3 番は、2 件の不変条件が、共通の理由に ADR-0003 を足した理由で決めていることです。, say: 3 番は、2 件の不変条件が、共通の理由に、エーディーアール、ぜろぜろぜろさんを足した理由で決めていることです。 }
+  - { target: diff, who: z, text: 前回から、要素を 7 件足し、9 件変えました。視野外の項目と、イメージの目印の流れが入っています。 }
+  - { target: page-top, who: z, text: まとめます。先に見るのは、補足に書いた別の決定 4 件です。 }

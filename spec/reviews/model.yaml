@@ -1,19 +1,19 @@
 format: sdh/review@1
 bundle: model
-round: 1
-at: "2026-12-15T07:51:19Z"
-tool_version: 0.3.0
+round: 2
+at: "2026-12-16T09:07:18Z"
+tool_version: 0.3.1
 files:
     - path: spec/contexts/engine/model.yaml
-      blob: b467cf71c1cf89b574a898c6f64bf191c8b2ab88
+      blob: 187752c9c225b2c51ac06891871d6092349da703
     - path: spec/contexts/environment/model.yaml
-      blob: 849f9964348b42f6efbcaf5021b45adf4a9b465b
+      blob: 43edf4776741bf6c1a0a3b86b5b406683424bfd1
     - path: spec/contexts/profile/model.yaml
-      blob: 7a673a892b92e990c5422f4c2b60d6cbb6ae84f2
+      blob: 96f84b0e2bdb7a53ef893e0bc127cfd87593186b
     - path: spec/contexts/update/model.yaml
-      blob: 3b6e4a1d9effc44ca151db86db92821250c4b3fc
+      blob: 769cc338f94f9c9f2578558fd801dbf098dcb5e7
     - path: spec/field.yaml
-      blob: 52a753cf613f1693e78341e71913bb2810ac04a3
+      blob: cab221ea7ed170c589e6e2d5e01c5f6636d090b7
     - path: spec/flows/FLOW-0001.yaml
       blob: e4e1b30c7de1a75c360881d21d77d3a82c125fde
     - path: spec/flows/FLOW-0002.yaml
@@ -23,7 +23,7 @@ files:
     - path: spec/flows/FLOW-0004.yaml
       blob: 02589f464863144d14aedd21f7c83a8782b2081d
     - path: spec/flows/FLOW-0005.yaml
-      blob: cb0be15e3bbd60d92475326b4990d2e61df071e1
+      blob: bc2348c6835be239a3ba5bf3032862c09633d599
     - path: spec/flows/FLOW-0006.yaml
       blob: 684bc0f8b8d2e6e568d23bf2f8fe8c3d93a87fef
     - path: spec/flows/FLOW-0007.yaml
@@ -34,42 +34,22 @@ files:
       blob: b8251a8b3eaf0af530d2066fb4bb4f7812bff548
     - path: spec/flows/FLOW-0010.yaml
       blob: ca52a2a59975c0c044b824de4022962b6ef2cc7e
+    - path: spec/flows/FLOW-0011.yaml
+      blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
+    - path: spec/polestars.yaml
+      blob: e4ceccddb72924ff0d55f4a4e4f24e97d8497c2c
     - path: spec/strategic/context-map.yaml
-      blob: 7326d26bb173279fe9f8a1c2ed4d2310543129f1
+      blob: 3dbef60aa426c20599646909cf0972ac603a9fde
     - path: spec/strategic/glossary.yaml
-      blob: 2ca6c76ca01bd09b0d4d98510d9cbc399e4790f7
+      blob: d2776d43c5d8a3823970e9c01ba68189bcdcf562
 reviews:
     - reviewer: spec-reviewer
-      findings: []
+      findings:
+          - summary: 「大きい番号」を、文字の順でなく、メジャー・マイナー・修正版の順に数で比べることがはっきりしない
+            at: spec/field.yaml
+            resolution: declined
+            reason: 版の大小は本体の更新の版の比べ方（update の INV-0403。数で比べる）で決まり、同じ項目のすぐ前の文で INV-0403 を参照している。書き足すと同じ規則を二か所に持つことになる
     - reviewer: domain-reviewer
-      findings:
-          - summary: 隔離環境とエンジン、プロファイルとエンジンの間に両方向の関係があり、上流を一つにまとめたほうがよい
-            at: spec/strategic/context-map.yaml
-            resolution: declined
-            reason: 型を持つ側を上流にする方針（作成の要求・ビルドの要求は隔離環境・プロファイルの言葉、エンジンの性質・読み戻した状態はエンジンの言葉）で、エンジンごとの違いをエンジンに閉じるため。理由は context-map のコメントに書いた
-          - summary: プロファイルのイメージ（ProfileImage）を、区切りをまたいで運ぶ値オブジェクトにしたほうがよい
-            at: spec/strategic/context-map.yaml
-            resolution: declined
-            reason: イメージはプロファイル名で特定し、名前の規則は profile の INV-0109 にある。運ぶのは内容のハッシュ・プロファイルが決める既定・ベースイメージで足りる
-          - summary: 入口が版の表示・self-update の振り分け・古い実行ファイルの片付けも本体の更新に頼ることを、REL-0004 のコメントに書いたほうがよい
-            at: spec/strategic/context-map.yaml
-            resolution: declined
-            reason: 入口はサブコマンドを本体の更新の表示層に任せるだけで、区切りをまたぐ値は運ばない（POL-0016 に、版の値を入口は受け取らないと書いた）。関係の向き（update が上流）は今の REL-0004 で合っている
+      findings: []
     - reviewer: flow-reviewer
-      findings:
-          - summary: FLOW-0007 の E2E-0021 に、ビルドの側（プロファイルからエンジンへ、REL-0002）の段が無い
-            at: spec/flows/FLOW-0007.yaml
-            resolution: declined
-            reason: 流れの段は一本道で、前の段の区切りが上流の関係しか通れない。ビルドの側はプロファイルからエンジンへの一つの関係（REL-0002。carries に WindowsBase）で、FLOW-0007 のコメントに書いた
-          - summary: POL-0016 で、Windows で常駐のコンテナに入ったときの子のプロセスの終了コードが engine から environment へ戻るのに、REL-0005 に書かれていない
-            at: spec/contexts/environment/model.yaml
-            resolution: declined
-            reason: 終了コードはプロセスの終わり方で、業務の値ではない。engine の POL-0316 に、子の終了コードで koya を終えると書いてあり、POL-0016 はそれを参照している
-          - summary: POL-0016 で、--verbose の指定が environment から engine へ渡るのに、REL-0001 に書かれていない
-            at: spec/contexts/environment/model.yaml
-            resolution: declined
-            reason: プロセス全体のスイッチで、業務の値ではない。POL-0016 に engine の POL-0311 を参照して書いた
-          - summary: FLOW-0005 の carries を、配布物と checksums.txt の組（Release）にしたほうがよい
-            at: spec/flows/FLOW-0005.yaml
-            resolution: declined
-            reason: 流れが運べるのは値オブジェクトで、Release は集約なので carries に書けない（SPEC-ID）。checksums.txt を含むことは、FLOW-0005 の通しの約束と update の model に書いた
+      findings: []

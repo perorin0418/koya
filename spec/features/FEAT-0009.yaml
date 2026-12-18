@@ -1,6 +1,7 @@
 format: sdh/feature@1
 id: FEAT-0009
 title: DooD（koya run --dood。ホストのエンジンをコンテナの中から使う）
+purpose: 隔離環境の中からコンテナを使う開発（イメージのビルドやテスト）をできるようにする（人が決めた：2026-12-18）
 requirements:
   - id: REQ-0009-01
     ears: >-
@@ -55,6 +56,7 @@ requirements:
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Linux 以外（Docker Desktop・Rancher Desktop など）と Linux の Docker Desktop では、デーモンは VM の中にあり、/var/run/docker.sock を指定すると VM の中のソケットがマウントされる。
       tcp:// などのリモートのデーモンは使えない
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。既定の koya run が隔離環境に渡すのは作業ディレクトリだけで、ホストのエンジン・デバイスに届くのは、利用者が --dood・--gpu（設定の gpu を含む）を付けたときだけだから。
     touches:
       context: engine
       elements: [POL-0307]
@@ -72,6 +74,7 @@ requirements:
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ソケットはエンジンが動くマシン（VM のこともある）にあるので、ホストで stat せず、コンテナにマウントして所有グループを調べる。
       rootless の podman では、ソケットの所有者がホストのユーザー自身（--userns=keep-id で同じ UID）なので補助グループは要らない
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。既定の koya run が隔離環境に渡すのは作業ディレクトリだけで、ホストのエンジン・デバイスに届くのは、利用者が --dood・--gpu（設定の gpu を含む）を付けたときだけだから。
     touches:
       context: engine
       elements: [POL-0307, POL-0301]
@@ -88,6 +91,7 @@ requirements:
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。podman のソケットは docker 互換の API も話すので、DOCKER_HOST も向けておく（docker の CLI でも使える）。
       SELinux が有効かどうかは判定せず、常にラベルによる隔離を外す
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。既定の koya run が隔離環境に渡すのは作業ディレクトリだけで、ホストのエンジン・デバイスに届くのは、利用者が --dood・--gpu（設定の gpu を含む）を付けたときだけだから。
     touches:
       context: engine
       elements: [POL-0307, POL-0303]
@@ -151,6 +155,7 @@ requirements:
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。nerdctl はクライアントの側でも OCI のフック・CNI・スナップショットの一時マウント・/run/containerd/fifo の FIFO を使うので、エンジンが動くマシンと同じパスで渡す。
       スナップショットをクライアントの側でマウントするので特権で動かす（ソケットに触れる時点でホストの root と同じことができる）。
       Windows の nerdctl（Rancher Desktop）は / で始まるパスを C:\ のパスとみなすので、// にして VM のパスとして渡す
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。既定の koya run が隔離環境に渡すのは作業ディレクトリだけで、ホストのエンジン・デバイスに届くのは、利用者が --dood・--gpu（設定の gpu を含む）を付けたときだけだから。
     touches:
       context: engine
       elements: [POL-0308]
@@ -474,3 +479,15 @@ acceptance:
     then: >-
       標準エラーに「koya: containerd のプラグインの情報を調べられません: nerdctl info: no plugins」と出て、終了コードは 1 である。
       偽の nerdctl に create --net none --entrypoint true localhost/koya/base:latest も作成の run も渡されない
+
+  - id: AC-0009-23
+    requirement: REQ-0009-06
+    given: >-
+      (a) AC-0009-08 と同じ偽の docker（所有グループを調べる run に「988」を返す）。
+      (b) AC-0009-10 と同じ rootful の偽の podman（所有グループを調べる run に「0」を返す）
+    when: >-
+      それぞれで koya run --dood --no-gpu base -- true を実行する
+    then: >-
+      作成の run の引数のうち、イメージの名前のすぐ左が、ちょうど次の並びである（ソケットの -v に :z などは付かない）。
+      (a) -v /run/user/1000/docker.sock:/var/run/docker.sock -e DOCKER_HOST=unix:///var/run/docker.sock --group-add 988 --security-opt label=disable（CONTAINER_HOST は無い）。
+      (b) -v /run/user/1000/podman/podman.sock:/run/podman/podman.sock -e DOCKER_HOST=unix:///run/podman/podman.sock -e CONTAINER_HOST=unix:///run/podman/podman.sock --group-add 0 --security-opt label=disable

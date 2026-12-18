@@ -1,0 +1,21 @@
+format: sdh/flow@1
+id: FLOW-0011
+title: イメージに目印を記録し、一覧で koya のイメージを見分ける
+carries: Labels
+steps:
+  - context: profile
+    produces: BuildSpec          # ビルドの要求に目印（koya.managed=true・koya.profile=<名前>・koya.hash）を入れる（profile の INV-0109）
+  - context: engine
+    via: REL-0002                # ビルドのときに、目印を --label <キー>=<値> でイメージに記録する（engine の POL-0309）
+  - context: profile
+    via: REL-0006                # イメージの一覧を差し出し（Windows コンテナ用のデーモンでなければ目印 koya.managed=true で絞る。Windows コンテナ用のデーモンの ls・prune は絞らず、rm -a の一覧は常に絞る）、プロファイルが koya image ls・koya image prune・koya image rm -a で使う（engine の POL-0309。profile の POL-0104・POL-0105）
+end_to_end:
+  - id: E2E-0027
+    statement: >-
+      イメージの目印のキーと値は旧版と同じにする：koya.managed=true、koya.profile=<プロファイル>、koya.hash=<内容のハッシュ>。
+      そのため、旧版でビルドしたイメージも、koya image ls・koya image prune・koya image rm -a の対象になる。
+      一覧の絞り込みは engine の POL-0309 で決める：koya image ls と koya image prune は、Windows コンテナ用のデーモンでなければ --filter label=koya.managed=true で絞り、Windows コンテナ用のデーモンでは絞らない。
+      koya image rm -a で消すプロファイルを集める一覧は、常に --filter label=koya.managed=true で絞る。絞り込みは、目印の値と文字列としてちょうど同じかで、エンジンが行う
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。目印を変えると、koya を新しくしたときに、旧版でビルドしたイメージが koya image ls・prune・rm -a で見えなくなり、消せなくなるため

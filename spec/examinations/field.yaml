@@ -2,8 +2,10 @@ format: sdh/signoff@1
 kind: examination
 bundle: field
 by: 16815485+perorin0418@users.noreply.github.com
-at: "2026-12-13T15:24:46Z"
-tool_version: 0.1.8
+at: "2026-12-18T04:24:54Z"
+tool_version: 0.4.0
 files:
     - path: spec/field.yaml
-      blob: 52a753cf613f1693e78341e71913bb2810ac04a3
+      blob: cab221ea7ed170c589e6e2d5e01c5f6636d090b7
+round: 3
+epoch: 0

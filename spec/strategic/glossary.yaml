@@ -159,7 +159,7 @@ terms:
     code_name: StaleImage
     meanings:
       - context: profile
-        definition: ビルドし直して名前が無くなった koya のイメージ。koya image prune で消す。古いコンテナ（作成時の内容のハッシュが今と違うコンテナ）とは違い、名前の無くなったイメージそのものを指す
+        definition: ビルドし直して名前が無くなったイメージ。koya image prune で消す。Windows コンテナ用のデーモンでなければ目印 koya.managed=true の付いた koya のイメージに限り、Windows コンテナ用のデーモンでは目印で絞らず、koya のもの以外も含めて名前の無いイメージすべてを指す（engine の POL-0309）。古いコンテナ（作成時の内容のハッシュが今と違うコンテナ）とは違い、名前の無くなったイメージそのものを指す
   - term: ビルドの要求
     code_name: BuildSpec
     meanings:

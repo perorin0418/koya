@@ -2,15 +2,15 @@ format: sdh/signoff@1
 kind: examination
 bundle: feature
 by: 16815485+perorin0418@users.noreply.github.com
-at: "2026-12-16T04:44:03Z"
-tool_version: 0.3.0
+at: "2026-12-18T04:28:16Z"
+tool_version: 0.4.0
 files:
     - path: spec/contexts/engine/model.yaml
       blob: 187752c9c225b2c51ac06891871d6092349da703
     - path: spec/contexts/environment/model.yaml
-      blob: 849f9964348b42f6efbcaf5021b45adf4a9b465b
+      blob: 43edf4776741bf6c1a0a3b86b5b406683424bfd1
     - path: spec/contexts/profile/model.yaml
-      blob: e9cb1da93da12dc489138980985e8c0982341832
+      blob: 96f84b0e2bdb7a53ef893e0bc127cfd87593186b
     - path: spec/contexts/update/model.yaml
       blob: 769cc338f94f9c9f2578558fd801dbf098dcb5e7
     - path: spec/features/FEAT-0001.yaml
@@ -57,4 +57,3 @@ files:
       blob: ca52a2a59975c0c044b824de4022962b6ef2cc7e
 round: 1
 epoch: 0
-via: verify
