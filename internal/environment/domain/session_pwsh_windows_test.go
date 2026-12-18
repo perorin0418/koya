@@ -129,10 +129,10 @@ func TestAC_0006_34_WindowsSessionScriptRuns(t *testing.T) {
 		dir := filepath.Dir(conf)
 		_, dirErr := os.Stat(dir)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Skip("C:\\ProgramData\\koya を作れない: " + err.Error())
+			t.Fatal("C:\\ProgramData\\koya を作れない: " + err.Error())
 		}
 		if err := os.WriteFile(conf, []byte("# test\n"), 0o644); err != nil {
-			t.Skip("tmux.conf を置けない: " + err.Error())
+			t.Fatal("tmux.conf を置けない: " + err.Error())
 		}
 		t.Cleanup(func() {
 			os.Remove(conf)
