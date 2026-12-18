@@ -122,7 +122,7 @@ func TestAC_0006_34_WindowsSessionScriptRuns(t *testing.T) {
 	})
 	t.Run("c_no_psmux", func(t *testing.T) {
 		r := runSession(t, pwsh, sys, "a'b", []string{"cmd.exe"})
-		eq(t, r.stderr, "koya: このコンテナには psmux がないため、セッション機能を使えません（koya rm -f --win で作り直すか、プロファイルを localhost/koya/base から作ってください）\n")
+		eq(t, r.stderr, "koya: このコンテナには psmux がないため、セッション機能を使えません（koya rm -f --win で作り直すか、プロファイルを localhost/koya/base から作ってください）\r\n") // Windows の改行は CRLF（[Console]::Error.WriteLine）
 		eq(t, r.code, 127)
 	})
 	t.Run("d_conf", func(t *testing.T) {
