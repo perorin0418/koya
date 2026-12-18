@@ -1,6 +1,6 @@
 format: sdh/explain@1
 bundle: verify
-fingerprint: 3b72329349de4abe
+fingerprint: 71ccdaf89b66f4da
 voices:
   z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
   m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
