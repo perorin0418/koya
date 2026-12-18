@@ -6,6 +6,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,15 +31,18 @@ func TestAC_0001_02_StripVerbose(t *testing.T) {
 	c.fake("podman")
 	c.built("podman", "base")
 	r := c.run("--verbose", "profiles", "--verbose")
+	r.log(t)
 	if r.code != 0 || !strings.Contains(r.stderr, "koya: [詳細] ") || !strings.HasPrefix(r.stdout, "NAME") {
 		t.Errorf("profiles: %+v", r)
 	}
 	c.clearCalls("podman")
 	r = c.run("run", "--verbose", "base", "--", "echo", "--verbose")
+	r.log(t)
 	if !strings.Contains(r.stderr, "koya: [詳細] ") {
 		t.Errorf("run: 詳細ログが出ません: %+v", r)
 	}
 	calls := c.calls("podman")
+	logCalls(t, "podman", calls)
 	last := calls[len(calls)-1]
 	if got := strings.Join(last[len(last)-2:], " "); last[0] != "exec" || got != "echo --verbose" {
 		t.Errorf("コンテナの中のコマンド %q", last)
@@ -50,7 +54,9 @@ func TestAC_0001_03_VerboseEnv(t *testing.T) {
 	c := newCLI(t)
 	c.fake("podman")
 	c.env["KOYA_VERBOSE"] = "0"
-	if r := c.run("profiles"); !matchLine(r.stderr, `^koya: \[詳細\] 実行: `) {
+	r := c.run("profiles")
+	t.Logf("実際: 標準エラー=%q", r.stderr)
+	if !matchLine(r.stderr, `^koya: \[詳細\] 実行: `) {
 		t.Errorf("詳細ログが出ません: %q", r.stderr)
 	}
 }
@@ -116,6 +122,7 @@ func TestAC_0001_12_ExitCodes(t *testing.T) {
 	c.fake("podman", rule{`exec*" false"`, "exit 3"})
 	c.built("podman", "base")
 	r := c.run("run", "--rm", "--no-gpu", "base", "--", "false")
+	r.log(t)
 	if r.code != 3 || matchLine(r.stderr, `^koya: `) {
 		t.Errorf("koya run --rm: %+v", r)
 	}
@@ -157,12 +164,15 @@ func TestAC_0001_15_Interspersed(t *testing.T) {
 	for _, args := range [][]string{{"rm", "web", "-f"}, {"rm", "-f", "web"}} {
 		c.clearCalls("podman")
 		r := c.run(args...)
+		r.log(t)
+		logCalls(t, "podman", c.calls("podman"))
 		if r.code != 0 || hasCall(c.calls("podman"), "rm", "-f", name) < 0 {
 			t.Errorf("%v: %+v %q", args, r, lines(c.calls("podman")))
 		}
 	}
 	c.clearCalls("podman")
 	c.run("rm", "--", "-f", "web").expectErr(t, "koya: このディレクトリに -f のコンテナはありません\n")
+	logCalls(t, "podman", c.calls("podman"))
 	if hasCall(c.calls("podman"), "rm") >= 0 {
 		t.Errorf("rm を出しました: %q", lines(c.calls("podman")))
 	}
@@ -177,6 +187,7 @@ func TestAC_0001_17_VerboseExec(t *testing.T) {
 	c.built("podman", "base")
 	c.env["KOYA_VERBOSE"] = "1"
 	r := c.run("run", "--no-gpu", "base")
+	r.log(t)
 	ls := strings.Split(strings.TrimRight(r.stderr, "\n"), "\n")
 	last := ls[len(ls)-1]
 	if !strings.HasPrefix(last, "koya: [詳細] 実行（ここからはコンテナの中）: podman exec ") {
@@ -188,6 +199,7 @@ func TestAC_0001_17_VerboseExec(t *testing.T) {
 	c2.built("podman", "base")
 	c2.env["KOYA_VERBOSE"] = "1"
 	r = c2.run("run", "--rm", "--no-gpu", "base", "--", "true")
+	r.log(t)
 	ls = strings.Split(r.stderr, "\n")
 	found := false
 	for i, l := range ls {
@@ -207,7 +219,9 @@ func TestAC_0001_17_VerboseExec(t *testing.T) {
 func TestAC_0001_18_NoVerboseCLI(t *testing.T) {
 	c := newCLI(t)
 	c.fake("podman")
-	if r := c.run("profiles"); r.code != 0 || strings.Contains(r.stderr, "[詳細]") {
+	r := c.run("profiles")
+	r.log(t)
+	if r.code != 0 || strings.Contains(r.stderr, "[詳細]") {
 		t.Errorf("%+v", r)
 	}
 }
@@ -224,7 +238,10 @@ func TestAC_0001_22_WinAndLinux(t *testing.T) {
 func TestAC_0001_23_DefaultLinux(t *testing.T) {
 	c := newCLI(t)
 	c.fake("podman")
-	if r := c.run("ls"); r.code != 0 || hasCall(c.calls("podman"), "ps") < 0 {
+	r := c.run("ls")
+	r.log(t)
+	logCalls(t, "podman", c.calls("podman"))
+	if r.code != 0 || hasCall(c.calls("podman"), "ps") < 0 {
 		t.Errorf("%+v %q", r, lines(c.calls("podman")))
 	}
 }
@@ -234,9 +251,12 @@ func TestAC_0001_24_DetectOrder(t *testing.T) {
 	c := newCLI(t)
 	c.fake("docker")
 	c.fake("nerdctl")
-	if r := c.run("ls"); r.code != 0 {
+	r := c.run("ls")
+	r.log(t)
+	if r.code != 0 {
 		t.Errorf("%+v", r)
 	}
+	logCalls(t, "docker", c.calls("docker"))
 	if len(c.calls("docker")) == 0 {
 		t.Error("docker に出していません")
 	}
@@ -266,10 +286,12 @@ func TestAC_0001_29_RuntimePath(t *testing.T) {
 	c.env["KOYA_RUNTIME"] = bin
 	c.env["KOYA_VERBOSE"] = "1"
 	r := c.run("ls")
+	t.Logf("実際: 標準エラー=%q", r.stderr)
 	info := "koya: [詳細] 実行: podman-remote info --format {{.Host.Security.Rootless}}"
 	if strings.Count(r.stderr, info+"\n") != 1 || strings.Index(r.stderr, info) > strings.Index(r.stderr, "実行: podman-remote ps") {
 		t.Errorf("%q", r.stderr)
 	}
+	logCalls(t, "podman-remote", readCalls(t, bin))
 	if len(readCalls(t, bin)) < 2 {
 		t.Errorf("podman-remote に出していません")
 	}
@@ -328,11 +350,15 @@ func TestAC_0001_35_WinLog(t *testing.T) {
 	c := newCLI(t)
 	log := c.write("log", "")
 	c.run("win", "foo", "--log", log).expect(t, 1, "", "")
+	lb, _ := os.ReadFile(log)
+	t.Logf("実際: ログのファイル=%q", lb)
 	if b, _ := os.ReadFile(log); string(b) != "koya: koya win foo というコマンドはありません（koya help win）\n" {
 		t.Errorf("ログ %q", b)
 	}
 	none := filepath.Join(c.root, "none")
 	c.run("win", "foo", "--log", none).expectErr(t, "koya: open "+none+": no such file or directory\n")
+	_, statErr := os.Stat(none)
+	t.Logf("実際: ログのファイルを作ったか=%q", fmt.Sprint(statErr == nil))
 	if _, err := os.Stat(none); err == nil {
 		t.Error("ログのファイルを作りました")
 	}
@@ -380,6 +406,8 @@ func TestAC_0001_36_VerboseNotInLog(t *testing.T) {
 		finish(err)
 	})
 	b, _ := os.ReadFile(log)
+	t.Logf("実際: ログのファイル=%q", b)
+	t.Logf("実際: 起動したときの標準エラー=%q", term.String())
 	if strings.Contains(string(b), "[詳細]") || !strings.Contains(term.String(), "koya: [詳細] 実行: podman ps -a\n") {
 		t.Errorf("ログ %q・起動したときの標準エラー %q", b, term.String())
 	}
@@ -404,6 +432,8 @@ func TestAC_0001_41_RunOutputInLog(t *testing.T) {
 		finish(e.Run("build", "."))
 	})
 	b, _ := os.ReadFile(log)
+	t.Logf("実際: ログのファイル=%q", b)
+	t.Logf("実際: 起動したときの標準エラー=%q", term)
 	if string(b) != "out\nerr\nkoya: podman build に失敗しました: exit status 1\n" || term != "" {
 		t.Errorf("ログ %q・起動したときの標準エラー %q", b, term)
 	}
@@ -417,11 +447,14 @@ func TestAC_0001_37_OneshotStartFailure(t *testing.T) {
 	var code int
 	out := captureStderr(t, func() {
 		err := e.Command("exec", "x", "true").Run()
+		t.Logf("実際: 起動のエラー=%q", fmt.Sprintf("%T: %v", err, err))
 		if _, ok := err.(*exec.ExitError); ok {
 			t.Fatal("起動できたことになっています")
 		}
 		code = exitCode(err)
 	})
+	t.Logf("実際: 終了コード=%d", code)
+	t.Logf("実際: 標準エラー=%q", out)
 	if code != 1 || out != "koya: fork/exec "+bin+": no such file or directory\n" {
 		t.Errorf("終了コード %d・標準エラー %q", code, out)
 	}
@@ -443,6 +476,7 @@ func TestAC_0002_04_CommandsWithoutConfig(t *testing.T) {
 	cfg := c.write("cfg/koya/config", "foo\n")
 	for _, args := range [][]string{{"ls"}, {"profiles"}, {"version"}, {}, {"--help"}, {"foo"}} {
 		r := c.run(args...)
+		r.log(t)
 		if strings.Contains(r.stderr, cfg) {
 			t.Errorf("%v: 設定ファイルの誤り %q", args, r.stderr)
 		}

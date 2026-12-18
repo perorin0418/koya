@@ -47,6 +47,7 @@ func TestAC_0007_02_LsAtHome(t *testing.T) {
 	if err := h.svc.List(ListOptions{}); err != nil {
 		t.Fatal(err)
 	}
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if !h.fe.has(h.psHere()) {
 		t.Fatal(h.fe.joined())
 	}
@@ -80,6 +81,7 @@ func TestAC_0007_07_LsTable(t *testing.T) {
 	if err := h.svc.List(ListOptions{}); err != nil {
 		t.Fatal(err)
 	}
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if len(h.fe.find("exec")) != 1 {
 		t.Fatal(h.fe.joined())
 	}
@@ -114,6 +116,7 @@ func TestAC_0007_12_RmAtHome(t *testing.T) {
 	if err := h.svc.Remove(TargetOptions{}); err != nil {
 		t.Fatal(err)
 	}
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if !h.fe.has(h.psHere()) || !h.fe.has("rm -f koya-web-h-aaaaaaaa") {
 		t.Fatal(h.fe.joined())
 	}
@@ -124,6 +127,7 @@ func TestAC_0007_13_NoContainersHere(t *testing.T) {
 	h := newHarness(t)
 	expectErr(t, h.svc.Stop(TargetOptions{}), "このディレクトリのコンテナはありません")
 	expectErr(t, h.svc.Remove(TargetOptions{Force: true}), "このディレクトリのコンテナはありません")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("stop") || h.fe.has("rm") {
 		t.Fatal(h.fe.joined())
 	}
@@ -133,16 +137,19 @@ func TestAC_0007_14_StopProfiles(t *testing.T) {
 	h := newHarness(t)
 	h.containers(row("koya-web-w-11111111", "web", h.wd, "running"), row("koya-web-w-11111111-tmp4242", "web", h.wd, "running"))
 	expectErr(t, h.svc.Stop(TargetOptions{Profiles: []string{"web", "db"}}), "このディレクトリに db のコンテナはありません")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("stop") {
 		t.Fatal(h.fe.joined())
 	}
 	if err := h.svc.Stop(TargetOptions{Profiles: []string{"web"}}); err != nil {
 		t.Fatal(err)
 	}
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if len(h.fe.find("stop", "-t", "2")) != 2 {
 		t.Fatal(h.fe.joined())
 	}
 	got := strings.Split(strings.TrimSpace(h.stderr.String()), "\n")
+	logActual(t, "標準エラー", h.stderr.String())
 	if len(got) != 2 || !strings.Contains(h.stderr.String(), "停止しました: web (koya-web-w-11111111)\n") || !strings.Contains(h.stderr.String(), "停止しました: web (koya-web-w-11111111-tmp4242)\n") {
 		t.Fatal(h.stderr.String())
 	}
@@ -163,6 +170,7 @@ func TestAC_0007_15_RmTwice(t *testing.T) {
 	})
 	expectErr(t, h.svc.Remove(TargetOptions{Profiles: []string{"web", "web"}}), "podman rm: no such container")
 	eqv(t, h.stderr.String(), "削除しました: web (koya-web-w-11111111)\n")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if len(h.fe.find("rm", "-f", "koya-web-w-11111111")) != 2 {
 		t.Fatal(h.fe.joined())
 	}
@@ -173,6 +181,8 @@ func TestAC_0007_16_StopStopsAtFailure(t *testing.T) {
 	h.containers(row("koya-a-w-1", "a", h.wd, "exited"), row("koya-b-w-1", "b", h.wd, "running"), row("koya-c-w-1", "c", h.wd, "running"))
 	h.onPrefix("stop -t 2 koya-b-w-1", reply{stderr: "timeout", code: 1})
 	expectErr(t, h.svc.Stop(TargetOptions{}), "podman stop: timeout")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	logActual(t, "標準エラー", h.stderr.String())
 	if h.fe.has("stop -t 2 koya-a-w-1") || h.fe.has("stop -t 2 koya-c-w-1") || h.stderr.String() != "" {
 		t.Fatal(h.fe.joined(), h.stderr.String())
 	}
@@ -184,6 +194,9 @@ func TestAC_0007_17_StopNothingRunning(t *testing.T) {
 	if err := h.svc.Stop(TargetOptions{}); err != nil {
 		t.Fatal(err)
 	}
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	logActual(t, "標準出力", h.stdout.String())
+	logActual(t, "標準エラー", h.stderr.String())
 	if h.fe.has("stop") || h.stdout.String() != "" || h.stderr.String() != "" {
 		t.Fatal(h.fe.joined())
 	}
@@ -194,6 +207,7 @@ func TestAC_0007_20_RmRefusesRunning(t *testing.T) {
 	h.containers(row("koya-a-w-1", "a", h.wd, "running"), row("koya-b-w-1", "b", h.wd, "exited"), row("koya-c-w-1", "c", h.wd, "running"))
 	expectErr(t, h.svc.Remove(TargetOptions{}), "起動中のコンテナがあります: a, c（koya stop で止めるか、-f を付けてください）")
 	expectErr(t, h.svc.Remove(TargetOptions{Profiles: []string{"a", "a"}}), "起動中のコンテナがあります: a, a（koya stop で止めるか、-f を付けてください）")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("rm") {
 		t.Fatal(h.fe.joined())
 	}
@@ -216,6 +230,8 @@ func TestAC_0007_21_RmForceRemovesVolumes(t *testing.T) {
 		"volume rm -f koya-a-w-1-unc-1", "rm -f koya-b-w-1", "volume ls -q --filter name=koya-b-w-1-unc"})
 	eqv(t, h.stderr.String(), "削除しました: a (koya-a-w-1)\n削除しました: b (koya-b-w-1)\n")
 	for _, p := range []string{home, cache} {
+		_, statErr := os.Stat(p)
+		logActual(t, "ディレクトリの stat のエラー（"+p+"）", statErr)
 		if _, err := os.Stat(p); err != nil {
 			t.Fatal(err)
 		}
@@ -228,6 +244,8 @@ func TestAC_0007_22_VolumeRmFailureStops(t *testing.T) {
 	h.onPrefix("volume ls -q --filter name=koya-a-w-1-unc", reply{out: "koya-a-w-1-unc\n"})
 	h.onPrefix("volume rm -f koya-a-w-1-unc", reply{stderr: "volume in use", code: 1})
 	expectErr(t, h.svc.Remove(TargetOptions{}), "ボリューム koya-a-w-1-unc を消せません: podman volume: volume in use")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	logActual(t, "標準エラー", h.stderr.String())
 	if h.fe.has("rm -f koya-b-w-1") || h.stderr.String() != "" {
 		t.Fatal(h.fe.joined())
 	}
@@ -264,6 +282,7 @@ func TestAC_0007_24_StopTwiceWithoutReinspect(t *testing.T) {
 	if err := h.svc.Stop(TargetOptions{Profiles: []string{"web", "web"}}); err != nil {
 		t.Fatal(err)
 	}
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if len(h.fe.find("container", "inspect")) != 1 || len(h.fe.find("stop", "-t", "2", "koya-web-w-11111111")) != 2 {
 		t.Fatal(h.fe.joined())
 	}
@@ -274,12 +293,14 @@ func TestAC_0007_25_LsGetwdFailure(t *testing.T) {
 	h := newHarness(t)
 	h.svc.Getwd = func() (string, error) { return "", errors.New("getwd: no such file or directory") }
 	expectErr(t, h.svc.List(ListOptions{}), "getwd: no such file or directory")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("ps") {
 		t.Fatal(h.fe.joined())
 	}
 	if err := h.svc.List(ListOptions{All: true}); err != nil {
 		t.Fatal(err)
 	}
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if !h.fe.has("ps -a -q --filter label=koya.managed=true") {
 		t.Fatal(h.fe.joined())
 	}
@@ -291,6 +312,7 @@ func TestAC_0007_26_StopRmGetwdFailure(t *testing.T) {
 	h.svc.Getwd = func() (string, error) { return "", errors.New("getwd: no such file or directory") }
 	expectErr(t, h.svc.Stop(TargetOptions{}), "getwd: no such file or directory")
 	expectErr(t, h.svc.Remove(TargetOptions{Force: true, Profiles: []string{"web"}}), "getwd: no such file or directory")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("ps") || h.fe.has("stop") || h.fe.has("rm") {
 		t.Fatal(h.fe.joined())
 	}
@@ -312,6 +334,7 @@ func TestAC_0007_29_StopAtHome(t *testing.T) {
 	if err := h.svc.Stop(TargetOptions{}); err != nil {
 		t.Fatal(err)
 	}
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if !h.fe.has(h.psHere()) || !h.fe.has("stop -t 2 koya-web-h-aaaaaaaa") {
 		t.Fatal(h.fe.joined())
 	}
@@ -323,6 +346,7 @@ func TestAC_0007_30_FirstMissingProfile(t *testing.T) {
 	h.containers(row("koya-web-w-11111111", "web", h.wd, "exited"))
 	expectErr(t, h.svc.Remove(TargetOptions{Profiles: []string{"db1", "web", "db2"}}), "このディレクトリに db1 のコンテナはありません")
 	expectErr(t, h.svc.Stop(TargetOptions{Profiles: []string{"db2", "db1"}}), "このディレクトリに db2 のコンテナはありません")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("rm") || h.fe.has("stop") {
 		t.Fatal(h.fe.joined())
 	}
@@ -333,6 +357,8 @@ func TestAC_0007_32_RmForceStopsAtRmFailure(t *testing.T) {
 	h.containers(row("koya-a-w-1", "a", h.wd, "running"), row("koya-b-w-1", "b", h.wd, "exited"))
 	h.onPrefix("rm -f koya-a-w-1", reply{stderr: "device busy", code: 1})
 	expectErr(t, h.svc.Remove(TargetOptions{Force: true}), "podman rm: device busy")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	logActual(t, "標準エラー", h.stderr.String())
 	if h.fe.has("volume") || h.fe.has("rm -f koya-b-w-1") || h.stderr.String() != "" {
 		t.Fatal(h.fe.joined())
 	}

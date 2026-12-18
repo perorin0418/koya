@@ -4,6 +4,7 @@ package application
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net"
@@ -331,8 +332,43 @@ func opts(profile string, cmd ...string) RunOptions {
 	return o
 }
 
+// logActual は、判定に使う実際の値を「実際: <項目>=<値>」の行で出す（sdh が受領証に合格の根拠として残す）。
+// 文字列は %q、それ以外は %#v で書く。長いときは、長さ・SHA-256・先頭だけにする。
+func logActual(t *testing.T, label string, v any) {
+	t.Helper()
+	t.Logf("実際: %s=%s", label, actualText(v))
+}
+
+func actualText(v any) string {
+	var s string
+	switch x := v.(type) {
+	case string:
+		s = fmt.Sprintf("%q", x)
+	case error:
+		if x == nil {
+			s = "<nil>"
+		} else {
+			s = fmt.Sprintf("%q", x.Error())
+		}
+	case []string:
+		s = fmt.Sprintf("%q", x)
+	default:
+		s = fmt.Sprintf("%#v", v)
+	}
+	if len(s) <= 600 {
+		return s
+	}
+	sum := sha256.Sum256([]byte(s))
+	head := []rune(s)
+	if len(head) > 200 {
+		head = head[:200]
+	}
+	return fmt.Sprintf("（長さ %d バイト、sha256 %x、先頭 %s…）", len(s), sum[:8], string(head))
+}
+
 func expectErr(t *testing.T, err error, want string) {
 	t.Helper()
+	logActual(t, "エラー", err)
 	if err == nil {
 		t.Fatalf("エラーにならない（期待: %q）", want)
 	}

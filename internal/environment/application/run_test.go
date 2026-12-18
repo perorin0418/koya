@@ -24,6 +24,7 @@ func eqs(t *testing.T, got, want []string) {
 }
 func eqv(t *testing.T, got, want string) {
 	t.Helper()
+	t.Logf("実際: %s", actualText(got))
 	if got != want {
 		t.Fatalf("\n got:\n%s\n want:\n%s", got, want)
 	}
@@ -41,6 +42,7 @@ func TestAC_0004_02_TwoProfiles(t *testing.T) {
 	o.Profiles = []string{"base", "web"}
 	o.ReadOnly = true
 	expectErr(t, h.run(o), "プロファイルは1つだけ指定できます（コマンドは -- の後ろに書きます）: base web")
+	logActual(t, "エンジンの呼び出しの数", len(h.fe.calls))
 	if len(h.fe.calls) != 0 {
 		t.Fatal(h.fe.joined())
 	}
@@ -51,6 +53,7 @@ func TestAC_0004_04_ReadOnlyFalse(t *testing.T) {
 	h := newHarness(t)
 	o := noPkg(noGPU(opts("base", "true")))
 	h.mustRun(o)
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if !contains(h.fe.runArgs(), "-v", h.wd+":"+h.wd+":z") {
 		t.Fatal(h.fe.runArgs())
 	}
@@ -75,6 +78,7 @@ func TestAC_0004_05_ConflictsBeforeWorkDir(t *testing.T) {
 		h := newHarness(t)
 		h.wd = "/"
 		expectErr(t, h.run(RunOptions{RunFlags: c.f}), c.want)
+		logActual(t, "エンジンの呼び出しの数", len(h.fe.calls))
 		if len(h.fe.calls) != 0 {
 			t.Fatal(h.fe.joined())
 		}
@@ -106,6 +110,8 @@ func TestAC_0004_08_SymlinkWorkDir(t *testing.T) {
 	h.wd = link
 	h.mustRun(noPkg(noGPU(opts("base", "true"))))
 	run := h.fe.runArgs()
+	logActual(t, "エンジンに渡した引数", run)
+	logActual(t, "コンテナ名", h.name("base"))
 	if !contains(run, "--label", "koya.workdir="+link) || !contains(run, "--name", h.name("base")) || !strings.Contains(h.name("base"), "-link-") {
 		t.Fatal(run)
 	}
@@ -120,6 +126,7 @@ func TestAC_0004_09_RootAndHome(t *testing.T) {
 	expectErr(t, h.run(RunOptions{}), homeErr)
 	h.env["HOME"] = h.home + "/"
 	expectErr(t, h.run(RunOptions{}), homeErr)
+	logActual(t, "エンジンの呼び出しの数", len(h.fe.calls))
 	if len(h.fe.calls) != 0 {
 		t.Fatal(h.fe.joined())
 	}
@@ -155,10 +162,12 @@ func TestAC_0004_11_TargetSelection(t *testing.T) {
 	o := opts("base")
 	o.Win, o.Linux = true, true
 	expectErr(t, h.run(o), "--win と --linux は同時に指定できません")
+	logActual(t, "エンジンの呼び出しの数", len(h.fe.calls))
 	if len(h.fe.calls) != 0 {
 		t.Fatal(h.fe.joined())
 	}
 	h.mustRun(opts("base", "true"))
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if h.fe.runArgs() == nil {
 		t.Fatal("run が出ない")
 	}
@@ -198,6 +207,7 @@ func TestAC_0004_13_DotKoyaWithoutNameGoesToParent(t *testing.T) {
 	os.WriteFile(filepath.Join(h.wd, ".koya"), []byte("#only\n\n"), 0o644)
 	os.WriteFile(filepath.Join(h.home, ".koya"), []byte("web\n"), 0o644)
 	h.mustRun(noGPU(opts("", "true")))
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if !contains(h.fe.runArgs(), "--label", "koya.profile=web") {
 		t.Fatal(h.fe.runArgs())
 	}
@@ -208,6 +218,7 @@ func TestAC_0004_14_RunOrder(t *testing.T) {
 	h.mustRun(noGPU(opts("base", "true")))
 	c := h.name("base")
 	calls := h.fe.calls
+	logActual(t, "エンジンの呼び出しの数", len(calls))
 	if len(calls) != 8 {
 		t.Fatalf("%d 個: %q", len(calls), h.fe.joined())
 	}
@@ -219,6 +230,7 @@ func TestAC_0004_14_RunOrder(t *testing.T) {
 	eqs(t, calls[5], []string{"exec", "-u", "0", c, "sh", "-c", domain.UserSetupScript, "koya-setup", "me", "1000", "1000", h.home})
 	eqs(t, calls[6], []string{"exec", "-u", "0", c, "sh", "-c", domain.DnfCacheScript, "koya-dnf-cache", "/etc/dnf/libdnf5.conf.d", "/var/cache/koya/dnf"})
 	eqs(t, calls[7], []string{"exec", "-i", "-w", h.wd, c, "true"})
+	logActual(t, "パッケージのキャッシュの置き場所を調べたエラー", statErr(filepath.Join(h.cache, "koya", "pkg-cache", "base")))
 	if _, err := os.Stat(filepath.Join(h.cache, "koya", "pkg-cache", "base")); err != nil {
 		t.Fatal(err)
 	}
@@ -228,6 +240,7 @@ func TestAC_0004_15_ConfigBeforeEngine(t *testing.T) {
 	h := newHarness(t)
 	h.config("gpu = maybe")
 	expectErr(t, h.run(opts("base", "true")), filepath.Join(h.cfgHome, "koya", "config")+":1: gpu は auto・on・off のどれかです")
+	logActual(t, "エンジンの呼び出しの数", len(h.fe.calls))
 	if len(h.fe.calls) != 0 {
 		t.Fatal(h.fe.joined())
 	}
@@ -237,6 +250,7 @@ func TestAC_0004_17_UserInRunAndSetup(t *testing.T) {
 	h := newHarness(t)
 	h.mustRun(noPkg(noGPU(opts("base", "true"))))
 	run := h.fe.runArgs()
+	logActual(t, "エンジンに渡した引数", run)
 	for _, seq := range [][]string{{"-e", "HOME=" + h.home}, {"-e", "USER=me"}, {"-e", "LOGNAME=me"}, {"--user", "1000:1000"}} {
 		if !contains(run, seq...) {
 			t.Fatal(seq, run)
@@ -251,6 +265,7 @@ func TestAC_0004_18_HomeLabel(t *testing.T) {
 	h.onPrefix(`image inspect --format {{index .Config.Labels "koya.home"}}`, reply{out: " true \n"})
 	h.mustRun(noPkg(noGPU(opts("base", "true"))))
 	mount := filepath.Join(h.data, "koya", "home", "base") + ":" + h.home + ":z"
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if !contains(h.fe.runArgs(), "-v", mount) {
 		t.Fatal(h.fe.runArgs())
 	}
@@ -258,6 +273,8 @@ func TestAC_0004_18_HomeLabel(t *testing.T) {
 	o := noPkg(noGPU(opts("base", "true")))
 	o.NoHome = true
 	h.mustRun(o)
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if !h.fe.has(`image inspect --format {{index .Config.Labels "koya.home"}}`) || contains(h.fe.runArgs(), "-v", mount) {
 		t.Fatal(h.fe.joined())
 	}
@@ -267,13 +284,18 @@ func TestAC_0004_19_HomeEnableSkipsLabel(t *testing.T) {
 	h := newHarness(t)
 	h.config("home.enable = python, all")
 	h.mustRun(noPkg(noGPU(opts("base", "true"))))
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has(`image inspect --format {{index .Config.Labels "koya.home"}}`) {
 		t.Fatal(h.fe.joined())
 	}
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if !contains(h.fe.runArgs(), "-v", filepath.Join(h.data, "koya", "home", "base")+":"+h.home+":z") {
 		t.Fatal(h.fe.runArgs())
 	}
 }
+
+// statErr は、パスを調べたときのエラー（あれば nil 以外）。
+func statErr(p string) error { _, err := os.Stat(p); return err }
 
 func mode(t *testing.T, p string) os.FileMode {
 	t.Helper()
@@ -290,6 +312,8 @@ func TestAC_0004_20_HomeScope(t *testing.T) {
 	o.Home, o.HomeScope = true, "project"
 	h.mustRun(o)
 	dir := filepath.Join(h.data, "koya", "home", h.name("base"))
+	logActual(t, "権限", mode(t, dir).String())
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if mode(t, dir) != 0o700 || !contains(h.fe.runArgs(), "--label", "koya.opts=home="+dir) {
 		t.Fatal(mode(t, dir), h.fe.runArgs())
 	}
@@ -297,6 +321,8 @@ func TestAC_0004_20_HomeScope(t *testing.T) {
 	o.HomeScope = ""
 	h.mustRun(o)
 	dir = filepath.Join(h.data, "koya", "home", "base")
+	logActual(t, "権限", mode(t, dir).String())
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if mode(t, dir) != 0o700 || !contains(h.fe.runArgs(), "--label", "koya.opts=home="+dir) {
 		t.Fatal(h.fe.runArgs())
 	}
@@ -311,6 +337,7 @@ func TestAC_0004_21_HomeRootErrors(t *testing.T) {
 	h = newHarness(t)
 	os.WriteFile(h.data, []byte("x"), 0o644)
 	expectErr(t, h.run(o), "永続ホーム "+filepath.Join(h.data, "koya", "home", "base")+" を作れません: mkdir "+h.data+": not a directory")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("container inspect") || h.fe.runArgs() != nil {
 		t.Fatal(h.fe.joined())
 	}
@@ -337,12 +364,16 @@ func TestAC_0004_22_WindowsHomeSubdirs(t *testing.T) {
 	h.svc.MkdirAll = m.MkdirAll
 	user := domain.ContainerUser{Name: "me", Home: `C:\Users\me`}
 	dir, err := h.svc.makeHome(true, `C:\h`, "shared", "base", "c", user, `C:\Users\ME\src\app`)
+	logActual(t, "エラー", err)
+	logActual(t, "永続ホーム", dir)
 	if err != nil || dir != `C:\h\base` {
 		t.Fatal(dir, err)
 	}
 	eqs(t, m.made, []string{`C:\h\base`, `C:\h\base\AppData\Roaming`, `C:\h\base\AppData\Local`, `C:\h\base\Documents`, `C:\h\base\src\app`})
 	m.made = nil
-	if _, err := h.svc.makeHome(true, `C:\h`, "shared", "base", "c", user, `D:\work`); err != nil {
+	_, err = h.svc.makeHome(true, `C:\h`, "shared", "base", "c", user, `D:\work`)
+	logActual(t, "エラー", err)
+	if err != nil {
 		t.Fatal(err)
 	}
 	eqs(t, m.made, []string{`C:\h\base`, `C:\h\base\AppData\Roaming`, `C:\h\base\AppData\Local`, `C:\h\base\Documents`})
@@ -362,6 +393,8 @@ func TestAC_0004_23_PkgCache(t *testing.T) {
 	h.mustRun(noGPU(opts("base", "true")))
 	dir := filepath.Join(h.cache, "koya", "pkg-cache", "base")
 	run := h.fe.runArgs()
+	logActual(t, "権限", mode(t, dir).String())
+	logActual(t, "エンジンに渡した引数", run)
 	if mode(t, dir) != 0o700 || !contains(run, "-v", dir+":/var/cache/koya:z", "-e", "XDG_CACHE_HOME=/var/cache/koya", "-e", "npm_config_cache=/var/cache/koya/npm",
 		"-e", "GOMODCACHE=/var/cache/koya/go-mod", "-e", "UV_LINK_MODE=copy") || !contains(run, "--label", "koya.opts=pkg-cache="+dir) {
 		t.Fatal(run)
@@ -372,6 +405,8 @@ func TestAC_0004_24_PkgCacheConfig(t *testing.T) {
 	h := newHarness(t)
 	h.config("pkg-cache = off")
 	h.mustRun(noGPU(opts("base", "true")))
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if strings.Contains(strings.Join(h.fe.runArgs(), " "), "/var/cache/koya") || h.fe.has("exec -u 0 "+h.name("base")+" sh -c "+domain.DnfCacheScript) {
 		t.Fatal(h.fe.joined())
 	}
@@ -379,12 +414,14 @@ func TestAC_0004_24_PkgCacheConfig(t *testing.T) {
 	o := noGPU(opts("base", "true"))
 	o.PkgCache = true
 	h.mustRun(o)
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if !strings.Contains(strings.Join(h.fe.runArgs(), " "), "/var/cache/koya") {
 		t.Fatal(h.fe.runArgs())
 	}
 	h = newHarness(t)
 	h.config("pkg-cache.linux.dir =")
 	expectErr(t, h.run(noGPU(opts("base", "true"))), "パッケージのキャッシュの置き場所が決められません（設定ファイルに pkg-cache.linux.dir を書くか、--no-pkg-cache を付けてください）")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("container inspect") || h.fe.runArgs() != nil {
 		t.Fatal(h.fe.joined())
 	}
@@ -395,6 +432,8 @@ func TestAC_0004_26_ShortInspectLine(t *testing.T) {
 	h.container = "/" + h.name("base") + "\tbase\t" + h.wd + "\tpaused\r\n"
 	h.mustRun(opts("base", "true"))
 	c := h.name("base")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	logActual(t, "標準エラー", h.stderr.String())
 	if h.fe.runArgs() != nil || !h.fe.has("start "+c) || strings.Contains(h.stderr.String(), "イメージが更新") {
 		t.Fatal(h.fe.joined(), h.stderr.String())
 	}
@@ -405,11 +444,15 @@ func TestAC_0004_27_ExistingGpuNotDetected(t *testing.T) {
 	h := newHarness(t)
 	h.existing("base", "running", h.hashOf("base"), "gpu")
 	h.mustRun(opts("base", "true"))
+	logActual(t, "GPU を探した回数", h.gpuCalls)
+	logActual(t, "標準エラー", h.stderr.String())
 	if h.gpuCalls != 0 || h.stderr.String() != "" {
 		t.Fatal(h.gpuCalls, h.stderr.String())
 	}
 	h.reset()
 	h.mustRun(noGPU(opts("base", "true")))
+	logActual(t, "GPU を探した回数", h.gpuCalls)
+	logActual(t, "標準エラー", h.stderr.String())
 	if h.gpuCalls != 0 || strings.Contains(h.stderr.String(), "koya: GPU（") {
 		t.Fatal(h.stderr.String())
 	}
@@ -421,6 +464,7 @@ func TestAC_0004_28_LinuxShell(t *testing.T) {
 	h.mustRun(noGPU(opts("base")))
 	script := `if [ ! -t 0 ]; then if command -v bash >/dev/null 2>&1; then exec bash -s; else exec sh -s; fi; fi; if [ -f /etc/koya/bashrc ] && command -v bash >/dev/null 2>&1; then exec bash --rcfile /etc/koya/bashrc -i; elif command -v bash >/dev/null 2>&1; then exec bash -i; else exec sh -i; fi`
 	eqs(t, h.fe.last(), []string{"exec", "-i", "-w", h.wd, h.name("base"), "sh", "-c", script})
+	logActual(t, "標準エラー", h.stderr.String())
 	if strings.Contains(h.stderr.String(), "警告: 標準入力") {
 		t.Fatal(h.stderr.String())
 	}
@@ -436,12 +480,14 @@ func TestAC_0004_30_ShellWarning(t *testing.T) {
 	h := newHarness(t)
 	h.svc.StdinTTY = func() bool { return true }
 	h.mustRun(noGPU(opts("base")))
+	logActual(t, "標準エラー", h.stderr.String())
 	if !strings.Contains(h.stderr.String(), shellWarning) {
 		t.Fatal(h.stderr.String())
 	}
 	eqs(t, h.fe.last()[:5], []string{"exec", "-i", "-w", h.wd, h.name("base")})
 	h.reset()
 	h.mustRun(noGPU(opts("base", "true")))
+	logActual(t, "標準エラー", h.stderr.String())
 	if strings.Contains(h.stderr.String(), "警告: 標準入力") {
 		t.Fatal(h.stderr.String())
 	}
@@ -470,12 +516,14 @@ func TestAC_0004_34_WindowsWorkDirMount(t *testing.T) {
 		ContainerWorkDir: domain.ContainerWorkDir(domain.LinuxTarget, "windows", `C:\Users\me\src\`), ReadOnly: true,
 		Volumes: []domain.VolumeMount{{Value: `C:\x:/x`}}}
 	args := engdomain.LinuxCreateArgs(engineSpec(spec, nil), engdomain.NewEngineTraits(engdomain.Docker, false, false, 1000), "windows")
+	logActual(t, "エンジンに渡した引数", args)
 	if !contains(args, "-v", `C:\Users\me\src\:/c/Users/me/src:ro`, "-w", "/c/Users/me/src") || !contains(args, "-v", `C:\x:/x`) {
 		t.Fatal(args)
 	}
 	spec = domain.ContainerSpec{Name: "c", Labels: domain.Labels{Profile: "base", WorkDir: "/Users/me/src"},
 		ContainerWorkDir: domain.ContainerWorkDir(domain.LinuxTarget, "darwin", "/Users/me/src")}
 	args = engdomain.LinuxCreateArgs(engineSpec(spec, nil), engdomain.NewEngineTraits(engdomain.Docker, false, false, 1000), "darwin")
+	logActual(t, "エンジンに渡した引数", args)
 	if !contains(args, "-v", "/Users/me/src:/Users/me/src", "-w", "/Users/me/src") {
 		t.Fatal(args)
 	}
@@ -490,6 +538,7 @@ func TestAC_0004_35_OptionsWarning(t *testing.T) {
 	eqv(t, h.stderr.String(), "koya: 警告: 既存のコンテナは別のオプションで作られているため、今回のオプションは効きません（作成時: net=none）。\n"+
 		"      反映するには koya rm -f base で削除してから作り直してください。\n")
 	eqs(t, h.fe.last(), []string{"exec", "-i", "-w", h.wd, h.name("base"), "true"})
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if h.fe.runArgs() != nil {
 		t.Fatal("run")
 	}
@@ -506,6 +555,7 @@ func TestAC_0004_36_HomeDiffersWithoutOptions(t *testing.T) {
 	h.existing("base", "running", h.hashOf("base"), "home=/old/base")
 	h.mustRun(opts("base", "true"))
 	eqv(t, h.stderr.String(), domain.OptionsWarning("home=/old/base", "base")+"\n")
+	logActual(t, "標準エラー", h.stderr.String())
 	if !strings.Contains(h.stderr.String(), "（作成時: home=/old/base）") {
 		t.Fatal(h.stderr.String())
 	}
@@ -516,6 +566,7 @@ func TestAC_0004_36_HomeDiffersWithoutOptions(t *testing.T) {
 	h.mustRun(o)
 	eqv(t, h.stderr.String(), "koya: 警告: 既存のコンテナは別のオプションで作られているため、今回のオプションは効きません（作成時: オプションなし）。\n"+
 		"      反映するには koya rm -f base で削除してから作り直してください。\n")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.runArgs() != nil || h.fe.last()[0] != "exec" {
 		t.Fatal(h.fe.joined())
 	}
@@ -537,10 +588,12 @@ func TestAC_0004_38_ExistingNotReapplied(t *testing.T) {
 	o.Dood = true
 	h.mustRun(o)
 	c := h.name("base")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.runArgs() != nil || len(h.fe.find("exec", "-u", "0")) != 0 || h.fe.has("info --format {{.Host.RemoteSocket") || !h.fe.has("start "+c) {
 		t.Fatal(h.fe.joined())
 	}
 	eqs(t, h.fe.last(), []string{"exec", "-i", "-w", h.wd, c, "true"})
+	logActual(t, "標準エラー", h.stderr.String())
 	if h.stderr.String() != "" {
 		t.Fatal(h.stderr.String())
 	}
@@ -551,6 +604,7 @@ func TestAC_0004_39_RunningNotStarted(t *testing.T) {
 	h.existing("base", "running", h.hashOf("base"), "")
 	h.mustRun(opts("base", "true"))
 	j := h.fe.joined()
+	logActual(t, "エンジンの呼び出し", j)
 	if h.fe.has("start") || !strings.HasPrefix(j[len(j)-2], "container inspect") {
 		t.Fatal(j)
 	}
@@ -565,6 +619,7 @@ func TestAC_0004_40_StartFailure(t *testing.T) {
 		h.existing("base", "exited", h.hashOf("base"), c.opts)
 		h.onPrefix("start", reply{stderr: "boom", code: 125})
 		expectErr(t, h.run(opts("base", "true")), c.want)
+		logActual(t, "エンジンの呼び出し", h.fe.joined())
 		if len(h.fe.find("exec", "-i")) != 0 {
 			t.Fatal(h.fe.joined())
 		}
@@ -578,6 +633,7 @@ func TestAC_0004_45_UserSetupFailure(t *testing.T) {
 	c := h.name("base")
 	j := h.fe.joined()
 	n := len(j)
+	logActual(t, "エンジンの呼び出し", j)
 	if !strings.HasPrefix(j[n-4], "run --init") || !strings.HasPrefix(j[n-3], "exec -u 0 "+c+" sh -c") || j[n-2] != "rm -f "+c || j[n-1] != "volume ls -q --filter name="+c+"-unc" {
 		t.Fatal(j)
 	}
@@ -602,6 +658,7 @@ func TestAC_0004_48_DnfCacheFailureWarns(t *testing.T) {
 	h.mustRun(noGPU(opts("base", "true")))
 	c := h.name("base")
 	dnf := h.fe.find("exec", "-u", "0", c, "sh", "-c", domain.DnfCacheScript)
+	logActual(t, "dnf のキャッシュの設定の呼び出しの数", len(dnf))
 	if len(dnf) != 1 {
 		t.Fatal(h.fe.joined())
 	}
@@ -626,6 +683,7 @@ func TestAC_0004_50_CleanupRmFailureKeepsError(t *testing.T) {
 	h.onArg("koya-setup", reply{code: 1})
 	h.onPrefix("rm -f", reply{code: 1})
 	expectErr(t, h.run(noPkg(noGPU(opts("base", "true")))), "コンテナ内のユーザーの設定に失敗しました: podman exec: exit status 1")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("volume ls") {
 		t.Fatal(h.fe.joined())
 	}
@@ -638,10 +696,13 @@ func TestAC_0004_51_WindowsCreate(t *testing.T) {
 	user := domain.WindowsContainerUser("me")
 	r := &runState{engine: e, user: user, wd: `C:\work\proj`, spec: domain.ContainerSpec{Name: "c", Image: "localhost/koya/base:latest", Target: domain.WindowsTarget,
 		Labels: domain.Labels{Profile: "base", WorkDir: `C:\work\proj`}, User: user, ContainerWorkDir: `C:\work\proj`, Home: `C:\h\base`}}
-	if err := h.svc.create(r); err != nil {
+	err := h.svc.create(r)
+	logActual(t, "エラー", err)
+	if err != nil {
 		t.Fatal(err)
 	}
 	j := fe.joined()
+	logActual(t, "エンジンの呼び出し", j)
 	if len(j) != 4 || !strings.HasPrefix(j[0], "-H npipe:////./pipe/koya_docker run -d --name c --entrypoint powershell.exe") {
 		t.Fatal(j)
 	}
@@ -656,6 +717,7 @@ func TestAC_0004_55_GetwdFailure(t *testing.T) {
 	h := newHarness(t)
 	h.svc.Getwd = func() (string, error) { return "", errors.New("getwd: no such file or directory") }
 	expectErr(t, h.run(noGPU(opts("base", "true"))), "getwd: no such file or directory")
+	logActual(t, "エンジンの呼び出しの数", len(h.fe.calls))
 	if len(h.fe.calls) != 0 {
 		t.Fatal(h.fe.joined())
 	}
@@ -665,6 +727,7 @@ func TestAC_0004_58_PkgCacheMkdirFailure(t *testing.T) {
 	h := newHarness(t)
 	os.WriteFile(h.cache, []byte("x"), 0o644)
 	expectErr(t, h.run(noGPU(opts("base", "true"))), "パッケージのキャッシュの置き場所 "+filepath.Join(h.cache, "koya", "pkg-cache", "base")+" を作れません: mkdir "+h.cache+": not a directory")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("container inspect") || h.fe.runArgs() != nil {
 		t.Fatal(h.fe.joined())
 	}
@@ -702,6 +765,8 @@ func TestAC_0004_60_NoValueLabels(t *testing.T) {
 	h := newHarness(t)
 	h.container = strings.Join([]string{"/" + h.name("base"), "base", h.wd, "running", "<no value>", "<no value>"}, "\t") + "\n"
 	h.mustRun(opts("base", "true"))
+	logActual(t, "標準エラー", h.stderr.String())
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.stderr.String() != "" || h.fe.runArgs() != nil || h.fe.has("start") {
 		t.Fatal(h.stderr.String(), h.fe.joined())
 	}
@@ -714,6 +779,7 @@ func TestAC_0004_61_ExistingGpuOnWarns(t *testing.T) {
 	o := opts("base", "true")
 	o.GPU, o.OptsGiven = true, true
 	h.mustRun(o)
+	logActual(t, "GPU を探した回数", h.gpuCalls)
 	if h.gpuCalls != 0 {
 		t.Fatal("探した")
 	}
@@ -732,9 +798,12 @@ func TestAC_0004_63_WindowsStartFailureOnShare(t *testing.T) {
 
 func TestAC_0004_65_PkgCacheNotUsedForWin(t *testing.T) {
 	cfg := &domain.Config{PkgCache: true}
+	logActual(t, "--win でパッケージのキャッシュを使うか", domain.UsePkgCache(cfg.PkgCache, false, false, true))
 	if domain.UsePkgCache(cfg.PkgCache, false, false, true) {
 		t.Fatal("--win で使う")
 	}
+	logActual(t, "--win なしでパッケージのキャッシュを使うか", domain.UsePkgCache(cfg.PkgCache, false, false, false))
+	logActual(t, "パッケージのキャッシュの置き場所", cfg.PkgCacheDir)
 	if !domain.UsePkgCache(cfg.PkgCache, false, false, false) || cfg.PkgCacheDir != "" {
 		t.Fatal("--win なしで使わない")
 	}

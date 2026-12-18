@@ -24,13 +24,17 @@ func TestAC_0007_31_StopWindowsEngine(t *testing.T) {
 		return reply{}, true
 	}
 	h.svc.AttachWindowsEngine = func() (*engapp.Engine, error) { return e, nil }
-	if err := h.svc.Stop(TargetOptions{Win: true}); err != nil {
+	err := h.svc.Stop(TargetOptions{Win: true})
+	logActual(t, "エラー", err)
+	if err != nil {
 		t.Fatal(err)
 	}
 	stops := fe.find("-H", "npipe:////./pipe/koya_docker", "stop")
+	logActual(t, "エンジンに渡した引数", fe.joined())
 	if len(stops) != 1 || strings.Join(stops[0], " ") != "-H npipe:////./pipe/koya_docker stop -t 2 koya-base-myapp-0123abcd" {
 		t.Errorf("%q", fe.joined())
 	}
+	logActual(t, "標準エラー", h.stderr.String())
 	if h.stderr.String() != "停止しました: base (koya-base-myapp-0123abcd)\n" {
 		t.Errorf("%q", h.stderr.String())
 	}
@@ -46,6 +50,8 @@ func TestAC_0010_04_UncEngineCheckedFirst(t *testing.T) {
 			h.existing("base", "running", h.hashOf("base"), "")
 		}
 		expectErr(t, h.run(noGPU(opts("base", "true"))), podmanErr)
+		logActual(t, "名前解決したサーバー", h.lookups)
+		logActual(t, "パスワードを読んだ回数", h.passwords)
 		if len(h.lookups) != 0 || h.passwords != 0 {
 			t.Errorf("既存 %v: 名前解決 %q・パスワード %d 回", existing, h.lookups, h.passwords)
 		}
@@ -55,6 +61,8 @@ func TestAC_0010_04_UncEngineCheckedFirst(t *testing.T) {
 	o := noGPU(opts("base", "true"))
 	o.Volumes = []string{`\\fs01\share:/s`}
 	expectErr(t, h.run(o), strings.Replace(podmanErr, "podman", "nerdctl", 1))
+	logActual(t, "名前解決したサーバー", h.lookups)
+	logActual(t, "パスワードを読んだ回数", h.passwords)
 	if len(h.lookups) != 0 || h.passwords != 0 {
 		t.Errorf("nerdctl: 名前解決 %q・パスワード %d 回", h.lookups, h.passwords)
 	}

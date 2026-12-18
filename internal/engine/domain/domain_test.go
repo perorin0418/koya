@@ -11,6 +11,7 @@ func words(s string) []string { return strings.Fields(s) }
 
 func eqArgs(t *testing.T, got, want []string) {
 	t.Helper()
+	t.Logf("実際: %q", got)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("引数が違います\n got: %q\nwant: %q", got, want)
 	}
@@ -96,6 +97,7 @@ func TestAC_0008_13_GpuArgs(t *testing.T) {
 		s.GPU = g
 		args := LinuxCreateArgs(s, NewEngineTraits(c.kind, c.rootless, false, c.uid), "linux")
 		got := strings.Join(args, " ")
+		t.Logf("実際: %s rootless=%v uid=%d の作成の引数=%q", c.kind, c.rootless, c.uid, got)
 		if !strings.HasSuffix(got, "-v /a:/b "+c.want) {
 			t.Errorf("%s rootless=%v uid=%d: 末尾が違います: %s", c.kind, c.rootless, c.uid, got)
 		}
@@ -108,6 +110,7 @@ func TestAC_0008_14_GpuBeforeDood(t *testing.T) {
 	s.GPU = &GpuDevices{Devices: []string{"/dev/dri"}, GIDs: []int{105}}
 	s.Dood = &DoodResult{Kind: Docker, Socket: "/var/run/docker.sock", GID: 998}
 	got := strings.Join(LinuxCreateArgs(s, NewEngineTraits(Docker, false, false, 1000), "linux"), " ")
+	t.Logf("実際: 作成の引数=%q", got)
 	want := "--device /dev/dri --group-add 105 --security-opt label=disable -v /var/run/docker.sock:/var/run/docker.sock -e DOCKER_HOST=unix:///var/run/docker.sock --group-add 998 --security-opt label=disable"
 	if !strings.HasSuffix(got, want) {
 		t.Errorf("末尾が違います: %s", got)
@@ -125,12 +128,14 @@ func TestAC_0009_06_DockerSocketFrom(t *testing.T) {
 	}
 	for _, c := range ok {
 		got, err := DockerSocketFrom(c.goos, c.host)
+		t.Logf("実際: (%s, %s) のソケット=%q エラー=%v", c.goos, c.host, got, err)
 		if err != nil || got != c.want {
 			t.Errorf("(%s, %s) = %q, %v; want %q", c.goos, c.host, got, err, c.want)
 		}
 	}
 	for _, host := range []string{"tcp://1.2.3.4:2375", "npipe:////./pipe/docker_engine"} {
 		_, err := DockerSocketFrom("linux", host)
+		t.Logf("実際: (linux, %s) のエラー=%v", host, err)
 		want := "--dood はソケットでつなぐデーモンでだけ使えます（今のつなぎ先: " + host + "）"
 		if err == nil || err.Error() != want {
 			t.Errorf("(linux, %s) のエラー = %v; want %s", host, err, want)
@@ -148,6 +153,7 @@ func TestAC_0009_12_NerdctlDefaults(t *testing.T) {
 		`      --cni-path string   x (default "")`,
 	}, "\r\n")
 	d := NerdctlDefaults(help)
+	t.Logf("実際: 既定値=%q", d)
 	if d["namespace"] != "k8s.io" || d["address"] != "unix:///run/k3s/containerd/containerd.sock" {
 		t.Errorf("既定値が違います: %v", d)
 	}
@@ -172,11 +178,14 @@ func nerdctlResult(cniPath, binary, prefix string) *DoodResult {
 func TestAC_0009_16_NerdctlArgs(t *testing.T) {
 	got := strings.Join(nerdctlResult("/opt/cni/bin", "/usr/bin/nerdctl", "").Args(), " ")
 	want := "-v /run/containerd:/run/containerd -v /var/lib/containerd/io.containerd.snapshotter.v1.overlayfs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs -v /var/lib/nerdctl:/var/lib/nerdctl -v /etc/cni/net.d:/etc/cni/net.d -v /opt/cni/bin:/opt/cni/bin:ro -v /usr/bin/nerdctl:/usr/bin/nerdctl:ro --privileged -e CONTAINERD_ADDRESS=/run/containerd/containerd.sock -e CONTAINERD_NAMESPACE=default -e CONTAINERD_SNAPSHOTTER=overlayfs -e CNI_PATH=/opt/cni/bin -e NETCONFPATH=/etc/cni/net.d"
+	t.Logf("実際: DooD の引数=%q", got)
 	if got != want {
 		t.Errorf("引数が違います\n got: %s\nwant: %s", got, want)
 	}
 	win := nerdctlResult("/opt/cni/bin", "/usr/bin/nerdctl", NerdctlPathPrefix("windows")).Args()
 	vs := argValues(win, "-v")
+	t.Logf("実際: Windows の -v の値=%q", vs)
+	t.Logf("実際: Windows の -e の値=%q", argValues(win, "-e"))
 	if vs[0] != "//run/containerd:/run/containerd" || vs[4] != "//opt/cni/bin:/opt/cni/bin:ro" {
 		t.Errorf("Windows の前置きが違います: %q", vs)
 	}
@@ -203,20 +212,28 @@ func TestAC_0009_17_NerdctlWrapper(t *testing.T) {
 	eqArgs(t, args, []string{"exec", "-u", "0", "C", "sh", "-c",
 		`mkdir -p "$(dirname "$2")" && printf '%s' "$1" > "$2" && chmod 0755 "$2"`,
 		"koya-nerdctl", want, "/usr/local/bin/nerdctl"})
-	if a := nerdctlResult("/opt/cni/bin", "/usr/local/bin/nerdctl", "").NerdctlWrapperArgs("C"); a != nil {
+	local := nerdctlResult("/opt/cni/bin", "/usr/local/bin/nerdctl", "").NerdctlWrapperArgs("C")
+	t.Logf("実際: 本体が /usr/local/bin/nerdctl のときの exec の引数=%q", local)
+	if a := local; a != nil {
 		t.Errorf("本体が /usr/local/bin/nerdctl なら置かないはずです: %q", a)
 	}
 }
 
 // AC-0010-05: 共有フォルダーのボリュームを作れるかを確かめる関数。
 func TestAC_0010_05_CheckUncVolume(t *testing.T) {
-	if err := CheckUncVolume(WindowsEngineTraits()); err == nil || err.Error() != `ネットワーク上のパス（\\server\share）は --win（Windows コンテナ）では使えません。ローカルのドライブで実行するか、Linux コンテナで使ってください` {
+	errWin := CheckUncVolume(WindowsEngineTraits())
+	t.Logf("実際: Windows コンテナ用のエラー=%v", errWin)
+	if err := errWin; err == nil || err.Error() != `ネットワーク上のパス（\\server\share）は --win（Windows コンテナ）では使えません。ローカルのドライブで実行するか、Linux コンテナで使ってください` {
 		t.Errorf("Windows コンテナ用: %v", err)
 	}
-	if err := CheckUncVolume(NewEngineTraits(Docker, false, false, 1000)); err != nil {
+	errDocker := CheckUncVolume(NewEngineTraits(Docker, false, false, 1000))
+	t.Logf("実際: docker のエラー=%v", errDocker)
+	if err := errDocker; err != nil {
 		t.Errorf("docker: %v", err)
 	}
-	if err := CheckUncVolume(NewEngineTraits(Podman, false, false, 1000)); err == nil || err.Error() != `ネットワーク上のパス（\\server\share）は docker でだけ使えます（今のランタイム: podman。KOYA_RUNTIME=docker で切り替えられます）` {
+	errPodman := CheckUncVolume(NewEngineTraits(Podman, false, false, 1000))
+	t.Logf("実際: podman のエラー=%v", errPodman)
+	if err := errPodman; err == nil || err.Error() != `ネットワーク上のパス（\\server\share）は docker でだけ使えます（今のランタイム: podman。KOYA_RUNTIME=docker で切り替えられます）` {
 		t.Errorf("podman: %v", err)
 	}
 }
@@ -234,6 +251,7 @@ func TestAC_0011_01_DaemonPaths(t *testing.T) {
 		p.Config:      `D:\PD\koya\daemon.json`,
 		DownloadURL(): "https://download.docker.com/win/static/stable/x86_64/docker-29.9.3.zip",
 	} {
+		t.Logf("実際: %q", got)
 		if got != want {
 			t.Errorf("got %s, want %s", got, want)
 		}
@@ -243,10 +261,12 @@ func TestAC_0011_01_DaemonPaths(t *testing.T) {
 // AC-0011-02（置き場所の部分）: ProgramFiles と ProgramData がどちらも空のとき。
 func TestAC_0011_02_DaemonPathsDefault(t *testing.T) {
 	p := DaemonPathsFor("", "")
+	t.Logf("実際: 置き場所=%+v", p)
 	if p.BinDir != `C:\Program Files\koya\docker-29.9.3` || p.DataRoot != `C:\ProgramData\koya\docker` || p.Config != `C:\ProgramData\koya\daemon.json` {
 		t.Errorf("置き場所が違います: %+v", p)
 	}
 	tr := WindowsEngineTraits()
+	t.Logf("実際: 性質=%+v", tr)
 	if tr.Kind != Docker || tr.Rootless || !tr.Windows {
 		t.Errorf("性質が違います: %+v", tr)
 	}
@@ -256,6 +276,7 @@ func TestAC_0011_02_DaemonPathsDefault(t *testing.T) {
 // AC-0011-20: 昇格のスクリプトを作る関数。
 func TestAC_0011_20_ElevateScript(t *testing.T) {
 	got := ElevateScript(`C:\Users\o'neil\koya.exe`, []string{"win", "_install", "--user", `DOM\taro`, "--log", `C:\T\a b.log`})
+	t.Logf("実際: 昇格のスクリプト=%q", got)
 	want := `$p = Start-Process -FilePath 'C:\Users\o''neil\koya.exe' -ArgumentList 'win _install --user DOM\taro --log "C:\T\a b.log"' -Verb RunAs -Wait -PassThru; exit $p.ExitCode`
 	if got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
@@ -277,7 +298,9 @@ func TestAC_0011_21_QuoteWindowsArg(t *testing.T) {
 		"a\tb":               "\"a\tb\"",
 		"a\vb":               "\"a\vb\"",
 	} {
-		if got := QuoteWindowsArg(in); got != want {
+		got := QuoteWindowsArg(in)
+		t.Logf("実際: QuoteWindowsArg(%q)=%q", in, got)
+		if got != want {
 			t.Errorf("QuoteWindowsArg(%q) = %s, want %s", in, got, want)
 		}
 	}
@@ -293,6 +316,7 @@ func TestAC_0011_10_NoContainersFeatureText(t *testing.T) {
 		"  Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V -All\n" +
 		"\n" +
 		"Windows の Home エディションでは使えません（Pro / Enterprise / Education が必要です）"
+	t.Logf("実際: エラーの文=%q", ErrNoContainersFeature.Error())
 	if ErrNoContainersFeature.Error() != want {
 		t.Errorf("文が違います:\n%s", ErrNoContainersFeature.Error())
 	}

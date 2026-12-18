@@ -31,7 +31,10 @@ func (f *fakeDaemon) HostBuild() (int, error) { return 26100, nil }
 func TestAC_0011_18_WinSetup(t *testing.T) {
 	var out, errOut bytes.Buffer
 	d := &fakeDaemon{}
-	if err := Win(d, "setup", "", func(string) string { return "" }, &out, &errOut); err != nil || d.ensured != 1 {
+	errA := Win(d, "setup", "", func(string) string { return "" }, &out, &errOut)
+	t.Logf("実際: (a) エラー=%v 用意した回数=%d", errA, d.ensured)
+	t.Logf("実際: (a) 標準エラー=%q", errOut.String())
+	if err := errA; err != nil || d.ensured != 1 {
 		t.Fatalf("(a) %v", err)
 	}
 	ls := strings.Split(strings.TrimSuffix(errOut.String(), "\n"), "\n")
@@ -41,6 +44,8 @@ func TestAC_0011_18_WinSetup(t *testing.T) {
 	errOut.Reset()
 	d = &fakeDaemon{ensureErr: errors.New("Windows コンテナ用のデーモンが応答しません: x")}
 	err := Win(d, "setup", "", func(string) string { return "" }, &out, &errOut)
+	t.Logf("実際: (b) エラー=%v", err)
+	t.Logf("実際: (b) 標準エラー=%q", errOut.String())
 	if err == nil || err.Error() != "Windows コンテナ用のデーモンが応答しません: x" || strings.Contains(errOut.String(), "使えます") {
 		t.Errorf("(b) %v %q", err, errOut.String())
 	}

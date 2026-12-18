@@ -45,11 +45,14 @@ func TestAC_0003_21_ProfilesWithoutEngine(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		h := Host{HostBuild: enginfra.HostBuild, Getenv: func(string) string { return "" }}
 		rows, _, err := ProfilesListing(domain.WindowsTarget, cfgDir(t, nil), h, noEngine)
+		t.Logf("実際: --win のエラー=%v 行=%d 件", err, len(rows))
 		if err == nil || err.Error() != "--win（Windows コンテナ）は Windows 版の koya でだけ使えます（WSL の中の koya からは使えません）" || rows != nil {
 			t.Errorf("got %v, %v", rows, err)
 		}
 	}
 	rows, _, err := ProfilesListing(domain.LinuxTarget, cfgDir(t, nil), host(0), noEngine)
+	t.Logf("実際: エラー=%v", err)
+	t.Logf("実際: 一覧の行=%q", cells(rows))
 	if err != nil || len(rows) != 5 {
 		t.Fatalf("got %v, %v", rows, err)
 	}
@@ -67,9 +70,11 @@ func TestAC_0003_22_ProfilesWinDaemonMissing(t *testing.T) {
 		return nil
 	}}
 	rows, _, err := ProfilesListing(domain.WindowsTarget, cfgDir(t, nil), host(26100), d.Attach)
+	t.Logf("実際: エラー=%v", err)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: 一覧の行=%q", cells(rows))
 	var names []string
 	for _, r := range rows {
 		c := r.Cells()
@@ -101,9 +106,12 @@ func TestAC_0003_23_ProfilesRows(t *testing.T) {
 	f := &fakeEngine{handle: labelHandle(map[string]string{"localhost/koya/base:latest": "eb15c63a9a2c9ad0", "localhost/koya/zz:latest": "abc"})}
 	e := newLinuxEngine(f)
 	rows, userDir, err := ProfilesListing(domain.LinuxTarget, cfg, host(0), func() (*engapp.Engine, error) { return e, nil })
+	t.Logf("実際: エラー=%v", err)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: 一覧の行=%q", cells(rows))
+	t.Logf("実際: 置き場所の案内=%q", domain.UserProfileLocation(userDir))
 	want := [][]string{
 		{"base", "user（同梱を上書き）", "-", "ビルド済み"},
 		{"claude", "builtin", "node", "未ビルド"},
@@ -123,9 +131,11 @@ func TestAC_0003_23_ProfilesRows(t *testing.T) {
 // AC-0003-25：設定ディレクトリが無ければ、置き場所の案内は /<名前>/Dockerfile になる。
 func TestAC_0003_25_NoConfigDir(t *testing.T) {
 	_, userDir, err := ProfilesListing(domain.LinuxTarget, "", host(0), noEngine)
+	t.Logf("実際: エラー=%v", err)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: 置き場所の案内=%q", domain.UserProfileLocation(userDir))
 	if got := domain.UserProfileLocation(userDir); got != "ユーザー定義プロファイルの置き場所: /<名前>/Dockerfile" {
 		t.Errorf("got %q", got)
 	}
@@ -143,6 +153,7 @@ func TestAC_0003_50_ProfilesCycle(t *testing.T) {
 	for _, c := range cells(rows) {
 		got[c[0]] = c
 	}
+	t.Logf("実際: c1 の行=%q c2 の行=%q", got["c1"], got["c2"])
 	if c := got["c1"]; c[2] != "c2" || c[3] != "未ビルド" {
 		t.Errorf("c1 %q", c)
 	}
@@ -157,9 +168,11 @@ func TestAC_0003_51_ProfilesWinBuilt(t *testing.T) {
 	e := newWindowsEngine(f)
 	d := &engapp.DaemonService{Services: runningServices{}, Engine: func(engdomain.DaemonPaths) *engapp.Engine { return e }}
 	rows, _, err := ProfilesListing(domain.WindowsTarget, cfgDir(t, nil), host(26100), d.Attach)
+	t.Logf("実際: エラー=%v", err)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: 一覧の行=%q", cells(rows))
 	for _, c := range cells(rows) {
 		want := "未ビルド"
 		if c[0] == "base" {
@@ -186,9 +199,12 @@ func TestAC_0003_31_ListImages(t *testing.T) {
 		return reply{out: "localhost/koya/base:latest\tabc123\t1.2GB\t2 days ago\nlocalhost/koya/python:latest\tdef4567890\t1.5GB\t3 hours ago\n\n"}
 	}}
 	lines, err := ListImageLines(newLinuxEngine(f))
+	t.Logf("実際: エラー=%v", err)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
+	t.Logf("実際: 一覧の行=%q", lines)
 	if want := "images --format {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}\t{{.CreatedSince}} --filter label=koya.managed=true"; f.joined()[0] != want {
 		t.Errorf("args %q", f.joined()[0])
 	}
@@ -200,6 +216,8 @@ func TestAC_0003_31_ListImages(t *testing.T) {
 // AC-0003-32：空行だけなら行は無い（呼び出す側が「koya のイメージはありません」を出す）。
 func TestAC_0003_32_ListImagesEmpty(t *testing.T) {
 	lines, err := ListImageLines(newLinuxEngine(&fakeEngine{handle: func([]string) reply { return reply{out: "\n"} }}))
+	t.Logf("実際: 一覧の行=%q エラー=%v", lines, err)
+	t.Logf("実際: 案内の文=%q", domain.NoImagesMessage)
 	if err != nil || len(lines) != 0 {
 		t.Errorf("got %q, %v", lines, err)
 	}
@@ -211,9 +229,12 @@ func TestAC_0003_32_ListImagesEmpty(t *testing.T) {
 // AC-0003-33：Windows コンテナ用のエンジンでは images に --filter が付かない。
 func TestAC_0003_33_ListImagesWindows(t *testing.T) {
 	f := &fakeEngine{}
-	if _, err := ListImageLines(newWindowsEngine(f)); err != nil {
+	_, err := ListImageLines(newWindowsEngine(f))
+	t.Logf("実際: エラー=%v", err)
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
 	if want := "images --format {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}\t{{.CreatedSince}}"; f.joined()[0] != want {
 		t.Errorf("args %q", f.joined()[0])
 	}
@@ -222,6 +243,7 @@ func TestAC_0003_33_ListImagesWindows(t *testing.T) {
 // AC-0003-52：images の失敗はその文のまま。
 func TestAC_0003_52_ListImagesFailure(t *testing.T) {
 	_, err := ListImageLines(newLinuxEngine(&fakeEngine{handle: func([]string) reply { return reply{stderr: "boom", code: 1} }}))
+	t.Logf("実際: エラー=%v", err)
 	if err == nil || err.Error() != "podman images: boom" {
 		t.Errorf("got %v", err)
 	}
@@ -236,10 +258,15 @@ func TestAC_0003_35_RemovalTargetsByName(t *testing.T) {
 		return reply{}
 	}}
 	e := newLinuxEngine(f)
-	if _, err := RemovalTargets(e, []string{"web", "Base"}, false); err == nil || err.Error() != `プロファイル名 "Base" は使えません` {
+	_, errBase := RemovalTargets(e, []string{"web", "Base"}, false)
+	t.Logf("実際: web Base のエラー=%v", errBase)
+	if err := errBase; err == nil || err.Error() != `プロファイル名 "Base" は使えません` {
 		t.Errorf("got %v", err)
 	}
-	if _, err := RemovalTargets(e, []string{"web", "nosuch"}, false); err == nil || err.Error() != "nosuch のイメージはありません" {
+	_, errNo := RemovalTargets(e, []string{"web", "nosuch"}, false)
+	t.Logf("実際: web nosuch のエラー=%v", errNo)
+	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
+	if err := errNo; err == nil || err.Error() != "nosuch のイメージはありません" {
 		t.Errorf("got %v", err)
 	}
 	for _, c := range f.calls {
@@ -248,6 +275,7 @@ func TestAC_0003_35_RemovalTargetsByName(t *testing.T) {
 		}
 	}
 	got, err := RemovalTargets(e, []string{"web", "web"}, false)
+	t.Logf("実際: web web の消すもの=%q エラー=%v", got, err)
 	if err != nil || !reflect.DeepEqual(got, []string{"web", "web"}) {
 		t.Errorf("重複を除かないはず: %q, %v", got, err)
 	}
@@ -263,16 +291,22 @@ func TestAC_0003_36_RemoveAll(t *testing.T) {
 	}}
 	e := newLinuxEngine(f)
 	names, err := RemovalTargets(e, nil, true)
+	t.Logf("実際: 消すもの=%q エラー=%v", names, err)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
 	if f.joined()[0] != "images --format {{.Repository}} --filter label=koya.managed=true" {
 		t.Errorf("args %q", f.joined()[0])
 	}
 	var buf bytes.Buffer
-	if err := RemoveImages(e, names, &buf); err != nil {
+	err = RemoveImages(e, names, &buf)
+	t.Logf("実際: 削除のエラー=%v", err)
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: エンジンに渡した rmi=%q", f.named("rmi"))
+	t.Logf("実際: 標準エラー=%q", buf.String())
 	if got, want := f.named("rmi"), []string{"rmi localhost/koya/base:latest", "rmi localhost/koya/python:latest"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("rmi %q", got)
 	}
@@ -280,6 +314,7 @@ func TestAC_0003_36_RemoveAll(t *testing.T) {
 		t.Errorf("stderr %q", buf.String())
 	}
 	names, err = RemovalTargets(newLinuxEngine(&fakeEngine{handle: func([]string) reply { return reply{out: "\n"} }}), nil, true)
+	t.Logf("実際: 空の一覧のときの消すもの=%q エラー=%v", names, err)
 	if err != nil || len(names) != 0 {
 		t.Errorf("got %q, %v", names, err)
 	}
@@ -288,6 +323,7 @@ func TestAC_0003_36_RemoveAll(t *testing.T) {
 // AC-0003-53：-a で images が失敗したら、その文のまま。
 func TestAC_0003_53_RemoveAllFailure(t *testing.T) {
 	_, err := RemovalTargets(newLinuxEngine(&fakeEngine{handle: func([]string) reply { return reply{stderr: "boom", code: 1} }}), nil, true)
+	t.Logf("実際: エラー=%v", err)
 	if err == nil || err.Error() != "podman images: boom" {
 		t.Errorf("got %v", err)
 	}
@@ -308,9 +344,13 @@ func TestAC_0003_38_RemoveImagesRetry(t *testing.T) {
 		return reply{}
 	}}
 	var buf bytes.Buffer
-	if err := RemoveImages(newLinuxEngine(f), []string{"base", "python"}, &buf); err != nil {
+	err := RemoveImages(newLinuxEngine(f), []string{"base", "python"}, &buf)
+	t.Logf("実際: エラー=%v", err)
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: エンジンに渡した rmi=%q", f.named("rmi"))
+	t.Logf("実際: 標準エラー=%q", buf.String())
 	if got, want := f.named("rmi"), []string{"rmi localhost/koya/base:latest", "rmi localhost/koya/python:latest", "rmi localhost/koya/base:latest"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("rmi %q", got)
 	}
@@ -331,6 +371,9 @@ func TestAC_0003_39_RemoveImagesErrors(t *testing.T) {
 	}}
 	var buf bytes.Buffer
 	err := RemoveImages(newLinuxEngine(f), []string{"web", "web"}, &buf)
+	t.Logf("実際: web web のエラー=%v", err)
+	t.Logf("実際: エンジンに渡した rmi=%q", f.named("rmi"))
+	t.Logf("実際: 標準エラー=%q", buf.String())
 	if err == nil || err.Error() != "podman rmi: image not known" {
 		t.Errorf("got %v", err)
 	}
@@ -340,6 +383,8 @@ func TestAC_0003_39_RemoveImagesErrors(t *testing.T) {
 
 	f = &fakeEngine{handle: func([]string) reply { return reply{stderr: "image is in use", code: 1} }}
 	err = RemoveImages(newLinuxEngine(f), []string{"a", "b"}, &buf)
+	t.Logf("実際: a b のエラー=%v", err)
+	t.Logf("実際: エンジンに渡した rmi=%q", f.named("rmi"))
 	if err == nil || err.Error() != "podman rmi: image is in use\npodman rmi: image is in use" {
 		t.Errorf("got %v", err)
 	}
@@ -352,9 +397,12 @@ func TestAC_0003_39_RemoveImagesErrors(t *testing.T) {
 func TestAC_0003_40_PruneLinux(t *testing.T) {
 	f := &fakeEngine{}
 	var buf bytes.Buffer
-	if err := Prune(newLinuxEngine(f), host(0), nil, &buf); err != nil {
+	err := Prune(newLinuxEngine(f), host(0), nil, &buf)
+	t.Logf("実際: エラー=%v", err)
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
 	if got := f.joined(); !reflect.DeepEqual(got, []string{"image prune -f --filter label=koya.managed=true"}) {
 		t.Errorf("calls %q", got)
 	}
@@ -363,7 +411,9 @@ func TestAC_0003_40_PruneLinux(t *testing.T) {
 // AC-0003-41：image prune の失敗はその文のまま。
 func TestAC_0003_41_PruneFailure(t *testing.T) {
 	f := &fakeEngine{handle: func([]string) reply { return reply{code: 1} }}
-	if err := Prune(newLinuxEngine(f), host(0), nil, &bytes.Buffer{}); err == nil || err.Error() != "podman image に失敗しました: exit status 1" {
+	errP := Prune(newLinuxEngine(f), host(0), nil, &bytes.Buffer{})
+	t.Logf("実際: エラー=%v", errP)
+	if err := errP; err == nil || err.Error() != "podman image に失敗しました: exit status 1" {
 		t.Errorf("got %v", err)
 	}
 }
@@ -384,9 +434,13 @@ func TestAC_0003_43_PruneWindows(t *testing.T) {
 		return reply{}
 	}}
 	var buf bytes.Buffer
-	if err := Prune(newWindowsEngine(f), host(26100), winStoreFor(cfgDir(t, nil)), &buf); err != nil {
+	err := Prune(newWindowsEngine(f), host(26100), winStoreFor(cfgDir(t, nil)), &buf)
+	t.Logf("実際: エラー=%v", err)
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
+	t.Logf("実際: 標準エラー=%q", buf.String())
 	want := []string{"image prune -f", "images --format {{.Repository}}:{{.Tag}}",
 		"rmi mcr.microsoft.com/windows/server:ltsc2019", "rmi mcr.microsoft.com/windows/server:ltsc2022"}
 	if got := f.joined(); !reflect.DeepEqual(got, want) {
@@ -402,6 +456,8 @@ func TestAC_0003_43_PruneWindows(t *testing.T) {
 func TestAC_0003_55_PruneWindowsUnknownBase(t *testing.T) {
 	f := &fakeEngine{}
 	err := Prune(newWindowsEngine(f), host(17134), winStoreFor(cfgDir(t, nil)), &bytes.Buffer{})
+	t.Logf("実際: エラー=%v", err)
+	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
 	if want := "この Windows（ビルド 17134）に合うベースイメージが分かりません。KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION で指定してください"; err == nil || err.Error() != want {
 		t.Errorf("got %v", err)
 	}

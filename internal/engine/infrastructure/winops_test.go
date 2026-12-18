@@ -44,14 +44,20 @@ func (f *fakeSCM) CloseServiceHandle(uintptr)                 {}
 func TestAC_0011_11_ServiceState(t *testing.T) {
 	denied := syscall.Errno(5)
 	s := Services{API: &fakeSCM{serviceErr: map[string]error{"koya-docker": syscall.Errno(1060), "x": denied}}}
-	if _, exists, err := s.State("koya-docker"); err != nil || exists {
+	_, exists0, err0 := s.State("koya-docker")
+	t.Logf("実際: koya-docker の有無=%v エラー=%v", exists0, err0)
+	if exists, err := exists0, err0; err != nil || exists {
 		t.Errorf("koya-docker: exists=%v err=%v", exists, err)
 	}
-	if _, _, err := s.State("x"); err == nil || err.Error() != denied.Error() {
+	_, _, errX := s.State("x")
+	t.Logf("実際: x のエラー=%v", errX)
+	if err := errX; err == nil || err.Error() != denied.Error() {
 		t.Errorf("x: %v", err)
 	}
 	s = Services{API: &fakeSCM{managerErr: []error{denied}}}
-	if _, _, err := s.State("koya-docker"); err == nil || err.Error() != "サービス管理につなげません: "+denied.Error() {
+	_, _, errMgr := s.State("koya-docker")
+	t.Logf("実際: OpenSCManagerW の失敗のエラー=%v", errMgr)
+	if err := errMgr; err == nil || err.Error() != "サービス管理につなげません: "+denied.Error() {
 		t.Errorf("OpenSCManagerW の失敗: %v", err)
 	}
 }
@@ -69,14 +75,20 @@ func TestAC_0011_27_Download(t *testing.T) {
 			return &http.Response{StatusCode: code, Status: status, Body: io.NopCloser(strings.NewReader(body))}, nil
 		})}
 	}
-	if _, err := Download(resp(404, "404 Not Found", ""), url, want); err == nil || err.Error() != url+" を取ってこられません: 404 Not Found" {
+	_, errA := Download(resp(404, "404 Not Found", ""), url, want)
+	t.Logf("実際: (a) エラー=%v", errA)
+	if err := errA; err == nil || err.Error() != url+" を取ってこられません: 404 Not Found" {
 		t.Errorf("(a) %v", err)
 	}
-	if _, err := Download(resp(200, "200 OK", "x"), url, want); err == nil || err.Error() != "docker-29.9.3.zip のチェックサムが合いません（期待: "+want+"、実際: 2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881）" {
+	_, errB := Download(resp(200, "200 OK", "x"), url, want)
+	t.Logf("実際: (b) エラー=%v", errB)
+	if err := errB; err == nil || err.Error() != "docker-29.9.3.zip のチェックサムが合いません（期待: "+want+"、実際: 2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881）" {
 		t.Errorf("(b) %v", err)
 	}
 	boom := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) { return nil, errors.New("boom") })}
-	if _, err := Download(boom, url, want); err == nil || err.Error() != url+` を取ってこられません: Get "`+url+`": boom` {
+	_, errC := Download(boom, url, want)
+	t.Logf("実際: (c) エラー=%v", errC)
+	if err := errC; err == nil || err.Error() != url+` を取ってこられません: Get "`+url+`": boom` {
 		t.Errorf("(c) %v", err)
 	}
 }
@@ -118,7 +130,9 @@ func TestAC_0011_28_Extract(t *testing.T) {
 		"docker/README.md":            "readme",
 		"docker/sub/DOCKER-PROXY.EXE": "proxy",
 	}, "docker/")
-	if err := Extract(OSFileSystem{}, z, dir, join); err != nil {
+	errExtract := Extract(OSFileSystem{}, z, dir, join)
+	t.Logf("実際: 展開のエラー=%v", errExtract)
+	if err := errExtract; err != nil {
 		t.Fatal(err)
 	}
 	ents, _ := os.ReadDir(dir)
@@ -126,14 +140,18 @@ func TestAC_0011_28_Extract(t *testing.T) {
 	for _, e := range ents {
 		names = append(names, e.Name())
 	}
+	t.Logf("実際: 取り出したもの=%q", names)
 	if strings.Join(names, ",") != "DOCKER-PROXY.EXE,docker.exe,dockerd.exe" {
 		t.Errorf("取り出したもの: %v", names)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "dockerd.exe")); string(b) != "bin:docker/dockerd.exe" {
+	dockerd, _ := os.ReadFile(filepath.Join(dir, "dockerd.exe"))
+	t.Logf("実際: dockerd.exe の中身=%q", dockerd)
+	if b := dockerd; string(b) != "bin:docker/dockerd.exe" {
 		t.Errorf("dockerd.exe の中身: %q", b)
 	}
 	for _, only := range []string{"docker/docker.exe", "docker/README.md"} {
 		err := Extract(OSFileSystem{}, makeZip(t, map[string]string{only: "x"}), t.TempDir(), join)
+		t.Logf("実際: %s だけの zip のエラー=%v", only, err)
 		if err == nil || err.Error() != "docker-29.9.3.zip に dockerd.exe がありません" {
 			t.Errorf("%s だけの zip: %v", only, err)
 		}
@@ -165,6 +183,12 @@ func TestAC_0011_22_Elevate(t *testing.T) {
 			},
 		}
 		err := e.Elevate("_start")
+		t.Logf("実際: 終了コード %d のとき 実行したもの=%q 引数=%q", code, gotName, gotArgs)
+		t.Logf("実際: ログのファイル名=%q", filepath.Base(logPath))
+		t.Logf("実際: 標準エラー=%q", stderr.String())
+		_, logStat := os.Stat(logPath)
+		t.Logf("実際: ログのファイルの有無のエラー=%v", logStat)
+		t.Logf("実際: エラー=%v", err)
 		if gotName != "powershell.exe" || len(gotArgs) != 4 || gotArgs[0] != "-NoProfile" || gotArgs[1] != "-NonInteractive" || gotArgs[2] != "-Command" {
 			t.Errorf("引数: %s %q", gotName, gotArgs)
 		}

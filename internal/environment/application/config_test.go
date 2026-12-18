@@ -19,6 +19,7 @@ func TestAC_0002_01_ConfigReadBeforeEngine(t *testing.T) {
 	h := newHarness(t)
 	h.config("gpu = maybe")
 	expectErr(t, h.run(noGPU(opts("base", "true"))), h.cfgPath()+":1: gpu は auto・on・off のどれかです")
+	logActual(t, "エンジンの呼び出しの数", len(h.fe.calls))
 	if len(h.fe.calls) != 0 {
 		t.Fatal(h.fe.joined())
 	}
@@ -55,9 +56,12 @@ func TestAC_0002_03_WindowsConfigPath(t *testing.T) {
 func TestAC_0002_04_LsDoesNotReadConfig(t *testing.T) {
 	h := newHarness(t)
 	h.config("foo")
-	if err := h.svc.List(ListOptions{}); err != nil {
+	err := h.svc.List(ListOptions{})
+	logActual(t, "エラー", err)
+	if err != nil {
 		t.Fatal(err)
 	}
+	logActual(t, "標準エラー", h.stderr.String())
 	if strings.Contains(h.stderr.String(), h.cfgPath()) {
 		t.Fatal(h.stderr.String())
 	}
@@ -93,6 +97,7 @@ func TestAC_0002_05_OpenAndReadErrors(t *testing.T) {
 	}
 	h := newHarness(t)
 	h.mustRun(noGPU(opts("base", "true")))
+	logActual(t, "エンジンの呼び出しの数", len(h.fe.calls))
 	if len(h.fe.calls) == 0 {
 		t.Fatal("podman が呼ばれない")
 	}
@@ -105,9 +110,12 @@ func TestAC_0002_06_LineParsing(t *testing.T) {
 	os.MkdirAll(filepath.Dir(h.cfgPath()), 0o755)
 	os.WriteFile(h.cfgPath(), []byte("# 設定\r\n\r\n   home.linux.dir   =   "+d+"/a=b   # 置き場所\r\nhome.enable=base\r\npkg-cache = off\r\n"), 0o644)
 	h.mustRun(noGPU(opts("base", "true")))
-	if _, err := os.Stat(filepath.Join(d, "a=b", "base")); err != nil {
+	_, err := os.Stat(filepath.Join(d, "a=b", "base"))
+	logActual(t, "永続ホームを調べたエラー", err)
+	if err != nil {
 		t.Fatal(err)
 	}
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if strings.Contains(strings.Join(h.fe.runArgs(), " "), "/var/cache/koya") {
 		t.Fatal(h.fe.runArgs())
 	}
@@ -201,6 +209,9 @@ func TestAC_0002_11_GpuOffInConfig(t *testing.T) {
 	}
 	h.config("gpu = off")
 	h.mustRun(opts("base", "true"))
+	logActual(t, "GPU を探した回数", h.gpuCalls)
+	logActual(t, "標準エラー", h.stderr.String())
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if h.gpuCalls != 0 || strings.Contains(h.stderr.String(), "koya: GPU（") || contains(h.fe.runArgs(), "--device") {
 		t.Fatal(h.stderr.String(), h.fe.runArgs())
 	}
@@ -228,7 +239,9 @@ func TestAC_0002_12_TildeExpansion(t *testing.T) {
 		h.config(c.lines...)
 		h.mustRun(noGPU(opts("base", "true")))
 		for _, p := range c.want(h, w) {
-			if _, err := os.Stat(p); err != nil {
+			_, err := os.Stat(p)
+			logActual(t, "ディレクトリ "+p+" を調べたエラー", err)
+			if err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -254,10 +267,14 @@ func TestAC_0002_16_DefaultsFromHome(t *testing.T) {
 	h.wd = filepath.Join(h.home, "w")
 	os.MkdirAll(h.wd, 0o755)
 	h.mustRun(noGPU(opts("base", "true")))
-	if _, err := os.Stat(filepath.Join(h.home, ".cache", "koya", "pkg-cache", "base")); err != nil {
+	_, err := os.Stat(filepath.Join(h.home, ".cache", "koya", "pkg-cache", "base"))
+	logActual(t, "パッケージのキャッシュを調べたエラー", err)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(h.home, ".local")); err == nil {
+	_, err = os.Stat(filepath.Join(h.home, ".local"))
+	logActual(t, ".local を調べたエラー", err)
+	if err == nil {
 		t.Fatal(".local が作られた")
 	}
 	os.RemoveAll(filepath.Join(h.home, ".cache"))
@@ -266,7 +283,9 @@ func TestAC_0002_16_DefaultsFromHome(t *testing.T) {
 	o.Home = true
 	h.mustRun(o)
 	for _, p := range []string{filepath.Join(h.home, ".local", "share", "koya", "home", "base"), filepath.Join(h.home, ".cache", "koya", "pkg-cache", "base")} {
-		if _, err := os.Stat(p); err != nil {
+		_, err := os.Stat(p)
+		logActual(t, "ディレクトリ "+p+" を調べたエラー", err)
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -278,7 +297,9 @@ func TestAC_0002_17_XdgDefaults(t *testing.T) {
 	o.Home = true
 	h.mustRun(o)
 	for _, p := range []string{filepath.Join(h.data, "koya", "home", "base"), filepath.Join(h.cache, "koya", "pkg-cache", "base")} {
-		if _, err := os.Stat(p); err != nil {
+		_, err := os.Stat(p)
+		logActual(t, "ディレクトリ "+p+" を調べたエラー", err)
+		if err != nil {
 			t.Fatal(err)
 		}
 	}

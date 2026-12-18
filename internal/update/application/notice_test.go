@@ -59,6 +59,7 @@ func recordAt(at time.Time, latest string) string {
 
 func noRecord(t *testing.T, cache string) {
 	t.Helper()
+	logStat(t, recordPath(cache))
 	if _, err := os.Stat(recordPath(cache)); !os.IsNotExist(err) {
 		t.Errorf("update-check.json ができた: %v", err)
 	}
@@ -68,10 +69,10 @@ func noRecord(t *testing.T, cache string) {
 func TestAC_0012_03_NoticeNewerVersion(t *testing.T) {
 	api := noticeAPI(t, "v0.4.0")
 	cache := t.TempDir()
-	if got := askNotice(api.apiBase(), cache, "v0.3.0"); got != notice("v0.3.0", "v0.4.0") {
+	if got := actual(t, "お知らせ", askNotice(api.apiBase(), cache, "v0.3.0")); got != notice("v0.3.0", "v0.4.0") {
 		t.Fatalf("お知らせ %q", got)
 	}
-	if n := len(api.reqs()); n != 1 {
+	if n := actual(t, "要求の回数", len(api.reqs())); n != 1 {
 		t.Errorf("要求 %d 回", n)
 	}
 }
@@ -81,10 +82,10 @@ func TestAC_0012_06_NoticeNotApplicable(t *testing.T) {
 	t.Run("a_dev", func(t *testing.T) {
 		api := noticeAPI(t, "v0.4.0")
 		cache := t.TempDir()
-		if got := askNotice(api.apiBase(), cache, string(CurrentVersion(""))); got != "" {
+		if got := actual(t, "お知らせ", askNotice(api.apiBase(), cache, string(CurrentVersion("")))); got != "" {
 			t.Errorf("お知らせ %q", got)
 		}
-		if n := len(api.reqs()); n != 0 {
+		if n := actual(t, "要求の回数", len(api.reqs())); n != 0 {
 			t.Errorf("要求 %d 回", n)
 		}
 		noRecord(t, cache)
@@ -103,10 +104,12 @@ func TestAC_0012_06_NoticeNotApplicable(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", c.xdg)
 			t.Setenv("HOME", c.home)
 			n := NewNoticeService(api.apiBase())
-			if msg, ok := n.Notice("v0.3.0"); ok || msg != "" {
+			msg, ok := n.Notice("v0.3.0")
+			t.Logf("実際: お知らせ=%q あり=%v", msg, ok)
+			if ok || msg != "" {
 				t.Errorf("お知らせ %q", msg)
 			}
-			if n := len(api.reqs()); n != 0 {
+			if n := actual(t, "要求の回数", len(api.reqs())); n != 0 {
 				t.Errorf("要求 %d 回", n)
 			}
 			noRecord(t, filepath.Join(wd, "cache"))
@@ -123,10 +126,10 @@ func TestAC_0012_08_NoticeUsesRecentRecord(t *testing.T) {
 	cache := t.TempDir()
 	content := recordAt(time.Now().Add(-time.Hour), "v0.4.0")
 	putRecord(t, cache, content)
-	if got := askNotice(api.apiBase(), cache, "v0.3.0"); got != notice("v0.3.0", "v0.4.0") {
+	if got := actual(t, "お知らせ", askNotice(api.apiBase(), cache, "v0.3.0")); got != notice("v0.3.0", "v0.4.0") {
 		t.Errorf("お知らせ %q", got)
 	}
-	if n := len(api.reqs()); n != 0 {
+	if n := actual(t, "要求の回数", len(api.reqs())); n != 0 {
 		t.Errorf("要求 %d 回", n)
 	}
 	if got := readFile(t, recordPath(cache)); got != content {
@@ -152,13 +155,15 @@ func TestAC_0012_09_NoticeQueries(t *testing.T) {
 			from := time.Now()
 			got := askNotice(api.apiBase(), cache, "v0.3.0")
 			to := time.Now()
+			t.Logf("実際: お知らせ=%q", got)
 			if got != notice("v0.3.0", "v0.9.0") {
 				t.Errorf("お知らせ %q", got)
 			}
-			if n := len(api.reqs()); n != 1 {
+			if n := actual(t, "要求の回数", len(api.reqs())); n != 1 {
 				t.Errorf("要求 %d 回", n)
 			}
 			rec := infrastructure.LoadUpdateCheck(recordPath(cache))
+			t.Logf("実際: 記録の checked_at=%v latest=%q", rec.CheckedAt, rec.Latest)
 			if !within(rec.CheckedAt, from, to) || rec.Latest != "v0.9.0" {
 				t.Errorf("記録 %+v", rec)
 			}
@@ -189,10 +194,10 @@ func TestAC_0012_39_NoticeRecordDecoding(t *testing.T) {
 			}
 			cache := t.TempDir()
 			putRecord(t, cache, c.content)
-			if got := askNotice(api.apiBase(), cache, "v0.3.0"); got != c.want {
+			if got := actual(t, "お知らせ", askNotice(api.apiBase(), cache, "v0.3.0")); got != c.want {
 				t.Errorf("お知らせ %q", got)
 			}
-			if n := len(api.reqs()); n != c.requests {
+			if n := actual(t, "要求の回数", len(api.reqs())); n != c.requests {
 				t.Errorf("要求 %d 回", n)
 			}
 			if c.wantRaw != "" && !strings.Contains(readFile(t, recordPath(cache)), c.wantRaw) {
@@ -222,10 +227,10 @@ func TestAC_0012_43_NoticeRecordNullAndNonObject(t *testing.T) {
 			api.status(latestPath, http.StatusInternalServerError)
 			cache := t.TempDir()
 			putRecord(t, cache, c.content)
-			if got := askNotice(api.apiBase(), cache, "v0.3.0"); got != c.want {
+			if got := actual(t, "お知らせ", askNotice(api.apiBase(), cache, "v0.3.0")); got != c.want {
 				t.Errorf("お知らせ %q", got)
 			}
-			if n := len(api.reqs()); n != c.requests {
+			if n := actual(t, "要求の回数", len(api.reqs())); n != c.requests {
 				t.Errorf("要求 %d 回", n)
 			}
 			if c.wantRaw != "" && !strings.Contains(readFile(t, recordPath(cache)), c.wantRaw) {
@@ -254,14 +259,17 @@ func TestAC_0012_10_NoticeQueryFailureKeepsLatest(t *testing.T) {
 			from := time.Now()
 			got := askNotice(api.apiBase(), cache, "v0.3.0")
 			to := time.Now()
+			t.Logf("実際: 1 回目のお知らせ=%q", got)
+			t.Logf("実際: 要求の回数=%d", len(api.reqs()))
 			if got != notice("v0.3.0", "v0.4.0") || len(api.reqs()) != 1 {
 				t.Fatalf("1 回目 %q・要求 %d 回", got, len(api.reqs()))
 			}
 			rec := infrastructure.LoadUpdateCheck(recordPath(cache))
+			t.Logf("実際: 記録の checked_at=%v latest=%q", rec.CheckedAt, rec.Latest)
 			if !within(rec.CheckedAt, from, to) || rec.Latest != "v0.4.0" {
 				t.Errorf("記録 %+v", rec)
 			}
-			if got := askNotice(api.apiBase(), cache, "v0.3.0"); got != notice("v0.3.0", "v0.4.0") || len(api.reqs()) != 1 {
+			if got := actual(t, "2 回目のお知らせ", askNotice(api.apiBase(), cache, "v0.3.0")); got != notice("v0.3.0", "v0.4.0") || actual(t, "要求の回数", len(api.reqs())) != 1 {
 				t.Errorf("2 回目 %q・要求 %d 回", got, len(api.reqs()))
 			}
 		})
@@ -284,6 +292,8 @@ func TestAC_0012_11_NoticeTimeout(t *testing.T) {
 	start := time.Now()
 	got := askNotice(api.apiBase(), cache, "v0.3.0")
 	took := time.Since(start)
+	t.Logf("実際: かかった時間=%v", took)
+	t.Logf("実際: お知らせ=%q", got)
 	if took < 3*time.Second || took >= 8*time.Second {
 		t.Errorf("かかった時間 %v", took)
 	}
@@ -291,6 +301,7 @@ func TestAC_0012_11_NoticeTimeout(t *testing.T) {
 		t.Errorf("お知らせ %q", got)
 	}
 	rec := infrastructure.LoadUpdateCheck(recordPath(cache))
+	t.Logf("実際: 記録の latest=%q", rec.Latest)
 	if readFile(t, recordPath(cache)) == before || rec.Latest != "v0.4.0" {
 		t.Errorf("記録 %+v", rec)
 	}
@@ -302,7 +313,7 @@ func TestAC_0012_12_NoticeEmptyTag(t *testing.T) {
 	api.body(latestPath, `{"assets":[]}`)
 	cache := t.TempDir()
 	putRecord(t, cache, recordAt(time.Now().Add(-7*time.Hour), "v0.4.0"))
-	if got := askNotice(api.apiBase(), cache, "v0.3.0"); got != "" {
+	if got := actual(t, "お知らせ", askNotice(api.apiBase(), cache, "v0.3.0")); got != "" {
 		t.Errorf("お知らせ %q", got)
 	}
 	if raw := readFile(t, recordPath(cache)); !strings.Contains(raw, `"latest":""`) {
@@ -319,10 +330,10 @@ func TestAC_0012_13_NoticeUnwritableCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(cache, 0o755) })
-	if got := askNotice(api.apiBase(), cache, "v0.3.0"); got != notice("v0.3.0", "v0.4.0") {
+	if got := actual(t, "お知らせ", askNotice(api.apiBase(), cache, "v0.3.0")); got != notice("v0.3.0", "v0.4.0") {
 		t.Errorf("お知らせ %q", got)
 	}
-	if n := len(api.reqs()); n != 1 {
+	if n := actual(t, "要求の回数", len(api.reqs())); n != 1 {
 		t.Errorf("要求 %d 回", n)
 	}
 	noRecord(t, cache)
@@ -343,10 +354,10 @@ func TestAC_0012_14_NoticeComparison(t *testing.T) {
 			api := newFakeServer(t)
 			cache := t.TempDir()
 			putRecord(t, cache, recordAt(time.Now().Add(-time.Hour), c.latest))
-			if got := askNotice(api.apiBase(), cache, c.cur); got != c.want {
+			if got := actual(t, "お知らせ", askNotice(api.apiBase(), cache, c.cur)); got != c.want {
 				t.Errorf("お知らせ %q", got)
 			}
-			if n := len(api.reqs()); n != 0 {
+			if n := actual(t, "要求の回数", len(api.reqs())); n != 0 {
 				t.Errorf("要求 %d 回", n)
 			}
 		})

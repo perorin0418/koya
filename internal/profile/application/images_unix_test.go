@@ -50,10 +50,16 @@ func TestAC_0003_06_BuildContextFiles(t *testing.T) {
 		})
 	}}
 	s, _ := newService(t, linuxStore(cfg), newLinuxEngine(f), false)
-	if err := s.BuildAll([]string{"p"}); err != nil {
+	err := s.BuildAll([]string{"p"})
+	t.Logf("実際: エラー=%v", err)
+	if err != nil {
 		t.Fatal(err)
 	}
 	sort.Strings(seen)
+	t.Logf("実際: 書き出したファイルと権限=%q", seen)
+	t.Logf("実際: 一時ディレクトリ=%q", filepath.Base(dir))
+	_, statErr := os.Stat(dir)
+	t.Logf("実際: ビルドの後の一時ディレクトリの有無のエラー=%v", statErr)
 	want := []string{"Dockerfile -rw-r--r--", "dockerignore -rw-r--r--", "sub drwxr-xr-x", "sub/.keep -rw-r--r--", "sub/run.sh -rw-r--r--"}
 	if !reflect.DeepEqual(seen, want) {
 		t.Errorf("got %q", seen)
@@ -78,9 +84,12 @@ func TestAC_0003_46_DotCollision(t *testing.T) {
 	var got map[string]string
 	f := &fakeEngine{handle: inspectFails, onBuild: func(d string) { got = readTree(t, d) }}
 	s, _ := newService(t, linuxStore(cfg), newLinuxEngine(f), false)
-	if err := s.BuildAll([]string{"p"}); err != nil {
+	err := s.BuildAll([]string{"p"})
+	t.Logf("実際: エラー=%v", err)
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: 書き出したファイルと中身=%q", got)
 	if want := map[string]string{"Dockerfile": fromScratch, "x": "1\n", "-a": "4\n"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q", got)
 	}
@@ -99,7 +108,10 @@ func TestAC_0003_47_UnreadableAndSymlinkDockerfile(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(sub, 0o755) })
 	f := &fakeEngine{handle: inspectFails}
 	s, _ := newService(t, linuxStore(cfg), newLinuxEngine(f), false)
-	if err := s.BuildAll([]string{"p"}); err == nil || err.Error() != "open sub: permission denied" {
+	errP := s.BuildAll([]string{"p"})
+	t.Logf("実際: p のエラー=%v", errP)
+	t.Logf("実際: エンジンに渡した build=%q", f.named("build"))
+	if err := errP; err == nil || err.Error() != "open sub: permission denied" {
 		t.Errorf("got %v", err)
 	}
 	if b := f.named("build"); len(b) != 0 {
@@ -118,9 +130,14 @@ func TestAC_0003_47_UnreadableAndSymlinkDockerfile(t *testing.T) {
 	var files map[string]string
 	f = &fakeEngine{handle: inspectFails, onBuild: func(d string) { files = readTree(t, d) }}
 	s, buf := newService(t, linuxStore(cfg), newLinuxEngine(f), false)
-	if err := s.BuildAll([]string{"q"}); err != nil {
+	errQ := s.BuildAll([]string{"q"})
+	t.Logf("実際: q のエラー=%v", errQ)
+	if err := errQ; err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: 標準エラー=%q", buf.String())
+	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
+	t.Logf("実際: 書き出したファイルと中身=%q", files)
 	if buf.String() != "koya: イメージ localhost/koya/q:latest をビルドします（user）\n" || len(f.named("build")) != 1 {
 		t.Errorf("stderr %q, calls %q", buf.String(), f.joined())
 	}
@@ -139,10 +156,12 @@ func TestAC_0003_24_UnreadableProfileRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows, _, err := ProfilesListing(domain.LinuxTarget, cfg, host(0), noEngine)
+	t.Logf("実際: エラー=%v", err)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := cells(rows)
+	t.Logf("実際: 一覧の行=%q", got)
 	if len(got) != 6 || !reflect.DeepEqual(got[0], []string{"bad", "(エラー: open secret: permission denied)", "", ""}) {
 		t.Errorf("got %q", got)
 	}
@@ -163,6 +182,8 @@ func TestAC_0003_55_PruneWindowsUnreadableBase(t *testing.T) {
 	}
 	f := &fakeEngine{}
 	err := Prune(newWindowsEngine(f), host(26100), winStoreFor(cfg), &bytes.Buffer{})
+	t.Logf("実際: エラー=%v", err)
+	t.Logf("実際: エンジンに渡した引数=%q", f.joined())
 	if err == nil || err.Error() != "open secret: permission denied" {
 		t.Errorf("got %v", err)
 	}

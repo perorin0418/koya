@@ -29,12 +29,14 @@ func TestAC_0002_22_ConfigOpenedOnce(t *testing.T) {
 	go func() { done <- h.svc.Run(noGPU(opts("base", "true"))) }()
 	select {
 	case err := <-done:
+		logActual(t, "エラー", err)
 		if err != nil {
 			t.Fatal(err)
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("時間切れ")
 	}
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if strings.Contains(strings.Join(h.fe.runArgs(), " "), "/var/cache/koya") {
 		t.Fatal(h.fe.runArgs())
 	}

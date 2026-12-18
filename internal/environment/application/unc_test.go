@@ -87,6 +87,10 @@ func TestAC_0010_03_NotConnectedAsShare(t *testing.T) {
 	o := noGPU(opts("base", "true"))
 	o.Volumes = []string{`\\wsl$\Ubuntu\home:/h`}
 	h.mustRun(o)
+	logActual(t, "名前解決したサーバー", h.lookups)
+	logActual(t, "パスワードをたずねた回数", h.passwords)
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if len(h.lookups) != 0 || h.passwords != 0 || h.fe.has("volume") || !contains(h.fe.runArgs(), "-v", `\\wsl$\Ubuntu\home:/h`) {
 		t.Fatal(h.fe.joined())
 	}
@@ -96,6 +100,9 @@ func TestAC_0010_03_NotConnectedAsShare(t *testing.T) {
 	o.Win, o.Volumes = true, []string{`\\fs01\share:C:\s`}
 	h.mustRun(o)
 	run := fe.find("-H", "npipe:////./pipe/koya_docker", "run")
+	logActual(t, "名前解決したサーバー", h.lookups)
+	logActual(t, "パスワードをたずねた回数", h.passwords)
+	logActual(t, "エンジンの呼び出し", fe.joined())
 	if len(h.lookups) != 0 || h.passwords != 0 || len(fe.find("-H", "npipe:////./pipe/koya_docker", "volume")) != 0 || len(run) != 1 || !contains(run[0], "-v", `\\fs01\share:C:\s`) {
 		t.Fatal(fe.joined())
 	}
@@ -105,6 +112,7 @@ func TestAC_0010_06_Account(t *testing.T) {
 	h := newUncHarness(t, `\\10.0.0.5\share\proj`)
 	h.env["USERNAME"] = ""
 	expectErr(t, h.run(noGPU(opts("base", "true"))), "ユーザー名が分かりません（環境変数 USERNAME がありません）")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("volume create") {
 		t.Fatal(h.fe.joined())
 	}
@@ -112,12 +120,15 @@ func TestAC_0010_06_Account(t *testing.T) {
 	h.env["USERNAME"] = ""
 	h.existing("base", "running", h.hashOf("base"), "")
 	h.mustRun(noGPU(opts("base", "true")))
+	logActual(t, "パスワードをたずねた回数", h.passwords)
 	if h.passwords != 0 {
 		t.Fatal("パスワードをたずねた")
 	}
 	h = newUncHarness(t, `\\10.0.0.5\share\proj`)
 	h.env["USERDOMAIN"] = "pc01"
 	h.mustRun(noGPU(opts("base", "true")))
+	logActual(t, "標準エラー", h.stderr.String())
+	logActual(t, "ボリュームの o=", h.volumeOpts())
 	if !strings.Contains(h.stderr.String(), `koya: \\10.0.0.5\share につなぐ taro のパスワード: `+"\n") || strings.Contains(strings.Join(h.volumeOpts(), " "), "domain=") {
 		t.Fatal(h.stderr.String(), h.volumeOpts())
 	}
@@ -127,6 +138,7 @@ func TestAC_0010_07_LookupBeforeStdinCheck(t *testing.T) {
 	h := newUncHarness(t, `\\no-such-host.invalid\share\proj`)
 	h.svc.StdinTTY = func() bool { return false }
 	err := h.run(noGPU(opts("base", "true")))
+	logActual(t, "エラー", err)
 	if err == nil || !strings.HasPrefix(err.Error(), "サーバー no-such-host.invalid の IP アドレスが分かりません: ") {
 		t.Fatal(err)
 	}
@@ -136,6 +148,9 @@ func TestAC_0010_08_NeedsTerminal(t *testing.T) {
 	h := newUncHarness(t, `\\10.0.0.5\share\proj`)
 	h.svc.StdinTTY = func() bool { return false }
 	expectErr(t, h.run(noGPU(opts("base", "true"))), "ネットワーク上のパスでは、コンテナを作るときにパスワードをたずねます。端末から実行してください")
+	logActual(t, "パスワードをたずねた回数", h.passwords)
+	logActual(t, "標準エラー", h.stderr.String())
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.passwords != 0 || strings.Contains(h.stderr.String(), "パスワード:") || h.fe.has("volume create") {
 		t.Fatal(h.stderr.String())
 	}
@@ -156,20 +171,25 @@ func TestAC_0010_09_PasswordOnce(t *testing.T) {
 		o := noGPU(opts("base", "true"))
 		o.Volumes = []string{`\\10.0.0.5\share\data:/d`, `\\10.0.0.6\pub:/p`}
 		err := h.run(o)
+		logActual(t, "パスワードをたずねた回数", h.passwords)
+		logActual(t, "標準エラー", h.stderr.String())
 		if h.passwords != 1 || !strings.HasPrefix(h.stderr.String(), prompt) {
 			t.Fatal(h.passwords, h.stderr.String())
 		}
 		if c.want != "" {
 			expectErr(t, err, c.want)
+			logActual(t, "エンジンの呼び出し", h.fe.joined())
 			if h.fe.has("volume create") {
 				t.Fatal(h.fe.joined())
 			}
 			continue
 		}
+		logActual(t, "エラー", err)
 		if err != nil {
 			t.Fatal(err)
 		}
 		vo := h.volumeOpts()
+		logActual(t, "ボリュームの o=", vo)
 		if len(vo) != 3 {
 			t.Fatal(vo)
 		}
@@ -206,12 +226,14 @@ func TestAC_0010_12_VolumeCreateFailure(t *testing.T) {
 	expectErr(t, h.run(o), `ネットワーク上のパス \\fs02\pub のボリュームを作れません: docker.exe volume: mount error`)
 	j := h.fe.joined()
 	eqs(t, j[len(j)-3:], []string{"volume ls -q --filter name=" + n + "-unc", "volume rm -f " + n + "-unc", "volume rm -f " + n + "-unc-2"})
+	logActual(t, "エンジンの呼び出し", j)
 	if len(h.fe.find("rm")) != 0 || h.fe.runArgs() != nil {
 		t.Fatal(j)
 	}
 	h = setup(1)
 	expectErr(t, h.run(o), `ネットワーク上のパス \\fs01\share のボリュームを作れません: docker.exe volume: mount error`)
 	j = h.fe.joined()
+	logActual(t, "エンジンの呼び出し", j)
 	if !strings.HasPrefix(j[len(j)-1], "volume create") || h.fe.runArgs() != nil {
 		t.Fatal(j)
 	}
@@ -225,7 +247,9 @@ func TestAC_0010_16_RemoveAlsoListsVolumes(t *testing.T) {
 	eqs(t, j[len(j)-2:], []string{"rm -f " + n, "volume ls -q --filter name=" + n + "-unc"})
 	h = newHarness(t)
 	h.onArg("koya-setup", reply{code: 1})
-	if h.run(noGPU(opts("base", "true"))) == nil {
+	err := h.run(noGPU(opts("base", "true")))
+	logActual(t, "エラー", err)
+	if err == nil {
 		t.Fatal("エラーにならない")
 	}
 	j = h.fe.joined()
@@ -255,7 +279,10 @@ func TestAC_0010_19_LookupErrorsBeforeTerminal(t *testing.T) {
 		h := newUncHarness(t, `\\fs01\share\proj`)
 		h.svc.StdinTTY = func() bool { return false }
 		h.svc.LookupIP = c.lookup
-		if err := h.run(noGPU(opts("base", "true"))); !c.check(err) || h.passwords != 0 {
+		err := h.run(noGPU(opts("base", "true")))
+		logActual(t, "エラー", err)
+		logActual(t, "パスワードをたずねた回数", h.passwords)
+		if !c.check(err) || h.passwords != 0 {
 			t.Fatal(err)
 		}
 	}
@@ -267,6 +294,8 @@ func TestAC_0010_20_LinuxDoesNotHandleShares(t *testing.T) {
 	o := noGPU(opts("base", "true"))
 	o.Volumes = []string{"//fs01/share:/x"}
 	h.mustRun(o)
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if h.fe.has("volume create") || !contains(h.fe.runArgs(), "-v", "//fs01/share:/x") {
 		t.Fatal(h.fe.joined())
 	}
@@ -278,10 +307,12 @@ func TestAC_0010_21_LookupPerMount(t *testing.T) {
 	o.Volumes = []string{`\\fs01\share\data:/d`, `\\fs01\other:/o`}
 	h.mustRun(o)
 	eqs(t, h.lookups, []string{"fs01", "fs01", "fs01"})
+	logActual(t, "標準エラー", h.stderr.String())
 	if !strings.Contains(h.stderr.String(), `koya: \\fs01\share・\\fs01\other につなぐ CORP\taro のパスワード: `) {
 		t.Fatal(h.stderr.String())
 	}
 	vo := h.volumeOpts()
+	logActual(t, "ボリュームの o=", vo)
 	if len(vo) != 3 {
 		t.Fatal(vo)
 	}
@@ -300,11 +331,13 @@ func TestAC_0004_32_CreationLinesInRun(t *testing.T) {
 	h.mustRun(o)
 	// 名前は Windows の規則で取ったディレクトリ名（proj）から決まる。
 	const c = "koya-base-proj-41458fcd"
+	logActual(t, "コンテナ名", h.name("base"))
 	if h.name("base") != c {
 		t.Fatalf("名前: %s", h.name("base"))
 	}
 	want := strings.Join(domain.CreationLines(domain.ContainerName(c), "", "", "", &domain.UncMount{Target: "/unc/fs01/share/proj", Addr: "10.0.0.5"},
 		[]*domain.UncMount{nil, {UNC: domain.UNC{Server: "fs02", Share: "data"}, Index: 2, Target: "/data", Addr: "10.0.0.6"}}), "\n")
+	logActual(t, "標準エラー", h.stderr.String())
 	if !strings.Contains(h.stderr.String(), want+"\n") {
 		t.Fatal(h.stderr.String())
 	}
@@ -329,6 +362,7 @@ func uncCreateRun(t *testing.T, rootless bool) *uncHarness {
 func TestAC_0010_11_UncVolumesBeforeRun(t *testing.T) {
 	for _, rootless := range []bool{false, true} {
 		h := uncCreateRun(t, rootless)
+		logActual(t, "エンジンの呼び出し", h.fe.joined())
 		if !h.fe.has("info --format {{json .SecurityOptions}}") {
 			t.Fatalf("rootless=%v: info を出していません: %q", rootless, h.fe.joined())
 		}
@@ -350,13 +384,16 @@ func TestAC_0010_11_UncVolumesBeforeRun(t *testing.T) {
 				break
 			}
 		}
+		logActual(t, "ボリュームを消す呼び出しの位置", i)
 		if i < 0 || i+len(want) >= len(h.fe.calls) {
 			t.Fatalf("rootless=%v: %q", rootless, h.fe.joined())
 		}
 		for k, w := range want {
 			eqs(t, h.fe.calls[i+k], w)
 		}
-		if next := h.fe.calls[i+len(want)]; next[0] != "run" {
+		next := h.fe.calls[i+len(want)]
+		logActual(t, "ボリュームの次の呼び出し", next)
+		if next[0] != "run" {
 			t.Errorf("rootless=%v: ボリュームのあとが作成の run ではありません: %q", rootless, next)
 		}
 	}
@@ -367,6 +404,7 @@ func TestAC_0010_13_UncCreateArgsInRun(t *testing.T) {
 	h := uncCreateRun(t, false)
 	const c = "koya-base-proj-41458fcd"
 	run := h.fe.runArgs()
+	logActual(t, "エンジンに渡した引数", run)
 	if !contains(run, "-v", c+"-unc:/unc/fs01/share/proj:ro", "-w", "/unc/fs01/share/proj") ||
 		!contains(run, "-v", `C:\src:/src`, "-v", c+"-unc-2:/a:ro,z") ||
 		!contains(run, "--label", `koya.workdir=\\fs01\share\proj`) {
@@ -378,6 +416,7 @@ func TestAC_0010_13_UncCreateArgsInRun(t *testing.T) {
 			opts = strings.Split(v, ";")
 		}
 	}
+	logActual(t, "koya.opts", opts)
 	if !contains(opts, `v=C:\src:/src`) || !contains(opts, `v=\\fs02\pub\a:/a:ro,z`) {
 		t.Errorf("koya.opts: %q", opts)
 	}

@@ -70,6 +70,7 @@ func readRecord(t *testing.T, path string) (time.Time, string, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: 記録のファイル=%q", b)
 	m := regexp.MustCompile(`^\{"checked_at":"([^"]*)","latest":"([^"]*)"\}$`).FindStringSubmatch(string(b))
 	if m == nil {
 		t.Fatalf("記録の形 %q", b)
@@ -94,6 +95,8 @@ func TestAC_0012_03_NoticeCLI(t *testing.T) {
 	setAPI(t, latestTag("v0.4.0"))
 	c := newCLI(t)
 	r := c.runTTY("foo")
+	r.log(t)
+	logAPI(t)
 	if r.code != 1 || r.stderr != noticeLine+"\n"+fooLine+"\n" || len(apiRequests()) != 1 {
 		t.Errorf("%+v 要求 %d 回", r, len(apiRequests()))
 	}
@@ -107,6 +110,10 @@ func TestAC_0012_04_NoticeSkipped(t *testing.T) {
 		c.freshCache()
 		resetAPIHits()
 		r := c.runTTY(args...)
+		r.log(t)
+		logAPI(t)
+		_, recErr := os.Stat(c.record())
+		t.Logf("実際: 記録があるか=%q", fmt.Sprint(recErr == nil))
 		if len(apiRequests()) != 0 || strings.Contains(r.stderr, "koya: 新しい版があります") {
 			t.Errorf("%v: %+v", args, r)
 		}
@@ -125,6 +132,9 @@ func TestAC_0012_05_NoticeConditions(t *testing.T) {
 	c := newCLI(t)
 	check := func(name string, r result, reqs int, record bool) {
 		t.Helper()
+		logAPI(t)
+		_, recErr := os.Stat(c.record())
+		t.Logf("実際: %s: 記録があるか=%q", name, fmt.Sprint(recErr == nil))
 		if n := len(apiRequests()); n != reqs {
 			t.Errorf("%s: 要求 %d 回", name, n)
 		}
@@ -156,6 +166,7 @@ func TestAC_0012_05_NoticeConditions(t *testing.T) {
 	f.Close()
 	b, _ := os.ReadFile(f.Name())
 	check("c", r, 0, false)
+	t.Logf("実際: 標準エラー（通常のファイル）=%q", b)
 	if string(b) != fooLine+"\n" {
 		t.Errorf("c: %q", b)
 	}
@@ -192,12 +203,14 @@ func TestAC_0012_06_NoticeNotApplicableCLI(t *testing.T) {
 	c.runTTY("foo").expect(t, 1, "", fooLine+"\n")
 	c.env["XDG_CACHE_HOME"], c.env["HOME"] = "", ""
 	c.runTTY("foo").expect(t, 1, "", fooLine+"\n")
+	logAPI(t)
 	if n := len(apiRequests()); n != 0 {
 		t.Errorf("要求 %d 回", n)
 	}
 	// 作業ディレクトリ・HOME・XDG_CACHE_HOME を含む一時フォルダーの全体を走査し、どこにも記録が無いことを確かめる
 	filepath.WalkDir(c.root, func(p string, d os.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && d.Name() == "update-check.json" {
+			t.Logf("実際: 見つかった記録=%q", p)
 			t.Errorf("記録ができました: %s", p)
 		}
 		return nil
@@ -216,10 +229,18 @@ func TestAC_0012_07_RecordFile(t *testing.T) {
 	to := time.Now()
 	dir, _ := os.Stat(filepath.Dir(c.record()))
 	f, err := os.Stat(c.record())
+	if dir != nil {
+		t.Logf("実際: 記録のフォルダーの権限=%q", dir.Mode().Perm().String())
+	}
+	if f != nil {
+		t.Logf("実際: 記録のファイルの権限=%q", f.Mode().Perm().String())
+	}
+	t.Logf("実際: 記録の Stat のエラー=%q", fmt.Sprint(err))
 	if err != nil || dir.Mode().Perm() != 0o755 || f.Mode().Perm() != 0o644 {
 		t.Fatalf("権限 %v %v %v", dir, f, err)
 	}
 	b, _ := os.ReadFile(c.record())
+	t.Logf("実際: 記録のファイル=%q", b)
 	if !regexp.MustCompile(`^\{"checked_at":"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d*[1-9])?(Z|[+-]\d{2}:\d{2})","latest":"v0\.4\.0"\}$`).Match(b) {
 		t.Errorf("中身 %q", b)
 	}
@@ -234,6 +255,9 @@ func TestAC_0012_08_RecentRecordCLI(t *testing.T) {
 	c.putRecord(content)
 	r := c.runTTY("foo")
 	b, _ := os.ReadFile(c.record())
+	r.log(t)
+	logAPI(t)
+	t.Logf("実際: 記録のファイル=%q", b)
 	if len(apiRequests()) != 0 || firstLine(r.stderr) != noticeLine || string(b) != content {
 		t.Errorf("%+v 記録 %q", r, b)
 	}
@@ -255,6 +279,8 @@ func TestAC_0012_09_QueryAndRewriteCLI(t *testing.T) {
 		resetAPIHits()
 		from := time.Now()
 		r := c.runTTY("foo")
+		t.Logf("実際: %s: 標準エラー=%q", name, r.stderr)
+		logAPI(t)
 		if len(apiRequests()) != 1 || firstLine(r.stderr) != "koya: 新しい版があります: v0.3.0 → v0.9.0（koya self-update で更新できます）" {
 			t.Errorf("%s: %+v", name, r)
 		}
@@ -273,11 +299,15 @@ func TestAC_0012_10_QueryFailureCLI(t *testing.T) {
 		c.putRecord(recordAt(time.Now().Add(-7*time.Hour), "v0.4.0"))
 		from := time.Now()
 		r := c.runTTY("foo")
+		t.Logf("実際: %s 1 回目: 標準エラー=%q", name, r.stderr)
+		logAPI(t)
 		if len(apiRequests()) != 1 || r.stderr != noticeLine+"\n"+fooLine+"\n" {
 			t.Errorf("%s 1 回目: %+v", name, r)
 		}
 		checkedDuring(t, c.record(), from, time.Now(), "v0.4.0")
 		r = c.runTTY("foo")
+		t.Logf("実際: %s 2 回目: 標準エラー=%q", name, r.stderr)
+		logAPI(t)
 		if len(apiRequests()) != 1 || firstLine(r.stderr) != noticeLine {
 			t.Errorf("%s 2 回目: %+v", name, r)
 		}
@@ -298,6 +328,8 @@ func TestAC_0012_11_QueryTimeoutCLI(t *testing.T) {
 	start := time.Now()
 	r := c.runTTY("foo")
 	d := time.Since(start)
+	t.Logf("実際: かかった時間=%q", d.String())
+	r.log(t)
 	if d < 3*time.Second || d >= 8*time.Second || firstLine(r.stderr) != noticeLine || r.code != 1 {
 		t.Errorf("%v %+v", d, r)
 	}
@@ -310,6 +342,7 @@ func TestAC_0012_12_EmptyTagCLI(t *testing.T) {
 	c := newCLI(t)
 	c.putRecord(recordAt(time.Now().Add(-7*time.Hour), "v0.4.0"))
 	r := c.runTTY("foo")
+	t.Logf("実際: 標準エラー=%q", r.stderr)
 	if _, latest, _ := readRecord(t, c.record()); latest != "" || strings.Contains(r.stderr, "koya: 新しい版があります") {
 		t.Errorf("%+v latest %q", r, latest)
 	}
@@ -327,9 +360,12 @@ func TestAC_0012_13_RecordNotWritable(t *testing.T) {
 	t.Cleanup(func() { os.Chmod(ro, 0o755) })
 	c.env["XDG_CACHE_HOME"] = ro
 	c.runTTY("foo").expect(t, 1, "", noticeLine+"\n"+fooLine+"\n")
+	logAPI(t)
 	if len(apiRequests()) != 1 {
 		t.Errorf("要求 %d 回", len(apiRequests()))
 	}
+	_, recErr := os.Stat(c.record())
+	t.Logf("実際: 記録があるか=%q", fmt.Sprint(recErr == nil))
 	if _, err := os.Stat(c.record()); err == nil {
 		t.Error("記録が書かれました")
 	}
@@ -354,10 +390,12 @@ func TestAC_0012_14_CompareCLI(t *testing.T) {
 		if strings.HasPrefix(r.stderr, "koya: 新しい版があります") {
 			got = firstLine(r.stderr)
 		}
+		t.Logf("実際: (%s, %s): 標準エラー=%q", x.cur, x.latest, r.stderr)
 		if got != x.want {
 			t.Errorf("(%s, %s): %q", x.cur, x.latest, r.stderr)
 		}
 	}
+	logAPI(t)
 	if n := len(apiRequests()); n != 0 {
 		t.Errorf("要求 %d 回", n)
 	}
@@ -390,6 +428,9 @@ func TestAC_0012_39_RecordDecodingCLI(t *testing.T) {
 		if strings.HasPrefix(r.stderr, "koya: 新しい版があります") {
 			got = firstLine(r.stderr)
 		}
+		t.Logf("実際: %s: 終了コード=%d", x.name, r.code)
+		t.Logf("実際: %s: 標準エラー=%q", x.name, r.stderr)
+		logAPI(t)
 		if len(apiRequests()) != x.reqs || got != x.notice || r.code != 1 || !strings.HasSuffix(r.stderr, fooLine+"\n") {
 			t.Errorf("%s: %+v 要求 %d 回", x.name, r, len(apiRequests()))
 		}
@@ -425,6 +466,9 @@ func TestAC_0012_43_RecordNullCLI(t *testing.T) {
 		if strings.HasPrefix(r.stderr, "koya: 新しい版があります") {
 			got = firstLine(r.stderr)
 		}
+		t.Logf("実際: %s: 終了コード=%d", x.name, r.code)
+		t.Logf("実際: %s: 標準エラー=%q", x.name, r.stderr)
+		logAPI(t)
 		if len(apiRequests()) != x.reqs || got != x.notice || r.code != 1 || !strings.HasSuffix(r.stderr, fooLine+"\n") {
 			t.Errorf("%s: %+v 要求 %d 回", x.name, r, len(apiRequests()))
 		}

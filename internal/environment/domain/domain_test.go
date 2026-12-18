@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"net"
 	"path"
@@ -17,9 +18,40 @@ import (
 
 func eq(t *testing.T, got, want any) {
 	t.Helper()
+	t.Logf("実際: %s", actualText(got))
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("\n got  %#v\n want %#v", got, want)
 	}
+}
+
+// logActual は、判定に使う実際の値を「実際: <項目>=<値>」の行で出す（sdh が受領証に合格の根拠として残す）。
+func logActual(t *testing.T, label string, v any) {
+	t.Helper()
+	t.Logf("実際: %s=%s", label, actualText(v))
+}
+
+// actualText は値を文字列にする。長いときは、長さ・SHA-256・先頭だけにする。
+func actualText(v any) string {
+	var s string
+	switch x := v.(type) {
+	case string:
+		s = fmt.Sprintf("%q", x)
+	case error:
+		s = fmt.Sprintf("%q", x.Error())
+	case []string:
+		s = fmt.Sprintf("%q", x)
+	default:
+		s = fmt.Sprintf("%#v", v)
+	}
+	if len(s) <= 600 {
+		return s
+	}
+	sum := sha256.Sum256([]byte(s))
+	head := []rune(s)
+	if len(head) > 200 {
+		head = head[:200]
+	}
+	return fmt.Sprintf("（長さ %d バイト、sha256 %x、先頭 %s…）", len(s), sum[:8], string(head))
 }
 
 // decodePwsh は pwsh.exe -EncodedCommand の Base64 を戻す。
@@ -137,6 +169,7 @@ func TestAC_0004_62_ShellWarningOnlyForTTYInNonTTYOut(t *testing.T) {
 	eq(t, ShellTTYWarning(true, true), "")
 	eq(t, ShellTTYWarning(false, true), "")
 	eq(t, ShellTTYWarning(false, false), "")
+	logActual(t, "警告", ShellTTYWarning(true, false))
 	if ShellTTYWarning(true, false) == "" {
 		t.Fatal("警告が出ない")
 	}
@@ -276,6 +309,9 @@ func TestAC_0008_03_GpuMode(t *testing.T) {
 
 func TestAC_0008_06_SelectGpu(t *testing.T) {
 	use, lines, err := SelectGpu(GpuAuto, nil, errors.New("x"))
+	logActual(t, "使う GPU", use)
+	logActual(t, "表示する行", lines)
+	logActual(t, "エラー", err)
 	if use != nil || lines != nil || err != nil {
 		t.Fatal("(a)")
 	}
@@ -355,6 +391,7 @@ func TestAC_0010_19_ResolveIPv4Errors(t *testing.T) {
 	_, err := ResolveIPv4("fs01", func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("fe80::1"), net.ParseIP("::1")}, nil })
 	eq(t, err.Error(), "サーバー fs01 の IPv4 アドレスが分かりません")
 	_, err = ResolveIPv4("fs01", func(string) ([]net.IP, error) { return nil, errors.New("no such host") })
+	logActual(t, "エラー", err)
 	if !strings.HasPrefix(err.Error(), "サーバー fs01 の IP アドレスが分かりません: ") || !strings.Contains(err.Error(), "no such host") {
 		t.Fatal(err)
 	}

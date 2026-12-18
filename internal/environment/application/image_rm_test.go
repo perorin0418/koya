@@ -20,11 +20,14 @@ func TestAC_0003_37_ImageContainers(t *testing.T) {
 	h.onPrefix("container inspect", reply{out: "/koya-x\tweb\t/home/u/p2\trunning\th\t\n/koya-y\tweb\t/home/u/p1\texited\th\t\n"})
 	expectErr(t, h.svc.RemoveImages(ImageRemoveOptions{Profiles: []string{"web"}}),
 		"このイメージのコンテナがあります: web（/home/u/p1）, web（/home/u/p2）\nkoya rm で消すか、-f を付けてコンテナごと消してください")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("rm") || h.fe.has("rmi") {
 		t.Fatal(h.fe.joined())
 	}
 	h.reset()
-	if err := h.svc.RemoveImages(ImageRemoveOptions{Profiles: []string{"web"}, Force: true}); err != nil {
+	err := h.svc.RemoveImages(ImageRemoveOptions{Profiles: []string{"web"}, Force: true})
+	logActual(t, "エラー", err)
+	if err != nil {
 		t.Fatal(err)
 	}
 	j := h.fe.joined()
@@ -40,6 +43,7 @@ func TestAC_0003_54_ListFailures(t *testing.T) {
 	h.onPrefix("ps", reply{out: "c1\n"})
 	h.onPrefix("container inspect", reply{stderr: "boom", code: 1})
 	expectErr(t, h.svc.RemoveImages(ImageRemoveOptions{Profiles: []string{"web"}, Force: true}), "podman container: boom")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("rm") || h.fe.has("rmi") {
 		t.Fatal(h.fe.joined())
 	}
@@ -51,6 +55,7 @@ func TestAC_0003_57_SameProfileTwice(t *testing.T) {
 	h.onPrefix("container inspect --format", reply{out: "/koya-web-w-0123abcd\tweb\t/w\texited\t\t\n"})
 	expectErr(t, h.svc.RemoveImages(ImageRemoveOptions{Profiles: []string{"web", "web"}}),
 		"このイメージのコンテナがあります: web（/w）, web（/w）\nkoya rm で消すか、-f を付けてコンテナごと消してください")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("rm") || h.fe.has("rmi") {
 		t.Fatal(h.fe.joined())
 	}
@@ -66,6 +71,7 @@ func TestAC_0003_57_SameProfileTwice(t *testing.T) {
 		return reply{}, false
 	})
 	expectErr(t, h.svc.RemoveImages(ImageRemoveOptions{Profiles: []string{"web", "web"}, Force: true}), "podman rm: no such container")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if len(h.fe.find("rm", "-f", "koya-web-w-0123abcd")) != 2 || h.fe.has("rmi") {
 		t.Fatal(h.fe.joined())
 	}

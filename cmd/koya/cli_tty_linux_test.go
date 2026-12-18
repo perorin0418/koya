@@ -38,6 +38,8 @@ func TestAC_0005_08_ChildWithTTYCLI(t *testing.T) {
 	c.env["TERM"] = "xterm-kitty"
 	r, pid := c.runInTTY("run", "--rm", "--no-gpu", "--no-pkg-cache", "base", "--", "echo", "hi")
 	calls := c.calls("podman")
+	r.log(t)
+	logCalls(t, "podman", calls)
 	i := hasCall(calls, "exec", "-i", "-t")
 	if r.code != 0 || i < 0 {
 		t.Fatalf("%+v %q", r, lines(calls))
@@ -52,6 +54,7 @@ func TestAC_0005_08_ChildWithTTYCLI(t *testing.T) {
 	}
 	b, _ := os.ReadFile(filepath.Join(c.path, "podman.state", "pids"))
 	f := strings.Fields(string(b))
+	t.Logf("実際: 偽の podman の $$ $PPID=%q（koya の PID=%d）", strings.TrimSpace(string(b)), pid)
 	if len(f) != 2 || f[1] != strconv.Itoa(pid) || f[0] == strconv.Itoa(pid) {
 		t.Errorf("$$ $PPID = %q（koya %d）", b, pid)
 	}
@@ -64,6 +67,8 @@ func TestAC_0006_19_AttachReplacesKoya(t *testing.T) {
 	c.env["TERM"] = "xterm"
 	r, pid := c.runInTTY("attach", "base", "work")
 	calls := c.calls("podman")
+	r.log(t)
+	logCalls(t, "podman", calls)
 	name := containerName("base", c.wd)
 	last := calls[len(calls)-1]
 	if r.code != 0 || len(last) != 13 || strings.Join(last[:10], " ") != "exec -i -t -e TERM=xterm -w "+c.wd+" "+name+" sh -c" ||
@@ -75,6 +80,7 @@ func TestAC_0006_19_AttachReplacesKoya(t *testing.T) {
 		t.Errorf("%q", lines(calls))
 	}
 	b, _ := os.ReadFile(filepath.Join(c.path, "podman.state", "pid"))
+	t.Logf("実際: 偽の podman の PID=%q（koya の PID=%d）", strings.TrimSpace(string(b)), pid)
 	if strings.TrimSpace(string(b)) != strconv.Itoa(pid) {
 		t.Errorf("$$ = %q（koya %d）", b, pid)
 	}
@@ -87,6 +93,8 @@ func TestAC_0005_09_PipeCLI(t *testing.T) {
 	cmd.Stdin = strings.NewReader("data\n")
 	r := runCmd(t, cmd)
 	calls := c.calls("podman")
+	r.log(t)
+	logCalls(t, "podman", calls)
 	i := hasCall(calls, "exec", "-i", "-w", c.wd)
 	if r.code != 0 || r.stdout != "data\n" || i < 0 || calls[i][5] != "sh" || calls[i][6] != "-c" {
 		t.Errorf("%+v %q", r, lines(calls))

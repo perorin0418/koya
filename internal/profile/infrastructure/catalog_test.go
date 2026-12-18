@@ -27,6 +27,15 @@ func builtinSums(t *testing.T, target domain.ContainerTarget) []string {
 		}
 	}
 	sort.Strings(out)
+	short := make([]string, len(out))
+	for i, l := range out {
+		if j := strings.IndexByte(l, ' '); j >= 0 && len(l) > j+13 {
+			short[i] = l[:j+13]
+		} else {
+			short[i] = l
+		}
+	}
+	t.Logf("実際: 同梱の系統 %d のファイル=%d 件（SHA-256 の先頭 12 桁）%q", target, len(out), short)
 	return out
 }
 
@@ -36,15 +45,19 @@ func checkProfiles(t *testing.T, target domain.ContainerTarget, args []string, p
 	for _, n := range b.Names(target) {
 		files, _ := b.Files(target, n)
 		df := files["Dockerfile"]
-		if got := domain.ParentOf(df); got != parents[n] {
+		parent := domain.ParentOf(df)
+		t.Logf("実際: %s の親=%q", n, parent)
+		if got := parent; got != parents[n] {
 			t.Errorf("%s の親: got %q, want %q", n, got, parents[n])
 		}
 		got := strings.Join(domain.ExternalImages(df, domain.UsedBuildArgs(df, args)), ",")
+		t.Logf("実際: %s の外部のイメージ=%q", n, got)
 		if got != externals[n] {
 			t.Errorf("%s の外部のイメージ: got %q, want %q", n, got, externals[n])
 		}
 		hasLabels := strings.Contains(string(df), `koya.home="true"`) && strings.Contains(string(df), `koya.session="true"`)
 		mentions := strings.Contains(string(df), "koya.home") || strings.Contains(string(df), "koya.session")
+		t.Logf("実際: %s の目印の LABEL=%v 目印への言及=%v", n, hasLabels, mentions)
 		if n == "claude" && !hasLabels {
 			t.Errorf("claude は koya.home・koya.session の LABEL を持つはず")
 		}
@@ -98,10 +111,13 @@ func TestAC_0003_45_BuiltinWindows(t *testing.T) {
 	for _, n := range b.Names(domain.WindowsTarget) {
 		files, _ := b.Files(domain.WindowsTarget, n)
 		df := files["Dockerfile"]
+		first, _, _ := strings.Cut(string(df), "\n")
+		t.Logf("実際: %s の 1 行目=%q", n, first)
 		if !strings.HasPrefix(string(df), "# escape=`\n") && !strings.HasPrefix(string(df), "# escape=`\r\n") {
 			t.Errorf("%s の 1 行目が # escape=` でない", n)
 		}
 		declares := len(domain.UsedBuildArgs(df, args)) == 1
+		t.Logf("実際: %s の ARG BASE_TAG の宣言=%v", n, declares)
 		if declares != (n == "base") {
 			t.Errorf("%s の ARG BASE_TAG の宣言: %v", n, declares)
 		}
@@ -111,10 +127,13 @@ func TestAC_0003_45_BuiltinWindows(t *testing.T) {
 // AC-0003-42 の 1 つ目：同梱の Windows コンテナ用の base から、残すイメージを求める。
 func TestAC_0003_42_KeepFromBuiltinBase(t *testing.T) {
 	files, err := DefaultBuiltin().Files(domain.WindowsTarget, "base")
+	t.Logf("実際: base のファイルを読んだときのエラー=%v", err)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := domain.KeepBaseImage(files["Dockerfile"], []string{"BASE_TAG=ltsc2025"}); got != "mcr.microsoft.com/windows/server:ltsc2025" {
+	keep := domain.KeepBaseImage(files["Dockerfile"], []string{"BASE_TAG=ltsc2025"})
+	t.Logf("実際: 残すイメージ=%q", keep)
+	if got := keep; got != "mcr.microsoft.com/windows/server:ltsc2025" {
 		t.Errorf("got %q", got)
 	}
 }

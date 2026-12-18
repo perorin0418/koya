@@ -111,11 +111,28 @@ func (c *cli) placeKoya(version string) string {
 func noTempFiles(t *testing.T, dir string) {
 	t.Helper()
 	ents, _ := os.ReadDir(dir)
+	var names []string
+	for _, e := range ents {
+		names = append(names, e.Name())
+	}
+	t.Logf("実際: %s のファイル=%q", dir, names)
 	for _, e := range ents {
 		if strings.HasPrefix(e.Name(), ".koya-update-") {
 			t.Errorf("一時ファイル %s が残っています", e.Name())
 		}
 	}
+}
+
+// logContent は判定に使うファイル p の中身を出す。1 KB を超えるもの（koya の実行ファイルなど）は長さと SHA-256 だけを出す。
+func logContent(t *testing.T, label, p string) {
+	t.Helper()
+	s := content(t, p)
+	if len(s) <= 1024 {
+		t.Logf("実際: %s=%q", label, s)
+		return
+	}
+	sum := sha256.Sum256([]byte(s))
+	t.Logf("実際: %s=%q", label, fmt.Sprintf("%d バイト・SHA-256 %s", len(s), hex.EncodeToString(sum[:])))
 }
 
 func content(t *testing.T, p string) string {
@@ -133,6 +150,8 @@ func TestAC_0012_15_SelfUpdateHelp(t *testing.T) {
 	for _, args := range [][]string{{"-h"}, {"-help"}, {"--h"}, {"--help"}, {"foo", "-h"}} {
 		c.run(append([]string{"self-update"}, args...)...).expect(t, 0, want, "")
 	}
+	t.Logf("実際: 使い方の文=%q", updpres.SelfUpdateUsage)
+	logAPI(t)
 	if want != updpres.SelfUpdateUsage {
 		t.Errorf("使い方の文 %q", updpres.SelfUpdateUsage)
 	}
@@ -148,6 +167,7 @@ func TestAC_0012_16_SelfUpdateFlagError(t *testing.T) {
 	want := specBlock(t, "AC-0012-16") + "\n"
 	c.run("self-update", "-x").expectErr(t, want)
 	c.run("self-update", "foo", "-x").expectErr(t, want)
+	logAPI(t)
 	if n := len(apiRequests()); n != 0 {
 		t.Errorf("要求 %d 回", n)
 	}
@@ -160,6 +180,7 @@ func TestAC_0012_17_SelfUpdatePositional(t *testing.T) {
 	want := specBlock(t, "AC-0012-17") + "\n"
 	c.run("self-update", "foo").expectErr(t, want)
 	c.run("self-update", "--check", "foo").expectErr(t, want)
+	logAPI(t)
 	if n := len(apiRequests()); n != 0 {
 		t.Errorf("要求 %d 回", n)
 	}
@@ -170,6 +191,8 @@ func TestAC_0012_18_CheckCLI(t *testing.T) {
 	setAPI(t, releaseJSON(`{"Tag_Name":"v0.4.0","name":"x","assets":[]}`))
 	c := newCLI(t)
 	c.run("self-update", "--check").expect(t, 0, "新しい版があります: v0.3.0 → v0.4.0（koya self-update で更新できます）\n", "")
+	logAPI(t)
+	t.Logf("実際: 本番の <API の基点>=%q", apiBase)
 	if got := apiRequests(); len(got) != 1 || got[0] != "/repos/perorin0418/koya/releases/latest" {
 		t.Errorf("要求 %q", got)
 	}
@@ -189,6 +212,7 @@ func TestAC_0012_19_LatestErrorsCLI(t *testing.T) {
 	c.run("self-update", "--check").expect(t, 0, "今の版: v0.3.0（開発版のため比べられません）、最新版: \n", "")
 	setAPI(t, releaseJSON(`{"tag_name":1}`))
 	r := c.run("self-update", "--check")
+	r.log(t)
 	if r.code != 1 || !strings.HasPrefix(r.stderr, "koya: 最新リリースの情報を読めません: ") || strings.Count(r.stderr, "\n") != 1 {
 		t.Errorf("%+v", r)
 	}
@@ -211,8 +235,16 @@ func TestAC_0012_20_HeadersCLI(t *testing.T) {
 		apiHeaders, d.headers = nil, nil
 		c.placeKoya("v0.3.0")
 		c.env["GITHUB_TOKEN"] = token
-		if r := c.run("self-update"); r.code != 0 {
+		r := c.run("self-update")
+		r.log(t)
+		if r.code != 0 {
 			t.Fatalf("%+v", r)
+		}
+		for i, hd := range apiHeaders {
+			t.Logf("実際: API への要求 %d の見出し=%q", i+1, fmt.Sprintf("User-Agent: %s / Accept: %s / Authorization: %s", hd.Get("User-Agent"), hd.Get("Accept"), hd.Get("Authorization")))
+		}
+		for i, hd := range d.headers {
+			t.Logf("実際: 配布への要求 %d の見出し=%q", i+1, fmt.Sprintf("User-Agent: %s / Accept: %s / Authorization: %s", hd.Get("User-Agent"), hd.Get("Accept"), hd.Get("Authorization")))
 		}
 		for _, hd := range append(append([]http.Header(nil), apiHeaders...), d.headers...) {
 			if hd.Get("User-Agent") != "koya-self-update" {
@@ -267,6 +299,8 @@ func TestAC_0012_22_RedirectsCLI(t *testing.T) {
 			continue
 		}
 		r.expectErr(t, "koya: v0.4.0 を取ってきます\nkoya: checksums.txt を取ってこられません: Get \""+d.srv.URL+"/r10\": stopped after 10 redirects\n")
+		t.Logf("実際: 配布への要求=%q", d.requests())
+		logContent(t, "koya のファイル", exe)
 		for _, p := range d.requests() {
 			if p == "/r10" {
 				t.Error("/r10 を要求しました")
@@ -307,6 +341,8 @@ func TestAC_0012_24_CheckOnlyCLI(t *testing.T) {
 			args = append(args, "--force")
 		}
 		c.run(args...).expect(t, 0, x.want+"\n", "")
+		t.Logf("実際: 配布への要求=%q", d.requests())
+		logContent(t, "koya のファイル", exe)
 		if len(d.requests()) != 0 || content(t, exe) == "NEWBIN" {
 			t.Errorf("(%s, %s): 配布 %q", x.cur, x.tag, d.requests())
 		}
@@ -329,6 +365,8 @@ func TestAC_0012_25_NoReplaceCLI(t *testing.T) {
 		c := newCLI(t)
 		exe := c.placeKoya(x.cur)
 		c.run("self-update").expect(t, x.code, x.out, x.stderr)
+		t.Logf("実際: 配布への要求=%q", d.requests())
+		logContent(t, "koya のファイル", exe)
 		if len(d.requests()) != 0 || content(t, exe) == "NEWBIN" {
 			t.Errorf("%s: 配布 %q", x.cur, d.requests())
 		}
@@ -342,13 +380,20 @@ func TestAC_0012_26_ReplaceCLI(t *testing.T) {
 	exe := c.placeKoya("v0.3.0")
 	c.run("self-update").expect(t, 0, "koya を更新しました: v0.3.0 → v0.4.0（"+exe+"）\n", "koya: v0.4.0 を取ってきます\n")
 	st, _ := os.Stat(exe)
+	logContent(t, "koya のファイル", exe)
+	if st != nil {
+		t.Logf("実際: koya のファイルの権限=%q", st.Mode().Perm().String())
+	}
 	if content(t, exe) != "NEWBIN" || st.Mode().Perm() != 0o755 {
 		t.Errorf("中身 %q・権限 %v", content(t, exe), st.Mode())
 	}
 	noTempFiles(t, filepath.Dir(exe))
+	_, oldErr := os.Stat(exe + ".old")
+	t.Logf("実際: .old があるか=%q", fmt.Sprint(oldErr == nil))
 	if _, err := os.Stat(exe + ".old"); err == nil {
 		t.Error(".old ができました")
 	}
+	t.Logf("実際: 配布への要求=%q", d.requests())
 	if got := strings.Join(d.requests(), " "); got != "/checksums.txt /"+archiveName {
 		t.Errorf("配布の要求 %q", got)
 	}
@@ -365,6 +410,8 @@ func TestAC_0012_27_ForceCLI(t *testing.T) {
 			name = "dev"
 		}
 		r := c.run("self-update", "--force")
+		r.log(t)
+		logContent(t, "koya のファイル", exe)
 		if r.code != 0 || r.stdout != "koya を更新しました: "+name+" → v0.4.0（"+exe+"）\n" || content(t, exe) != "NEWBIN" {
 			t.Errorf("%s: %+v", name, r)
 		}
@@ -389,6 +436,9 @@ func TestAC_0012_28_SymlinkCLI(t *testing.T) {
 	t.Cleanup(func() { os.Chmod(bin, 0o755) })
 	c.bin = filepath.Join(bin, "koya")
 	c.run("self-update").expect(t, 0, "koya を更新しました: v0.3.0 → v0.4.0（"+filepath.Join(real, "koya")+"）\n", "koya: v0.4.0 を取ってきます\n")
+	link, _ := os.Readlink(c.bin)
+	t.Logf("実際: リンクの先=%q", link)
+	logContent(t, "リンクの先の koya のファイル", filepath.Join(real, "koya"))
 	if l, _ := os.Readlink(c.bin); content(t, filepath.Join(real, "koya")) != "NEWBIN" || l != filepath.Join(real, "koya") {
 		t.Errorf("リンク %q", l)
 	}
@@ -411,6 +461,8 @@ func TestAC_0012_30_MissingAssetsCLI(t *testing.T) {
 		exe := c.placeKoya("v0.3.0")
 		before := content(t, exe)
 		c.run("self-update").expectErr(t, "koya: v0.4.0 を取ってきます\n"+x.want)
+		t.Logf("実際: 配布への要求=%q", d.requests())
+		logContent(t, "koya のファイル", exe)
 		if len(d.requests()) != 0 || content(t, exe) != before {
 			t.Errorf("配布 %q", d.requests())
 		}
@@ -445,6 +497,8 @@ func TestAC_0012_31_VerifyFailuresCLI(t *testing.T) {
 		exe := c.placeKoya("v0.3.0")
 		before := content(t, exe)
 		c.run("self-update").expectErr(t, "koya: v0.4.0 を取ってきます\n"+want+"\n")
+		logContent(t, "koya のファイル", exe)
+		t.Logf("実際: 配布への要求=%q", d.requests())
 		if content(t, exe) != before {
 			t.Errorf("%s: 入れ替わりました", x)
 		}
@@ -468,6 +522,8 @@ func TestAC_0012_36_NotWritableCLI(t *testing.T) {
 	os.Chmod(dir, 0o555)
 	t.Cleanup(func() { os.Chmod(dir, 0o755) })
 	r := c.run("self-update")
+	r.log(t)
+	logContent(t, "koya のファイル", exe)
 	ls := strings.Split(r.stderr, "\n")
 	re := "^koya: " + regexp.QuoteMeta(dir) + ` に書き込めません。管理者権限で実行するか（例: sudo koya self-update）、書き込める場所に置いた koya で実行してください: open ` + regexp.QuoteMeta(dir) + `/\.koya-update-\d+: permission denied$`
 	if r.code != 1 || len(ls) < 2 || ls[0] != "koya: v0.4.0 を取ってきます" || !regexp.MustCompile(re).MatchString(ls[1]) || content(t, exe) != before {
@@ -483,6 +539,7 @@ func TestAC_0012_40_DuplicateAssetCLI(t *testing.T) {
 	c := newCLI(t)
 	exe := c.placeKoya("v0.3.0")
 	c.run("self-update").expect(t, 0, "koya を更新しました: v0.3.0 → v0.4.0（"+exe+"）\n", "koya: v0.4.0 を取ってきます\n")
+	logContent(t, "koya のファイル", exe)
 	if content(t, exe) != "NEWBIN" {
 		t.Error("入れ替わっていません")
 	}

@@ -70,6 +70,12 @@ func TestAC_0001_24_25_26_DetectEngine(t *testing.T) {
 	fakeEngine(t, dir, "nerdctl", "")
 	t.Setenv("PATH", dir)
 	e, err := DetectEngine(env(nil))
+	if e != nil {
+		t.Logf("実際: AC-0001-24 のエンジンの種類=%s エラー=%v", e.Kind, err)
+	} else {
+		t.Logf("実際: AC-0001-24 のエンジン=nil エラー=%v", err)
+	}
+	t.Logf("実際: AC-0001-24 で docker に渡した引数=%q", calls(t, docker))
 	if err != nil || e.Kind != domain.Docker || len(calls(t, docker)) != 1 {
 		t.Errorf("AC-0001-24: %+v %v", e, err)
 	}
@@ -77,12 +83,17 @@ func TestAC_0001_24_25_26_DetectEngine(t *testing.T) {
 	dir2 := t.TempDir()
 	podman := fakeEngine(t, dir2, "podman", "")
 	t.Setenv("PATH", dir2)
-	if _, err := DetectEngine(env(map[string]string{"KOYA_RUNTIME": "nerdctl"})); err == nil || err.Error() != "KOYA_RUNTIME=nerdctl が見つかりません" || len(calls(t, podman)) != 0 {
+	_, err25 := DetectEngine(env(map[string]string{"KOYA_RUNTIME": "nerdctl"}))
+	t.Logf("実際: AC-0001-25 のエラー=%v", err25)
+	t.Logf("実際: AC-0001-25 で podman に渡した引数=%q", calls(t, podman))
+	if err := err25; err == nil || err.Error() != "KOYA_RUNTIME=nerdctl が見つかりません" || len(calls(t, podman)) != 0 {
 		t.Errorf("AC-0001-25: %v", err)
 	}
 
 	t.Setenv("PATH", t.TempDir())
-	if _, err := DetectEngine(env(nil)); err == nil || err.Error() != "podman・docker・nerdctl のどれも見つかりません。どれかをインストールしてください" {
+	_, err26 := DetectEngine(env(nil))
+	t.Logf("実際: AC-0001-26 のエラー=%v", err26)
+	if err := err26; err == nil || err.Error() != "podman・docker・nerdctl のどれも見つかりません。どれかをインストールしてください" {
 		t.Errorf("AC-0001-26: %v", err)
 	}
 }
@@ -97,6 +108,12 @@ func TestAC_0001_29_DetectByPath(t *testing.T) {
 	infrastructure.Verbose, infrastructure.VerboseOut = true, &buf
 	defer func() { infrastructure.Verbose, infrastructure.VerboseOut = oldV, oldOut }()
 	e, err := DetectEngine(env(map[string]string{"KOYA_RUNTIME": bin}))
+	if e != nil {
+		t.Logf("実際: エンジンの種類=%s rootless=%v エラー=%v", e.Kind, e.Rootless, err)
+	} else {
+		t.Logf("実際: エンジン=nil エラー=%v", err)
+	}
+	t.Logf("実際: 詳細ログ=%q", buf.String())
 	if err != nil || e.Kind != domain.Podman || !e.Rootless {
 		t.Fatalf("%+v %v", e, err)
 	}
@@ -113,10 +130,18 @@ func TestAC_0003_14_BuildImage(t *testing.T) {
 	prepared := false
 	err := e.BuildImage(domain.BuildSpec{Image: "localhost/koya/a:latest", Profile: "a", Hash: "eb15c63a9a2c9ad0",
 		Files: map[string][]byte{"Dockerfile": []byte("FROM x\n"), "sub/f": []byte("y")}}, func() error { prepared = true; return nil })
+	t.Logf("実際: エラー=%v 用意の処理を呼んだか=%v", err, prepared)
 	if err != nil || !prepared {
 		t.Fatal(err)
 	}
 	c := calls(t, bin)
+	t.Logf("実際: エンジンに渡した引数=%q", c)
+	df, _ := os.ReadFile(filepath.Join(dir, "df"))
+	t.Logf("実際: ビルドに渡した Dockerfile と sub/f=%q", df)
+	if len(c) == 1 && len(c[0]) == 10 {
+		_, statErr := os.Stat(c[0][9])
+		t.Logf("実際: ビルドの後の一時ディレクトリの有無のエラー=%v", statErr)
+	}
 	if len(c) != 1 || len(c[0]) != 10 || strings.Join(c[0][:9], " ") != "build -t localhost/koya/a:latest --label koya.managed=true --label koya.profile=a --label koya.hash=eb15c63a9a2c9ad0" ||
 		!strings.HasPrefix(filepath.Base(c[0][9]), "koya-build-") {
 		t.Errorf("引数: %q", c)
@@ -134,10 +159,14 @@ func TestAC_0003_15_BuildImageFails(t *testing.T) {
 	bin := fakeEngine(t, t.TempDir(), "podman", `[ "$1" = build ] && exit 1`)
 	e, _ := linuxEngine(t, bin, domain.Podman, false)
 	err := e.BuildImage(domain.BuildSpec{Image: "localhost/koya/a:latest", Profile: "a", Hash: "h", Files: map[string][]byte{"Dockerfile": nil}}, nil)
+	t.Logf("実際: エラー=%v", err)
+	t.Logf("実際: エンジンに渡した引数=%q", calls(t, bin))
 	if err == nil || err.Error() != "podman build に失敗しました: exit status 1" {
 		t.Errorf("%v", err)
 	}
 	tmp := calls(t, bin)[0][9]
+	_, statErr := os.Stat(tmp)
+	t.Logf("実際: 一時ディレクトリの有無のエラー=%v", statErr)
 	if _, err := os.Stat(tmp); !os.IsNotExist(err) {
 		t.Errorf("一時ディレクトリが残っています")
 	}
@@ -153,9 +182,13 @@ func simpleSpec() domain.ContainerSpec {
 func TestAC_0004_43_NerdctlInitFallback(t *testing.T) {
 	bin := fakeEngine(t, t.TempDir(), "nerdctl", `if [ "$1" = run ] && [ "$2" = --init ]; then echo 'exec: "tini": executable file not found' >&2; exit 1; fi`)
 	e, stderr := linuxEngine(t, bin, domain.Nerdctl, false)
-	if err := e.CreateContainer(simpleSpec()); err != nil {
+	err := e.CreateContainer(simpleSpec())
+	t.Logf("実際: エラー=%v", err)
+	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: 標準エラー=%q", stderr.String())
+	t.Logf("実際: エンジンに渡した引数=%q", joinedCalls(t, bin))
 	if stderr.String() != `koya: 警告: nerdctl の --init に使う tini が見つからないため、--init なしでコンテナを作ります（tini をランタイムが動くマシンの PATH に入れると、コンテナを止めるのが速くなります）: nerdctl run: exec: "tini": executable file not found`+"\n" {
 		t.Errorf("標準エラー: %q", stderr.String())
 	}
@@ -171,6 +204,8 @@ func TestAC_0004_44_NoFallbackForPodman(t *testing.T) {
 	bin := fakeEngine(t, t.TempDir(), "podman", `[ "$1" = run ] && { echo 'tini missing' >&2; exit 1; }`)
 	e, _ := linuxEngine(t, bin, domain.Podman, false)
 	err := e.CreateContainer(simpleSpec())
+	t.Logf("実際: エラー=%v", err)
+	t.Logf("実際: エンジンに渡した引数=%q", joinedCalls(t, bin))
 	if err == nil || err.Error() != "podman run: tini missing" || len(calls(t, bin)) != 1 {
 		t.Errorf("%v %q", err, joinedCalls(t, bin))
 	}
@@ -185,9 +220,12 @@ container) printf '/koya-web-x-11111111\tweb\t`+w+`\texited\t<no value>\t\nkoya-
 esac`)
 	e, _ := linuxEngine(t, bin, domain.Podman, false)
 	list, err := e.ListContainers(w, "")
+	t.Logf("実際: エラー=%v", err)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: エンジンに渡した引数=%q", calls(t, bin))
+	t.Logf("実際: 一覧=%+v", list)
 	want := [][]string{
 		{"ps", "-a", "-q", "--filter", "label=koya.managed=true", "--filter", "label=koya.workdir=" + w},
 		{"container", "inspect", "--format", `{{.Name}}	{{index .Config.Labels "koya.profile"}}	{{index .Config.Labels "koya.workdir"}}	{{.State.Status}}	{{index .Config.Labels "koya.hash"}}	{{index .Config.Labels "koya.opts"}}`, "aaa", "bbb"},
@@ -205,7 +243,10 @@ esac`)
 func TestAC_0007_05_ListPsFails(t *testing.T) {
 	bin := fakeEngine(t, t.TempDir(), "podman", `[ "$1" = ps ] && { echo 'cannot connect' >&2; exit 125; }`)
 	e, _ := linuxEngine(t, bin, domain.Podman, false)
-	if _, err := e.ListContainers("/w", ""); err == nil || err.Error() != "podman ps: cannot connect" || len(calls(t, bin)) != 1 {
+	_, errList := e.ListContainers("/w", "")
+	t.Logf("実際: エラー=%v", errList)
+	t.Logf("実際: エンジンに渡した引数=%q", joinedCalls(t, bin))
+	if err := errList; err == nil || err.Error() != "podman ps: cannot connect" || len(calls(t, bin)) != 1 {
 		t.Errorf("%v", err)
 	}
 }
@@ -217,7 +258,9 @@ ps) echo c1 ;;
 container) echo 'no such object: c1' >&2; exit 125 ;;
 esac`)
 	e, _ := linuxEngine(t, bin, domain.Podman, false)
-	if _, err := e.ListContainers("/w", ""); err == nil || err.Error() != "podman container: no such object: c1" {
+	_, errList := e.ListContainers("/w", "")
+	t.Logf("実際: エラー=%v", errList)
+	if err := errList; err == nil || err.Error() != "podman container: no such object: c1" {
 		t.Errorf("%v", err)
 	}
 }
@@ -230,7 +273,10 @@ func TestAC_0010_14_RemoveContainer(t *testing.T) {
 		bin := fakeEngine(t, t.TempDir(), "podman", extra+"\n"+ls)
 		e, _ := linuxEngine(t, bin, domain.Podman, false)
 		err := e.RemoveContainer(name)
-		return joinedCalls(t, bin), err
+		got := joinedCalls(t, bin)
+		t.Logf("実際: エラー=%v", err)
+		t.Logf("実際: エンジンに渡した引数=%q", got)
+		return got, err
 	}
 	got, err := run("")
 	want := []string{"rm -f " + name, "volume ls -q --filter name=" + name + "-unc", "volume rm -f " + name + "-unc-1", "volume rm -f " + name + "-unc"}
@@ -261,6 +307,7 @@ func TestAC_0009_04_PodmanSocketMissing(t *testing.T) {
 		bin := fakeEngine(t, t.TempDir(), "podman", `[ "$*" = "`+podmanSocketInfo+`" ] && printf 'unix:///run/user/1000/podman/podman.sock\tfalse'`)
 		e, _ := linuxEngine(t, bin, domain.Podman, rootless)
 		_, err := e.DetectDood(me, "localhost/koya/base:latest", env(nil))
+		t.Logf("実際: rootless=%v のエラー=%v", rootless, err)
 		cmd := "systemctl --user enable --now podman.socket"
 		if !rootless {
 			cmd = "sudo systemctl enable --now podman.socket"
@@ -281,7 +328,9 @@ func TestAC_0009_05_PodmanSocketErrors(t *testing.T) {
 	for i, c := range cases {
 		bin := fakeEngine(t, t.TempDir(), "podman", `[ "$*" = "`+podmanSocketInfo+`" ] && { `+c.body+`; }`)
 		e, _ := linuxEngine(t, bin, domain.Podman, true)
-		if _, err := e.DetectDood(me, "img", env(nil)); err == nil || err.Error() != c.want {
+		_, errDood := e.DetectDood(me, "img", env(nil))
+		t.Logf("実際: (%c) エラー=%v", 'a'+i, errDood)
+		if err := errDood; err == nil || err.Error() != c.want {
 			t.Errorf("(%c) %v", 'a'+i, err)
 		}
 	}
@@ -293,9 +342,12 @@ func TestAC_0009_07_DockerSocket(t *testing.T) {
 		bin := fakeEngine(t, t.TempDir(), "docker", body+"\n"+`[ "$1" = run ] && echo 988`)
 		e, _ := linuxEngine(t, bin, domain.Docker, false)
 		d, err := e.DetectDood(me, "localhost/koya/base:latest", getenv)
+		t.Logf("実際: エラー=%v", err)
 		if err != nil {
 			t.Fatal(err)
 		}
+		t.Logf("実際: ソケット=%q つなぐ先=%q", d.Socket, d.Target())
+		t.Logf("実際: エンジンに渡した引数=%q", joinedCalls(t, bin))
 		return d, joinedCalls(t, bin)
 	}
 	d, c := run("", env(map[string]string{"DOCKER_HOST": "  unix:///srv/docker.sock  "}))
@@ -318,10 +370,17 @@ func TestAC_0009_08_DockerSocketGroup(t *testing.T) {
 [ "$1" = run ] && echo 988`)
 	e, _ := linuxEngine(t, bin, domain.Docker, false)
 	d, err := e.DetectDood(me, "localhost/koya/base:latest", env(nil))
+	if d != nil {
+		t.Logf("実際: エラー=%v 警告=%q", err, d.Warning)
+	} else {
+		t.Logf("実際: 結果=nil エラー=%v", err)
+	}
 	if err != nil || d.Warning != "" {
 		t.Fatalf("%v %q", err, d.Warning)
 	}
 	c := joinedCalls(t, bin)
+	t.Logf("実際: エンジンに渡した引数=%q", c)
+	t.Logf("実際: DooD の引数=%q", d.Args())
 	if c[len(c)-1] != "run --rm --security-opt label=disable -v /run/user/1000/docker.sock:/koya-probe.sock --entrypoint stat localhost/koya/base:latest -c %g /koya-probe.sock" {
 		t.Errorf("調べる run: %q", c)
 	}
@@ -342,6 +401,11 @@ func TestAC_0009_09_SocketGroupWarning(t *testing.T) {
 [ "$1" = run ] && { `+c.body+`; }`)
 		e, _ := linuxEngine(t, bin, domain.Docker, false)
 		d, err := e.DetectDood(me, "localhost/koya/base:latest", env(nil))
+		if d != nil {
+			t.Logf("実際: (%c) エラー=%v 警告=%q DooD の引数=%q", 'a'+i, err, d.Warning, d.Args())
+		} else {
+			t.Logf("実際: (%c) 結果=nil エラー=%v", 'a'+i, err)
+		}
 		if err != nil || d.Warning != c.warn || strings.Contains(strings.Join(d.Args(), " "), "--group-add") {
 			t.Errorf("(%c) %v %q %q", 'a'+i, err, d.Warning, d.Args())
 		}
@@ -353,6 +417,8 @@ func TestAC_0009_10_SocketGroupNeeded(t *testing.T) {
 	bin := fakeEngine(t, t.TempDir(), "docker", `[ "$1" = run ] && echo 988`)
 	e, _ := linuxEngine(t, bin, domain.Docker, true)
 	d, err := e.DetectDood(me, "localhost/koya/base:latest", env(map[string]string{"DOCKER_HOST": "unix:///run/user/1000/docker.sock"}))
+	t.Logf("実際: docker のエラー=%v 結果=%+v", err, d)
+	t.Logf("実際: docker に渡した引数=%q", joinedCalls(t, bin))
 	if err != nil || strings.Contains(strings.Join(joinedCalls(t, bin), "\n"), "--entrypoint stat") || d.GID >= 0 {
 		t.Errorf("docker: %v %+v", err, d)
 	}
@@ -360,9 +426,11 @@ func TestAC_0009_10_SocketGroupNeeded(t *testing.T) {
 [ "$1" = run ] && echo 0`)
 	e, _ = linuxEngine(t, bin, domain.Podman, false)
 	d, err = e.DetectDood(me, "localhost/koya/base:latest", env(nil))
+	t.Logf("実際: podman のエラー=%v", err)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: podman の DooD の引数=%q", d.Args())
 	if got := strings.Join(d.Args(), " "); got != "-v /run/user/1000/podman/podman.sock:/run/podman/podman.sock -e DOCKER_HOST=unix:///run/podman/podman.sock -e CONTAINER_HOST=unix:///run/podman/podman.sock --group-add 0 --security-opt label=disable" {
 		t.Errorf("podman: %s", got)
 	}
@@ -374,6 +442,12 @@ func TestAC_0009_20_DockerSocketOnMac(t *testing.T) {
 	e, _ := linuxEngine(t, bin, domain.Docker, true)
 	e.GOOS = "darwin"
 	d, err := e.DetectDood(me, "img", env(map[string]string{"DOCKER_HOST": "unix:///Users/me/.docker/run/docker.sock"}))
+	if d != nil {
+		t.Logf("実際: エラー=%v ソケット=%q つなぐ先=%q", err, d.Socket, d.Target())
+	} else {
+		t.Logf("実際: 結果=nil エラー=%v", err)
+	}
+	t.Logf("実際: エンジンに渡した引数=%q", joinedCalls(t, bin))
 	if err != nil || d.Socket != "/var/run/docker.sock" || d.Target() != "/var/run/docker.sock" || len(calls(t, bin)) != 0 {
 		t.Errorf("%v %+v %q", err, d, joinedCalls(t, bin))
 	}
@@ -404,24 +478,34 @@ esac`
 func TestAC_0009_11_NerdctlErrors(t *testing.T) {
 	bin := fakeEngine(t, t.TempDir(), "nerdctl", "")
 	e, _ := linuxEngine(t, bin, domain.Nerdctl, true)
-	if _, err := e.DetectDood(me, "img", env(nil)); err == nil || err.Error() != "--dood は rootless の nerdctl では使えません" || len(calls(t, bin)) != 0 {
+	_, errA := e.DetectDood(me, "img", env(nil))
+	t.Logf("実際: (a) エラー=%v", errA)
+	t.Logf("実際: (a) エンジンに渡した引数=%q", joinedCalls(t, bin))
+	if err := errA; err == nil || err.Error() != "--dood は rootless の nerdctl では使えません" || len(calls(t, bin)) != 0 {
 		t.Errorf("(a) %v", err)
 	}
 	five := strings.Join(strings.Split(sixDefaults, "\n")[:5], "\n")
 	bin = fakeEngine(t, t.TempDir(), "nerdctl", "[ \"$1\" = --help ] && cat <<'EOF'\n"+strings.Replace(five, "CNIPATH", "/opt/cni/bin", 1)+"\nEOF")
 	e, _ = linuxEngine(t, bin, domain.Nerdctl, false)
-	if _, err := e.DetectDood(me, "img", env(nil)); err == nil || err.Error() != "nerdctl の --cni-netconfpath の値が分かりません（nerdctl --help に既定値がありません）" {
+	_, errB := e.DetectDood(me, "img", env(nil))
+	t.Logf("実際: (b) エラー=%v", errB)
+	if err := errB; err == nil || err.Error() != "nerdctl の --cni-netconfpath の値が分かりません（nerdctl --help に既定値がありません）" {
 		t.Errorf("(b) %v", err)
 	}
 	tcp := strings.Replace(strings.Replace(sixDefaults, "CNIPATH", "/opt/cni/bin", 1), `(default "/run/containerd/containerd.sock")`, `(default "tcp://10.0.0.1:1234")`, 1)
 	bin = fakeEngine(t, t.TempDir(), "nerdctl", "[ \"$1\" = --help ] && cat <<'EOF'\n"+tcp+"\nEOF")
 	e, _ = linuxEngine(t, bin, domain.Nerdctl, false)
-	if _, err := e.DetectDood(me, "img", env(nil)); err == nil || err.Error() != "--dood はソケットでつなぐ containerd でだけ使えます（今のつなぎ先: tcp://10.0.0.1:1234）" || len(calls(t, bin)) != 1 {
+	_, errC := e.DetectDood(me, "img", env(nil))
+	t.Logf("実際: (c) エラー=%v", errC)
+	t.Logf("実際: (c) エンジンに渡した引数=%q", joinedCalls(t, bin))
+	if err := errC; err == nil || err.Error() != "--dood はソケットでつなぐ containerd でだけ使えます（今のつなぎ先: tcp://10.0.0.1:1234）" || len(calls(t, bin)) != 1 {
 		t.Errorf("(c) %v", err)
 	}
 	bin = fakeEngine(t, t.TempDir(), "nerdctl", `[ "$1" = --help ] && { echo bad >&2; exit 1; }`)
 	e, _ = linuxEngine(t, bin, domain.Nerdctl, false)
-	if _, err := e.DetectDood(me, "img", env(nil)); err == nil || err.Error() != "nerdctl の設定を調べられません: nerdctl --help: bad" {
+	_, errD := e.DetectDood(me, "img", env(nil))
+	t.Logf("実際: (d) エラー=%v", errD)
+	if err := errD; err == nil || err.Error() != "nerdctl の設定を調べられません: nerdctl --help: bad" {
 		t.Errorf("(d) %v", err)
 	}
 }
@@ -432,6 +516,8 @@ func TestAC_0009_15_NerdctlInspectFails(t *testing.T) {
 	e, _ := linuxEngine(t, bin, domain.Nerdctl, false)
 	_, err := e.DetectDood(me, "localhost/koya/base:latest", env(nil))
 	c := joinedCalls(t, bin)
+	t.Logf("実際: エラー=%v", err)
+	t.Logf("実際: エンジンに渡した引数=%q", c)
 	if err == nil || err.Error() != "nerdctl の本体の場所を調べられません: nerdctl inspect: gone" || c[len(c)-1] != "rm -f abc123" {
 		t.Errorf("%v %q", err, c)
 	}
@@ -442,6 +528,12 @@ func TestAC_0009_16_NerdctlDood(t *testing.T) {
 	bin := fakeEngine(t, t.TempDir(), "nerdctl", nerdctlBody("/opt/cni/bin", ""))
 	e, _ := linuxEngine(t, bin, domain.Nerdctl, false)
 	d, err := e.DetectDood(me, "localhost/koya/base:latest", env(nil))
+	if d != nil {
+		t.Logf("実際: エラー=%v 警告=%q ソケット=%q つなぐ先=%q", err, d.Warning, d.Socket, d.Target())
+	} else {
+		t.Logf("実際: 結果=nil エラー=%v", err)
+	}
+	t.Logf("実際: エンジンに渡した引数=%q", joinedCalls(t, bin))
 	if err != nil || d.Warning != "" || d.Socket != "/run/containerd/containerd.sock" || d.Target() != "/run/containerd/containerd.sock" {
 		t.Fatalf("%v %+v", err, d)
 	}
@@ -453,6 +545,7 @@ func TestAC_0009_16_NerdctlDood(t *testing.T) {
 	s := simpleSpec()
 	s.Dood = d
 	got := strings.Join(domain.LinuxCreateArgs(s, e.Traits(me), "linux"), " ")
+	t.Logf("実際: 作成の引数=%q", got)
 	if !strings.HasSuffix(got, "-v /run/containerd:/run/containerd -v /var/lib/containerd/io.containerd.snapshotter.v1.overlayfs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs -v /var/lib/nerdctl:/var/lib/nerdctl -v /etc/cni/net.d:/etc/cni/net.d -v /opt/cni/bin:/opt/cni/bin:ro -v /usr/bin/nerdctl:/usr/bin/nerdctl:ro --privileged -e CONTAINERD_ADDRESS=/run/containerd/containerd.sock -e CONTAINERD_NAMESPACE=default -e CONTAINERD_SNAPSHOTTER=overlayfs -e CNI_PATH=/opt/cni/bin -e NETCONFPATH=/etc/cni/net.d") {
 		t.Errorf("作成の引数: %s", got)
 	}
@@ -463,14 +556,18 @@ func TestAC_0009_17_SetupNerdctl(t *testing.T) {
 	bin := fakeEngine(t, t.TempDir(), "nerdctl", nerdctlBody("/opt/it's/bin", ""))
 	e, _ := linuxEngine(t, bin, domain.Nerdctl, false)
 	d, err := e.DetectDood(me, "localhost/koya/base:latest", env(nil))
+	t.Logf("実際: DooD を調べたときのエラー=%v", err)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.SetupNerdctl("C", d); err != nil {
+	errSetup := e.SetupNerdctl("C", d)
+	t.Logf("実際: スクリプトを置くときのエラー=%v", errSetup)
+	if err := errSetup; err != nil {
 		t.Fatal(err)
 	}
 	c := calls(t, bin)
 	last := c[len(c)-1]
+	t.Logf("実際: 最後にエンジンに渡した引数=%q", last)
 	if strings.Join(last[:7], " ") != `exec -u 0 C sh -c mkdir -p "$(dirname "$2")" && printf '%s' "$1" > "$2" && chmod 0755 "$2"` ||
 		last[7] != "koya-nerdctl" || !strings.Contains(last[8], `export CNI_PATH='/opt/it'\''s/bin'`) || last[9] != "/usr/local/bin/nerdctl" {
 		t.Errorf("exec: %q", last)
@@ -478,12 +575,16 @@ func TestAC_0009_17_SetupNerdctl(t *testing.T) {
 	bin = fakeEngine(t, t.TempDir(), "nerdctl", nerdctlBody("/opt/cni/bin", `[ "$1" = exec ] && { echo denied >&2; exit 1; }`))
 	e, _ = linuxEngine(t, bin, domain.Nerdctl, false)
 	d, _ = e.DetectDood(me, "localhost/koya/base:latest", env(nil))
-	if err := e.SetupNerdctl("C", d); err == nil || err.Error() != "コンテナに nerdctl のスクリプトを置けませんでした: nerdctl exec: denied" {
+	errFail := e.SetupNerdctl("C", d)
+	t.Logf("実際: exec が失敗したときのエラー=%v", errFail)
+	if err := errFail; err == nil || err.Error() != "コンテナに nerdctl のスクリプトを置けませんでした: nerdctl exec: denied" {
 		t.Errorf("失敗: %v", err)
 	}
 	d.Nerdctl.Binary = "/usr/local/bin/nerdctl"
 	n := len(calls(t, bin))
-	if err := e.SetupNerdctl("C", d); err != nil || len(calls(t, bin)) != n {
+	errLocal := e.SetupNerdctl("C", d)
+	t.Logf("実際: 本体が /usr/local/bin/nerdctl のときのエラー=%v 呼び出しの数=%d→%d", errLocal, n, len(calls(t, bin)))
+	if err := errLocal; err != nil || len(calls(t, bin)) != n {
 		t.Errorf("本体が /usr/local/bin/nerdctl なら exec を出さないはずです")
 	}
 }
@@ -494,6 +595,8 @@ func TestAC_0009_18_CheckIptables(t *testing.T) {
 	e, _ := linuxEngine(t, bin, domain.Nerdctl, false)
 	d := &domain.DoodResult{Kind: domain.Nerdctl}
 	e.CheckDoodCommand("C", d)
+	t.Logf("実際: 確かめたか=%v コマンドの有無=%v パッケージ=%q", d.Checked, d.HasCommand, d.Package())
+	t.Logf("実際: エンジンに渡した引数=%q", joinedCalls(t, bin))
 	if !d.Checked || d.HasCommand || d.Package() != "iptables-nft" {
 		t.Errorf("%+v", d)
 	}
@@ -513,6 +616,8 @@ func TestAC_0009_21_NerdctlProbeFails(t *testing.T) {
 		e, _ := linuxEngine(t, bin, domain.Nerdctl, false)
 		_, err := e.DetectDood(me, "localhost/koya/base:latest", env(nil))
 		all := strings.Join(joinedCalls(t, bin), "\n")
+		t.Logf("実際: (%c) エラー=%v", 'a'+i, err)
+		t.Logf("実際: (%c) エンジンに渡した引数=%q", 'a'+i, joinedCalls(t, bin))
 		if err == nil || err.Error() != c.want || strings.Contains(all, "rm -f") || strings.Contains(all, "inspect") {
 			t.Errorf("(%c) %v %q", 'a'+i, err, all)
 		}
@@ -524,6 +629,8 @@ func TestAC_0009_22_NerdctlPluginsFail(t *testing.T) {
 	bin := fakeEngine(t, t.TempDir(), "nerdctl", nerdctlBody("/opt/cni/bin", `[ "$1" = info ] && { echo 'no plugins' >&2; exit 1; }`))
 	e, _ := linuxEngine(t, bin, domain.Nerdctl, false)
 	_, err := e.DetectDood(me, "localhost/koya/base:latest", env(nil))
+	t.Logf("実際: エラー=%v", err)
+	t.Logf("実際: エンジンに渡した引数=%q", joinedCalls(t, bin))
 	if err == nil || err.Error() != "containerd のプラグインの情報を調べられません: nerdctl info: no plugins" || strings.Contains(strings.Join(joinedCalls(t, bin), "\n"), "create") {
 		t.Errorf("%v", err)
 	}
@@ -537,14 +644,20 @@ func TestAC_0009_22_NerdctlPluginsFail(t *testing.T) {
 func TestAC_0011_03_NotWindows(t *testing.T) {
 	d := NewDaemonService()
 	want := "--win（Windows コンテナ）は Windows 版の koya でだけ使えます（WSL の中の koya からは使えません）"
-	if _, err := d.Attach(); err == nil || err.Error() != want {
+	_, errAttach := d.Attach()
+	t.Logf("実際: Attach のエラー=%v", errAttach)
+	if err := errAttach; err == nil || err.Error() != want {
 		t.Errorf("Attach: %v", err)
 	}
 	base := func() (domain.WindowsBase, error) { _, err := d.HostBuild(); return domain.WindowsBase{}, err }
-	if _, err := d.Ensure(base); err == nil || err.Error() != want {
+	_, errEnsure := d.Ensure(base)
+	t.Logf("実際: Ensure のエラー=%v", errEnsure)
+	if err := errEnsure; err == nil || err.Error() != want {
 		t.Errorf("Ensure: %v", err)
 	}
-	if err := d.RequestUninstall(); err == nil || err.Error() != want {
+	errUninstall := d.RequestUninstall()
+	t.Logf("実際: RequestUninstall のエラー=%v", errUninstall)
+	if err := errUninstall; err == nil || err.Error() != want {
 		t.Errorf("RequestUninstall: %v", err)
 	}
 }
@@ -553,6 +666,7 @@ func TestAC_0011_03_NotWindows(t *testing.T) {
 func TestAC_0011_05_NotAdminOnLinux(t *testing.T) {
 	d := NewDaemonService()
 	for name, err := range map[string]error{"_install": d.Install("u"), "_start": d.Start(), "_uninstall": d.Uninstall()} {
+		t.Logf("実際: %s のエラー=%v", name, err)
 		if err == nil || err.Error() != "管理者として実行してください" {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -562,6 +676,7 @@ func TestAC_0011_05_NotAdminOnLinux(t *testing.T) {
 // AC-0011-06（単体で確かめられる部分）: Linux の koya の koya win status の 2 行。
 func TestAC_0011_06_StatusOnLinux(t *testing.T) {
 	got := NewDaemonService().Status(func(int) (domain.WindowsBase, error) { return domain.WindowsBase{}, nil })
+	t.Logf("実際: 標準出力=%q", got)
 	want := "Docker の版（固定）: 29.9.3\nホスト: --win（Windows コンテナ）は Windows 版の koya でだけ使えます（WSL の中の koya からは使えません）\n"
 	if got != want {
 		t.Errorf("%q", got)

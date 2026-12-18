@@ -43,6 +43,7 @@ func TestAC_0012_34_ReplaceModes(t *testing.T) {
 			if got := readFile(t, c.p); got != c.content {
 				t.Errorf("%s の中身 %q", c.p, got)
 			}
+			logStat(t, c.p)
 			if st, err := os.Stat(c.p); err != nil || st.Mode().Perm() != c.mode {
 				t.Errorf("%s の権限 %v %v", c.p, st.Mode(), err)
 			}
@@ -51,6 +52,7 @@ func TestAC_0012_34_ReplaceModes(t *testing.T) {
 
 		none := filepath.Join(d, "none")
 		err := Replace(fs, "linux", none, []byte("x"))
+		t.Logf("実際: エラー=%v", err)
 		if err == nil || err.Error() != "stat "+none+": no such file or directory" {
 			t.Errorf("エラー %v", err)
 		}

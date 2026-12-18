@@ -201,6 +201,9 @@ func runSelfUpdate(t *testing.T, cur, apiBase, exe string, check, force bool) re
 		fmt.Fprintln(&errb, "koya:", err)
 		code = 1
 	}
+	t.Logf("実際: 終了コード=%d", code)
+	t.Logf("実際: 標準出力=%q", out.String())
+	t.Logf("実際: 標準エラー=%q", errb.String())
 	return result{out.String(), errb.String(), code}
 }
 
@@ -210,6 +213,7 @@ func readFile(t *testing.T, p string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: %s の中身=%q", filepath.Base(p), b)
 	return string(b)
 }
 
@@ -220,6 +224,13 @@ func noTempLeft(t *testing.T, d string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var left []string
+	for _, e := range ents {
+		if strings.HasPrefix(e.Name(), ".koya-update-") {
+			left = append(left, e.Name())
+		}
+	}
+	t.Logf("実際: 残った一時ファイル=%q", left)
 	for _, e := range ents {
 		if strings.HasPrefix(e.Name(), ".koya-update-") {
 			t.Errorf("一時ファイル %s が残っている", e.Name())
@@ -236,6 +247,31 @@ func skipUnlessUnixNonRoot(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root では権限 0555 のフォルダーにも書き込める")
 	}
+}
+
+// actual は、判定に使う実際の値 v を「実際: <項目>=<値>」の形で出力し、v をそのまま返す。
+func actual[T any](t *testing.T, label string, v T) T {
+	t.Helper()
+	switch x := any(v).(type) {
+	case string:
+		t.Logf("実際: %s=%q", label, x)
+	case []string:
+		t.Logf("実際: %s=%q", label, x)
+	default:
+		t.Logf("実際: %s=%v", label, x)
+	}
+	return v
+}
+
+// logStat は、p の状態（有無・権限・stat のエラー）を「実際: 」の行で出力する。
+func logStat(t *testing.T, p string) {
+	t.Helper()
+	st, err := os.Lstat(p)
+	if err != nil {
+		t.Logf("実際: %s の状態=無い・読めない（%v）", filepath.Base(p), err)
+		return
+	}
+	t.Logf("実際: %s の状態=あり 権限=%v", filepath.Base(p), st.Mode())
 }
 
 // within は、t が [from, to] の間（秒の単位の丸めを許す）にあるかを返す。

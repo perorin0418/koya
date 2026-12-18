@@ -35,13 +35,18 @@ func TestAC_0012_18_LatestReleaseCaseInsensitive(t *testing.T) {
 		t.Fatalf("結果 %+v", r)
 	}
 	reqs := api.reqs()
+	t.Logf("実際: 要求の回数=%d", len(reqs))
+	for _, q := range reqs {
+		t.Logf("実際: 要求=%s %s", q.Method, q.URL.Path)
+	}
 	if len(reqs) != 1 || reqs[0].Method != http.MethodGet || reqs[0].URL.Path != latestPath {
 		t.Fatalf("要求 %v", api.paths())
 	}
+	t.Logf("実際: 本番の <API の基点>=%q", domain.DefaultAPIBase)
 	if domain.DefaultAPIBase != "https://api.github.com/" {
 		t.Errorf("本番の <API の基点> %q", domain.DefaultAPIBase)
 	}
-	if got := domain.LatestReleaseURL(domain.DefaultAPIBase); got != "https://api.github.com/repos/perorin0418/koya/releases/latest" {
+	if got := actual(t, "本番の取得先", domain.LatestReleaseURL(domain.DefaultAPIBase)); got != "https://api.github.com/repos/perorin0418/koya/releases/latest" {
 		t.Errorf("本番の取得先 %q", got)
 	}
 }
@@ -93,19 +98,23 @@ func TestAC_0012_20_RequestHeaders(t *testing.T) {
 		t.Fatalf("結果 %+v", r)
 	}
 	for _, q := range append(rel.api.reqs(), rel.dist.reqs()...) {
-		if ua := q.Header.Get("User-Agent"); ua != "koya-self-update" {
+		if ua := actual(t, q.URL.Path+" の User-Agent", q.Header.Get("User-Agent")); ua != "koya-self-update" {
 			t.Errorf("%s の User-Agent %q", q.URL.Path, ua)
 		}
 	}
 	for _, q := range rel.api.reqs() {
+		t.Logf("実際: API の %s の Accept=%q Authorization=%q", q.URL.Path, q.Header.Get("Accept"), q.Header.Get("Authorization"))
 		if q.Header.Get("Accept") != "application/vnd.github+json" || q.Header.Get("Authorization") != "Bearer abc" {
 			t.Errorf("API の見出し %v", q.Header)
 		}
 	}
-	if len(rel.dist.reqs()) != 2 {
+	if len(actual(t, "配布のサーバーへの要求", rel.dist.paths())) != 2 {
 		t.Fatalf("配布のサーバーへの要求 %v", rel.dist.paths())
 	}
 	for _, q := range rel.dist.reqs() {
+		_, hasAccept := q.Header["Accept"]
+		_, hasAuth := q.Header["Authorization"]
+		t.Logf("実際: 配布のサーバーへの %s に Accept あり=%v Authorization あり=%v", q.URL.Path, hasAccept, hasAuth)
 		if _, ok := q.Header["Accept"]; ok {
 			t.Errorf("配布のサーバーへの %s に Accept が付いた", q.URL.Path)
 		}
@@ -124,6 +133,8 @@ func TestAC_0012_20_RequestHeaders(t *testing.T) {
 		t.Fatalf("結果 %+v", r)
 	}
 	for _, q := range rel.api.reqs()[n:] {
+		_, hasAuth := q.Header["Authorization"]
+		t.Logf("実際: API の %s の Accept=%q Authorization あり=%v", q.URL.Path, q.Header.Get("Accept"), hasAuth)
 		if q.Header.Get("Accept") != "application/vnd.github+json" {
 			t.Errorf("API の Accept %v", q.Header)
 		}
@@ -132,7 +143,7 @@ func TestAC_0012_20_RequestHeaders(t *testing.T) {
 		}
 	}
 	for _, q := range append(rel.api.reqs(), rel.dist.reqs()...) {
-		if ua := q.Header.Get("User-Agent"); ua != "koya-self-update" {
+		if ua := actual(t, q.URL.Path+" の User-Agent", q.Header.Get("User-Agent")); ua != "koya-self-update" {
 			t.Errorf("%s の User-Agent %q", q.URL.Path, ua)
 		}
 	}
@@ -149,10 +160,16 @@ func TestAC_0012_21_Timeouts(t *testing.T) {
 	if r.code != 0 || r.stdout != newerLine {
 		t.Fatalf("結果 %+v", r)
 	}
+	t.Logf("実際: 本体の更新のタイムアウト=%v 版の確認のタイムアウト=%v", domain.SelfUpdateTimeout, domain.CheckTimeout)
 	if domain.SelfUpdateTimeout != 2*time.Minute || domain.CheckTimeout != 3*time.Second {
 		t.Errorf("タイムアウト %v・%v", domain.SelfUpdateTimeout, domain.CheckTimeout)
 	}
 	s := NewSelfUpdateService("v0.3.0", domain.DefaultAPIBase)
+	if g, ok := s.Source.(*infrastructure.Getter); ok {
+		t.Logf("実際: 本体の更新の取得のタイムアウト=%v <API の基点>=%q", g.Client.Timeout, g.APIBase)
+	} else {
+		t.Logf("実際: 本体の更新の取得=%T", s.Source)
+	}
 	if g, ok := s.Source.(*infrastructure.Getter); !ok || g.Client.Timeout != 2*time.Minute || g.APIBase != domain.DefaultAPIBase {
 		t.Errorf("本体の更新の取得 %#v", s.Source)
 	}
@@ -197,7 +214,7 @@ func TestAC_0012_22_Redirects(t *testing.T) {
 		if r.code != 1 || len(lines) < 2 || lines[1] != want {
 			t.Fatalf("結果 %+v\nwant %q", r, want)
 		}
-		for _, p := range rel.dist.paths() {
+		for _, p := range actual(t, "配布のサーバーへの要求", rel.dist.paths()) {
 			if p == "/r10" {
 				t.Errorf("/r10 への要求を受けた")
 			}
@@ -250,7 +267,7 @@ func TestAC_0012_24_CheckOnly(t *testing.T) {
 			if got := readFile(t, exe); got != "OLD" {
 				t.Errorf("実行ファイル %q", got)
 			}
-			if p := rel.dist.paths(); len(p) != 0 {
+			if p := actual(t, "配布のサーバーへの要求", rel.dist.paths()); len(p) != 0 {
 				t.Errorf("配布のサーバーへの要求 %v", p)
 			}
 		})
@@ -282,7 +299,7 @@ func TestAC_0012_25_NoOptionsNoReplace(t *testing.T) {
 			if got := readFile(t, exe); got != "OLD" {
 				t.Errorf("実行ファイル %q", got)
 			}
-			if p := rel.dist.paths(); len(p) != 0 {
+			if p := actual(t, "配布のサーバーへの要求", rel.dist.paths()); len(p) != 0 {
 				t.Errorf("配布のサーバーへの要求 %v", p)
 			}
 		})
@@ -301,14 +318,16 @@ func TestAC_0012_26_Replace(t *testing.T) {
 	if got := readFile(t, exe); got != "NEWBIN" {
 		t.Errorf("中身 %q", got)
 	}
+	logStat(t, exe)
 	if st, err := os.Stat(exe); err != nil || st.Mode().Perm() != 0o755 {
 		t.Errorf("権限 %v %v", st, err)
 	}
 	noTempLeft(t, d)
+	logStat(t, exe+".old")
 	if _, err := os.Stat(exe + ".old"); !os.IsNotExist(err) {
 		t.Errorf("koya.old ができた: %v", err)
 	}
-	if p := rel.dist.paths(); len(p) != 2 || p[0] != "/sums" || p[1] != "/asset" {
+	if p := actual(t, "配布のサーバーへの要求", rel.dist.paths()); len(p) != 2 || p[0] != "/sums" || p[1] != "/asset" {
 		t.Errorf("配布のサーバーへの要求 %v", p)
 	}
 }
@@ -360,7 +379,7 @@ func TestAC_0012_28_ReplaceSymlinkTarget(t *testing.T) {
 	if got := readFile(t, filepath.Join(real, "koya")); got != "NEWBIN" {
 		t.Errorf("中身 %q", got)
 	}
-	if to, err := os.Readlink(filepath.Join(bin, "koya")); err != nil || to != filepath.Join(real, "koya") {
+	if to, err := os.Readlink(filepath.Join(bin, "koya")); actual(t, "リンクのエラー", err) != nil || actual(t, "リンク先", to) != filepath.Join(real, "koya") {
 		t.Errorf("リンク %q %v", to, err)
 	}
 	noTempLeft(t, real)
@@ -392,7 +411,7 @@ func TestAC_0012_30_MissingAssets(t *testing.T) {
 			if want := "koya: v0.4.0 を取ってきます\n" + c.want + "\n"; r.code != 1 || r.stderr != want {
 				t.Fatalf("結果 %+v\nwant %q", r, want)
 			}
-			if p := rel.dist.paths(); len(p) != 0 {
+			if p := actual(t, "配布のサーバーへの要求", rel.dist.paths()); len(p) != 0 {
 				t.Errorf("配布のサーバーへの要求 %v", p)
 			}
 			if got := readFile(t, exe); got != "OLD" {
@@ -443,7 +462,7 @@ func TestAC_0012_31_ChecksumFailures(t *testing.T) {
 				t.Errorf("実行ファイル %q", got)
 			}
 			noTempLeft(t, d)
-			if p := rel.dist.paths(); strings.Join(p, ",") != strings.Join(c.wantPaths, ",") {
+			if p := actual(t, "配布のサーバーへの要求", rel.dist.paths()); strings.Join(p, ",") != strings.Join(c.wantPaths, ",") {
 				t.Errorf("配布のサーバーへの要求 %v", p)
 			}
 		})
@@ -503,6 +522,7 @@ func TestAC_0012_35_ReplaceWindowsKeepsOld(t *testing.T) {
 	}
 	noTempLeft(t, d)
 	CleanupOld(infrastructure.OSFileSystem{}, "windows", func() (string, error) { return exe, nil })
+	logStat(t, exe+".old")
 	if _, err := os.Stat(exe + ".old"); !os.IsNotExist(err) {
 		t.Errorf("koya.exe.old が残った: %v", err)
 	}
@@ -542,6 +562,7 @@ func TestAC_0012_42_ReplaceWindowsRollback(t *testing.T) {
 				return nil
 			}}
 			err := Replace(fs, "windows", exe, []byte("NEWEXE"))
+			t.Logf("実際: エラー=%v", err)
 			if err == nil || err.Error() != "rename tmp koya.exe: access is denied" {
 				t.Fatalf("エラー %v", err)
 			}
@@ -549,10 +570,12 @@ func TestAC_0012_42_ReplaceWindowsRollback(t *testing.T) {
 				if got := readFile(t, exe); got != "OLDEXE" {
 					t.Errorf("koya.exe %q", got)
 				}
+				logStat(t, exe+".old")
 				if _, err := os.Stat(exe + ".old"); !os.IsNotExist(err) {
 					t.Errorf("koya.exe.old がある: %v", err)
 				}
 			} else {
+				logStat(t, exe)
 				if _, err := os.Stat(exe); !os.IsNotExist(err) {
 					t.Errorf("koya.exe がある: %v", err)
 				}
@@ -572,9 +595,11 @@ func TestAC_0012_02_CleanupOldWindows(t *testing.T) {
 	writeFile(t, exe, "x")
 	writeFile(t, exe+".old", "y")
 	CleanupOld(infrastructure.OSFileSystem{}, "windows", func() (string, error) { return exe, nil })
+	logStat(t, exe+".old")
 	if _, err := os.Stat(exe + ".old"); !os.IsNotExist(err) {
 		t.Errorf("koya.exe.old が残った: %v", err)
 	}
+	logStat(t, exe)
 	if _, err := os.Stat(exe); err != nil {
 		t.Errorf("koya.exe が無い: %v", err)
 	}
@@ -588,6 +613,7 @@ func TestAC_0012_38_CleanupOldNoop(t *testing.T) {
 		exe := filepath.Join(d, "koya.exe")
 		writeFile(t, exe, "x")
 		CleanupOld(fs, "windows", func() (string, error) { return exe, nil })
+		logStat(t, exe)
 		if _, err := os.Stat(exe); err != nil {
 			t.Error(err)
 		}
@@ -601,12 +627,14 @@ func TestAC_0012_38_CleanupOldNoop(t *testing.T) {
 		}
 		writeFile(t, filepath.Join(exe+".old", "a.txt"), "a")
 		CleanupOld(fs, "windows", func() (string, error) { return exe, nil })
+		logStat(t, filepath.Join(exe+".old", "a.txt"))
 		if _, err := os.Stat(filepath.Join(exe+".old", "a.txt")); err != nil {
 			t.Errorf("a.txt が無い: %v", err)
 		}
 	})
 	t.Run("c_no_path", func(t *testing.T) {
 		CleanupOld(fs, "windows", func() (string, error) { return "", errors.New("unknown") })
+		t.Logf("実際: 片付け=%q", "パニックせずに戻った")
 	})
 	t.Run("d_linux", func(t *testing.T) {
 		d := t.TempDir()
@@ -614,6 +642,7 @@ func TestAC_0012_38_CleanupOldNoop(t *testing.T) {
 		writeFile(t, exe, "x")
 		writeFile(t, exe+".old", "y")
 		CleanupOld(fs, "linux", func() (string, error) { return exe, nil })
+		logStat(t, exe+".old")
 		if _, err := os.Stat(exe + ".old"); err != nil {
 			t.Errorf("koya.old が消えた: %v", err)
 		}

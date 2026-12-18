@@ -23,6 +23,7 @@ func TestAC_0008_09_DetectGpuDevices(t *testing.T) {
 	os.WriteFile(filepath.Join(d, "dri", "renderD128"), nil, 0)
 	os.WriteFile(filepath.Join(d, "dri", "card0"), nil, 0)
 	g, err := DetectGPUIn(d)
+	logActual(t, "エラー", err)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,6 +31,7 @@ func TestAC_0008_09_DetectGpuDevices(t *testing.T) {
 	syscall.Stat(filepath.Join(d, "kfd"), &st)
 	want := &domain.GpuDetection{Devices: []string{filepath.Join(d, "kfd"), filepath.Join(d, "dri")},
 		Denied: []string{filepath.Join(d, "dri", "renderD128")}, GIDs: []int{int(st.Gid)}}
+	logActual(t, "見つけた GPU", g)
 	if !reflect.DeepEqual(g, want) {
 		t.Fatalf("%#v", g)
 	}
@@ -45,7 +47,9 @@ func TestAC_0008_10_NoGpuDevices(t *testing.T) {
 		mk(func(string) {}),
 		mk(func(d string) { os.WriteFile(filepath.Join(d, "dri"), nil, 0o666) }),
 	} {
-		if _, err := DetectGPUIn(d); err == nil || err.Error() != "GPU のデバイス（/dev/kfd、/dev/dri）が見つかりません。ドライバ（amdgpu など）が読み込まれているか確かめてください" {
+		_, err := DetectGPUIn(d)
+		logActual(t, "エラー", err)
+		if err == nil || err.Error() != "GPU のデバイス（/dev/kfd、/dev/dri）が見つかりません。ドライバ（amdgpu など）が読み込まれているか確かめてください" {
 			t.Fatal(err)
 		}
 	}
@@ -54,6 +58,10 @@ func TestAC_0008_10_NoGpuDevices(t *testing.T) {
 		os.WriteFile(filepath.Join(d, "dri", "renderD128"), nil, 0o666)
 	})
 	g, err := DetectGPUIn(d)
+	logActual(t, "エラー", err)
+	if g != nil {
+		logActual(t, "見つけたデバイス", g.Devices)
+	}
 	if err != nil || !reflect.DeepEqual(g.Devices, []string{filepath.Join(d, "dri")}) {
 		t.Fatal(g, err)
 	}

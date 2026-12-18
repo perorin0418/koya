@@ -142,6 +142,8 @@ func TestAC_0001_39_WindowsResidentExitCode(t *testing.T) {
 		} else if err != nil {
 			t.Fatal(err)
 		}
+		t.Logf("実際: %s: 終了コード=%d", x.cmd, code)
+		t.Logf("実際: %s: 標準エラー=%q", x.cmd, se.String())
 		if code != x.code || strings.Contains(se.String(), "koya: ") {
 			t.Errorf("%s: 終了コード %d・標準エラー %q", x.cmd, code, se.String())
 		}
@@ -181,6 +183,7 @@ func TestAC_0005_23_WindowsCtrlBreak(t *testing.T) {
 	go func() { done <- cmd.Wait() }()
 	select {
 	case <-done:
+		t.Logf("実際: CTRL_BREAK_EVENT から終わるまで=%q", time.Since(start).String())
 		if time.Since(start) >= 10*time.Second {
 			t.Errorf("exec の終わりを待っています")
 		}
@@ -189,6 +192,7 @@ func TestAC_0005_23_WindowsCtrlBreak(t *testing.T) {
 		t.Fatal("CTRL_BREAK_EVENT で koya が終わりません")
 	}
 	time.Sleep(11 * time.Second) // 偽のエンジンが終わるのを待つ
+	t.Logf("実際: エンジンに渡した引数=%q", c.calls())
 	for _, l := range c.calls() {
 		if strings.HasPrefix(l, "rm -f ") {
 			t.Errorf("使い捨てを消しました: %q", l)

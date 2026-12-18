@@ -12,6 +12,7 @@ func noEnv(string) string { return "" }
 // AC-0003-01：名前の規則と、そのエラーの文（「koya: 」は入口が付ける）。
 func TestAC_0003_01_InvalidName(t *testing.T) {
 	for _, n := range []string{"base", "a_b.c-1", "0x"} {
+		t.Logf("実際: %q を使えるか=%v", n, ValidName(n))
 		if !ValidName(n) {
 			t.Errorf("%q は使えるはず", n)
 		}
@@ -20,10 +21,13 @@ func TestAC_0003_01_InvalidName(t *testing.T) {
 		{"Base", `プロファイル名 "Base" は使えません（英小文字・数字・_ . - のみ）`},
 		{"a b", `プロファイル名 "a b" は使えません（英小文字・数字・_ . - のみ）`},
 	} {
+		t.Logf("実際: %q を使えるか=%v", c.name, ValidName(c.name))
 		if ValidName(c.name) {
 			t.Errorf("%q は使えないはず", c.name)
 		}
-		if got := InvalidNameError(c.name).Error(); got != c.want {
+		got := InvalidNameError(c.name).Error()
+		t.Logf("実際: エラーの文=%q", got)
+		if got != c.want {
 			t.Errorf("got %q, want %q", got, c.want)
 		}
 	}
@@ -34,14 +38,20 @@ func TestAC_0003_01_InvalidName(t *testing.T) {
 func TestAC_0003_04_UserDirsOnWindows(t *testing.T) {
 	winJoin := func(elem ...string) string { return strings.Join(elem, `\`) }
 	cfg := `C:\Users\u\AppData\Roaming\koya`
-	if got, want := UserProfileDirs(cfg, WindowsTarget, winJoin), []string{`C:\Users\u\AppData\Roaming\koya\profiles-win`}; !reflect.DeepEqual(got, want) {
+	gotWin := UserProfileDirs(cfg, WindowsTarget, winJoin)
+	t.Logf("実際: Windows 用の置き場所=%q", gotWin)
+	if got, want := gotWin, []string{`C:\Users\u\AppData\Roaming\koya\profiles-win`}; !reflect.DeepEqual(got, want) {
 		t.Errorf("win: got %q, want %q", got, want)
 	}
 	want := []string{`C:\Users\u\AppData\Roaming\koya\profiles-linux`, `C:\Users\u\AppData\Roaming\koya\profiles`}
-	if got := UserProfileDirs(cfg, LinuxTarget, winJoin); !reflect.DeepEqual(got, want) {
+	gotLinux := UserProfileDirs(cfg, LinuxTarget, winJoin)
+	t.Logf("実際: Linux 用の置き場所=%q", gotLinux)
+	if got := gotLinux; !reflect.DeepEqual(got, want) {
 		t.Errorf("linux: got %q, want %q", got, want)
 	}
-	if got := UserProfileDirs("", LinuxTarget, winJoin); got != nil {
+	gotEmpty := UserProfileDirs("", LinuxTarget, winJoin)
+	t.Logf("実際: 設定ディレクトリが空のときの置き場所=%q", gotEmpty)
+	if got := gotEmpty; got != nil {
 		t.Errorf("設定ディレクトリが無ければ置き場所も無い: %q", got)
 	}
 }
@@ -59,7 +69,9 @@ func TestAC_0003_07_ParentOf(t *testing.T) {
 		{"h", "FROM koya/base\r\n", "base"},
 	}
 	for _, c := range cases {
-		if got := ParentOf([]byte(c.df)); got != c.want {
+		got := ParentOf([]byte(c.df))
+		t.Logf("実際: (%s) 親=%q", c.name, got)
+		if got != c.want {
 			t.Errorf("(%s) got %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -67,7 +79,9 @@ func TestAC_0003_07_ParentOf(t *testing.T) {
 
 // AC-0003-08（REQ-0003-05 の文）：循環のエラーの文。
 func TestAC_0003_08_CycleErrorText(t *testing.T) {
-	if got, want := CycleError("c1").Error(), `プロファイル "c1" の FROM koya/... が循環しています`; got != want {
+	gotText := CycleError("c1").Error()
+	t.Logf("実際: エラーの文=%q", gotText)
+	if got, want := gotText, `プロファイル "c1" の FROM koya/... が循環しています`; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
@@ -75,10 +89,14 @@ func TestAC_0003_08_CycleErrorText(t *testing.T) {
 // AC-0003-10：ビルドの引数はハッシュに入る（Dockerfile が宣言していなくても）。
 func TestAC_0003_10_HashIncludesBuildArgs(t *testing.T) {
 	files := map[string][]byte{"Dockerfile": []byte("FROM scratch\n")}
-	if got := ComputeHash(files, []string{"BASE_TAG=ltsc2022"}, ""); got != "37e17f1ea1b5f829" {
+	withArgs := ComputeHash(files, []string{"BASE_TAG=ltsc2022"}, "")
+	t.Logf("実際: 引数ありのハッシュ=%q", withArgs)
+	if got := withArgs; got != "37e17f1ea1b5f829" {
 		t.Errorf("got %s", got)
 	}
-	if got := ComputeHash(files, nil, ""); got != "eb15c63a9a2c9ad0" {
+	noArgs := ComputeHash(files, nil, "")
+	t.Logf("実際: 引数なしのハッシュ=%q", noArgs)
+	if got := noArgs; got != "eb15c63a9a2c9ad0" {
 		t.Errorf("got %s", got)
 	}
 }
@@ -87,6 +105,7 @@ func TestAC_0003_10_HashIncludesBuildArgs(t *testing.T) {
 func TestAC_0003_16_UsedBuildArgs(t *testing.T) {
 	df := []byte("  arg BASE_TAG=ltsc2022\nARG lower\nFROM x\n")
 	got := UsedBuildArgs(df, []string{"BASE_TAG=ltsc2025", "OTHER=1", "lower=2"})
+	t.Logf("実際: ビルドに渡す引数=%q", got)
 	if want := []string{"BASE_TAG=ltsc2025", "lower=2"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -108,6 +127,7 @@ func TestAC_0003_17_ExternalImages(t *testing.T) {
 		"FROM ${UNKNOWN}/x\n" +
 		"COPY /d --from=quay.io/x/y /d\n"
 	got := ExternalImages([]byte(df), nil)
+	t.Logf("実際: 外部のイメージ=%q", got)
 	if want := []string{"docker.io/library/alpine:3.20", "ghcr.io/astral-sh/uv:3.20"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -124,6 +144,7 @@ func TestAC_0003_49_ExternalImagesEdgeCases(t *testing.T) {
 		"FROM ghcr.io/x/y:$VERSION\n" +
 		"COPY --from=+1 /z /z\n"
 	got := ExternalImages([]byte(df), nil)
+	t.Logf("実際: 外部のイメージ=%q", got)
 	want := []string{"docker.io/library/alpine:3.20", "later", "docker.io/library/busybox:1", "ghcr.io/x/y:3.20ERSION"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
@@ -135,7 +156,9 @@ func TestAC_0003_56_ExternalImagesDeterministic(t *testing.T) {
 	df := []byte("ARG V=1\nARG VERSION=2\nFROM ghcr.io/x/y:$VERSION\nFROM ghcr.io/x/z:${V}-$V\n")
 	want := []string{"ghcr.io/x/y:2", "ghcr.io/x/z:1-1"}
 	for i := 0; i < 20; i++ {
-		if got := ExternalImages(df, nil); !reflect.DeepEqual(got, want) {
+		got := ExternalImages(df, nil)
+		t.Logf("実際: %d 回目の外部のイメージ=%q", i+1, got)
+		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("%d 回目: got %q, want %q", i+1, got, want)
 		}
 	}
@@ -143,7 +166,9 @@ func TestAC_0003_56_ExternalImagesDeterministic(t *testing.T) {
 
 // AC-0003-42：残すイメージと、消すベースイメージの選び方（同梱の base は infrastructure の検査で見る）。
 func TestAC_0003_42_KeepAndStaleBases(t *testing.T) {
-	if got := KeepBaseImage([]byte("FROM --platform=x mcr.microsoft.com/windows/servercore:$BASE_TAG\n"), []string{"BASE_TAG=ltsc2025"}); got != "mcr.microsoft.com/windows/servercore:ltsc2025" {
+	keep := KeepBaseImage([]byte("FROM --platform=x mcr.microsoft.com/windows/servercore:$BASE_TAG\n"), []string{"BASE_TAG=ltsc2025"})
+	t.Logf("実際: 残すイメージ=%q", keep)
+	if got := keep; got != "mcr.microsoft.com/windows/servercore:ltsc2025" {
 		t.Errorf("got %q", got)
 	}
 	refs := []string{
@@ -151,6 +176,7 @@ func TestAC_0003_42_KeepAndStaleBases(t *testing.T) {
 		"mcr.microsoft.com/windows/server:<none>", "localhost/koya/base:latest", "mcr.microsoft.com/windows/server:ltsc2022",
 	}
 	got := StaleWindowsBases(refs, "mcr.microsoft.com/windows/server:ltsc2025")
+	t.Logf("実際: 消すベースイメージ=%q", got)
 	if want := []string{"mcr.microsoft.com/windows/server:ltsc2022", "mcr.microsoft.com/windows/servercore:ltsc2022"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -159,11 +185,15 @@ func TestAC_0003_42_KeepAndStaleBases(t *testing.T) {
 // AC-0003-48：長すぎる行があると、そこで黙って読むのをやめる。
 func TestAC_0003_48_LongLineStopsScanning(t *testing.T) {
 	long := "#" + strings.Repeat("a", 65535)
-	if got := ParentOf([]byte(long + "\nFROM koya/base\n")); got != "" {
+	parent := ParentOf([]byte(long + "\nFROM koya/base\n"))
+	t.Logf("実際: 親=%q", parent)
+	if got := parent; got != "" {
 		t.Errorf("親は無いはず: %q", got)
 	}
 	df := []byte(long + "\nFROM mcr.microsoft.com/windows/server:${BASE_TAG}\n")
-	if got := KeepBaseImage(df, []string{"BASE_TAG=ltsc2025"}); got != "" {
+	keep := KeepBaseImage(df, []string{"BASE_TAG=ltsc2025"})
+	t.Logf("実際: 残すイメージ=%q", keep)
+	if got := keep; got != "" {
 		t.Errorf("残すイメージは空のはず: %q", got)
 	}
 }
@@ -171,6 +201,7 @@ func TestAC_0003_48_LongLineStopsScanning(t *testing.T) {
 // AC-0003-36（REQ-0003-16 の -a）：リポジトリの一覧から消すプロファイルを決める。
 func TestAC_0003_36_ProfilesOfRepositories(t *testing.T) {
 	got := ProfilesOfRepositories([]string{"localhost/koya/python", "koya/python", "localhost/koya/base", "docker.io/library/alpine", "localhost/koya/Bad"})
+	t.Logf("実際: 消すプロファイル=%q", got)
 	if want := []string{"base", "python"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
@@ -190,6 +221,9 @@ func TestAC_0003_38_RemoveRepeatedly(t *testing.T) {
 		}
 		return nil
 	}, func(n string) { removed = append(removed, n) })
+	t.Logf("実際: エラー=%v", err)
+	t.Logf("実際: 消そうとした順=%q", calls)
+	t.Logf("実際: 消せた順=%q", removed)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -25,6 +25,7 @@ func TestAC_0008_01_GpuConflicts(t *testing.T) {
 	} {
 		h := newHarness(t)
 		expectErr(t, h.run(RunOptions{RunFlags: c.f}), c.want)
+		logActual(t, "エンジンの呼び出しの数", len(h.fe.calls))
 		if len(h.fe.calls) != 0 {
 			t.Fatal(h.fe.joined())
 		}
@@ -37,6 +38,8 @@ func TestAC_0008_02_GpuFalse(t *testing.T) {
 	h.gpu = func() (*domain.GpuDetection, error) { return &domain.GpuDetection{Devices: []string{"/dev/dri"}}, nil }
 	o := noGPU(opts("base", "true"))
 	h.mustRun(o)
+	logActual(t, "標準エラー", h.stderr.String())
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if strings.Contains(h.stderr.String(), "koya: GPU") || contains(h.fe.runArgs(), "--device") {
 		t.Fatal(h.stderr.String())
 	}
@@ -50,6 +53,9 @@ func TestAC_0008_04_ExistingGpuNotDetected(t *testing.T) {
 		o := opts("base", "true")
 		o.GPU, o.OptsGiven = gpu, gpu
 		h.mustRun(o)
+		logActual(t, "GPU を探した回数", h.gpuCalls)
+		logActual(t, "標準エラー", h.stderr.String())
+		logActual(t, "最後にエンジンに渡した引数", h.fe.last())
 		if h.gpuCalls != 0 || strings.Contains(h.stderr.String(), "koya: GPU") || strings.Contains(h.stderr.String(), "既存のコンテナは別のオプション") || h.fe.last()[0] != "exec" {
 			t.Fatal(gpu, h.stderr.String())
 		}
@@ -61,11 +67,13 @@ func TestAC_0008_05_ConfigGpuOnExisting(t *testing.T) {
 	h.config("pkg-cache = off", "gpu = on")
 	h.existing("base", "running", h.hashOf("base"), "")
 	h.mustRun(opts("base", "true"))
+	logActual(t, "GPU を探した回数", h.gpuCalls)
 	if h.gpuCalls != 0 {
 		t.Fatal("探した")
 	}
 	eqv(t, h.stderr.String(), "koya: 警告: 既存のコンテナは別のオプションで作られているため、今回のオプションは効きません（作成時: オプションなし）。\n"+
 		"      反映するには koya rm -f base で削除してから作り直してください。\n")
+	logActual(t, "最後にエンジンに渡した引数", h.fe.last())
 	if contains(h.fe.last(), "--device") || h.fe.last()[0] != "exec" {
 		t.Fatal(h.fe.last())
 	}
@@ -76,11 +84,16 @@ func TestAC_0008_07_GpuDetectedOnCreate(t *testing.T) {
 	o := opts("base")
 	o.GPU, o.Dood = true, true
 	expectErr(t, h.run(o), domain.ErrNoGpuDevice.Error())
+	logActual(t, "GPU を探した回数", h.gpuCalls)
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.gpuCalls != 1 || h.fe.runArgs() != nil || h.fe.has("info --format {{.Host.RemoteSocket.Path}}") {
 		t.Fatal(h.fe.joined())
 	}
 	h = newHarness(t)
 	h.mustRun(opts("base", "true"))
+	logActual(t, "GPU を探した回数", h.gpuCalls)
+	logActual(t, "標準エラー", h.stderr.String())
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if h.gpuCalls != 1 || strings.Contains(h.stderr.String(), "koya: GPU") || contains(h.fe.runArgs(), "--device") || strings.Contains(strings.Join(h.fe.runArgs(), " "), "gpu") {
 		t.Fatal(h.stderr.String(), h.fe.runArgs())
 	}
@@ -95,6 +108,9 @@ func TestAC_0008_08_OneshotDetectsGpu(t *testing.T) {
 	o := opts("base", "true")
 	o.GPU = true
 	h.mustRun(rm(o))
+	logActual(t, "GPU を探した回数", h.gpuCalls)
+	logActual(t, "標準エラー", h.stderr.String())
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if h.gpuCalls != 1 || !strings.Contains(h.stderr.String(), "koya: GPU（/dev/dri）を渡します\n") ||
 		!contains(h.fe.runArgs(), "--device", "/dev/dri", "--group-add", "105", "--security-opt", "label=disable") {
 		t.Fatal(h.stderr.String(), h.fe.runArgs())
@@ -104,6 +120,8 @@ func TestAC_0008_08_OneshotDetectsGpu(t *testing.T) {
 		o := noGPU(opts("base", "true"))
 		o.Rm = rmFlag
 		h.mustRun(o)
+		logActual(t, "GPU を探した回数", h.gpuCalls)
+		logActual(t, "標準エラー", h.stderr.String())
 		if h.gpuCalls != 0 || strings.Contains(h.stderr.String(), "koya: GPU") {
 			t.Fatal(h.stderr.String())
 		}
@@ -118,10 +136,12 @@ func TestAC_0008_12_GpuOptsAndArgs(t *testing.T) {
 	}
 	h.mustRun(opts("base", "true"))
 	run := h.fe.runArgs()
+	logActual(t, "エンジンに渡した引数", run)
 	if !contains(run, "--label", "koya.opts=gpu") || !contains(run, "--device", "/dev/kfd", "--device", "/dev/dri", "--group-add", "39", "--security-opt", "label=disable") ||
 		contains(run, "--group-add", "0") {
 		t.Fatal(run)
 	}
+	logActual(t, "標準エラー", h.stderr.String())
 	if !strings.Contains(h.stderr.String(), "koya: GPU（/dev/kfd, /dev/dri）を渡します\n") {
 		t.Fatal(h.stderr.String())
 	}
@@ -140,6 +160,7 @@ func TestAC_0009_01_DoodWithWin(t *testing.T) {
 	} {
 		h := newHarness(t)
 		expectErr(t, h.run(RunOptions{RunFlags: c.f}), c.want)
+		logActual(t, "エンジンの呼び出しの数", len(h.fe.calls))
 		if len(h.fe.calls) != 0 {
 			t.Fatal(h.fe.joined())
 		}
@@ -155,6 +176,8 @@ func TestAC_0009_02_ExistingDoodNotDetected(t *testing.T) {
 	h.rootless = true
 	h.existing("base", "running", h.hashOf("base"), "dood")
 	h.mustRun(dood(noGPU(opts("base", "true"))))
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	logActual(t, "標準エラー", h.stderr.String())
 	if h.fe.has(remoteSocket) || strings.Contains(h.stderr.String(), "koya: ホストの") || h.fe.runArgs() != nil || h.fe.last()[0] != "exec" {
 		t.Fatal(h.fe.joined(), h.stderr.String())
 	}
@@ -175,6 +198,7 @@ func TestAC_0009_03_DoodDetected(t *testing.T) {
 		t.Helper()
 		run := h.fe.runArgs()
 		eqs(t, run[len(run)-10:len(run)-1], tail)
+		logActual(t, "エンジンの呼び出し", h.fe.joined())
 		if contains(run, "--group-add") || h.fe.has("run --rm") || !strings.Contains(strings.Join(run, " "), ";dood") && !contains(run, "koya.opts=dood") {
 			t.Fatal(run)
 		}
@@ -182,6 +206,7 @@ func TestAC_0009_03_DoodDetected(t *testing.T) {
 	h := doodHarness(t)
 	h.mustRun(dood(noGPU(opts("base", "true"))))
 	s := h.stderr.String()
+	logActual(t, "標準エラー", s)
 	if !strings.HasPrefix(s, line+"koya: コンテナ koya-base-") {
 		t.Fatal(s)
 	}
@@ -189,6 +214,7 @@ func TestAC_0009_03_DoodDetected(t *testing.T) {
 	h = doodHarness(t)
 	h.existing("base", "running", h.hashOf("base"), "dood")
 	h.mustRun(rm(dood(noGPU(opts("base", "true")))))
+	logActual(t, "標準エラー", h.stderr.String())
 	if !strings.Contains(h.stderr.String(), line) {
 		t.Fatal(h.stderr.String())
 	}
@@ -201,6 +227,7 @@ func TestAC_0009_19_DoodHint(t *testing.T) {
 	h := doodHarness(t)
 	h.onArg(checkCmd, reply{code: 1})
 	h.mustRun(dood(noGPU(opts("base", "true"))))
+	logActual(t, "標準エラー", h.stderr.String())
 	if !strings.HasSuffix(h.stderr.String(), podmanLine) {
 		t.Fatal(h.stderr.String())
 	}
@@ -218,6 +245,9 @@ func TestAC_0009_19_DoodHint(t *testing.T) {
 			idxExec = i
 		}
 	}
+	logActual(t, "確かめる exec の位置", idxCheck)
+	logActual(t, "コマンドを動かす exec の位置", idxExec)
+	logActual(t, "標準エラー", h.stderr.String())
 	if idxCheck < 0 || idxExec < idxCheck || !strings.Contains(h.stderr.String(), podmanLine) {
 		t.Fatal(j)
 	}
@@ -226,18 +256,21 @@ func TestAC_0009_19_DoodHint(t *testing.T) {
 	h.kind, h.fe.bin = engdomain.Docker, "docker"
 	h.onArg(checkCmd, reply{code: 1})
 	h.mustRun(dood(noGPU(opts("base", "true"))))
+	logActual(t, "標準エラー", h.stderr.String())
 	if !strings.HasSuffix(h.stderr.String(), "koya: コンテナに docker・podman のコマンドがありません。sudo dnf install -y docker-cli などで入れてください（プロファイルの Dockerfile に書いておくと、作り直しても残ります）\n") {
 		t.Fatal(h.stderr.String())
 	}
 	// 成功すれば出ない・既存のコンテナでは確かめない
 	h = doodHarness(t)
 	h.mustRun(dood(noGPU(opts("base", "true"))))
+	logActual(t, "標準エラー", h.stderr.String())
 	if strings.Contains(h.stderr.String(), "コマンドがありません") {
 		t.Fatal(h.stderr.String())
 	}
 	h = doodHarness(t)
 	h.existing("base", "running", h.hashOf("base"), "dood")
 	h.mustRun(dood(noGPU(opts("base", "true"))))
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has("exec " + h.name("base") + " sh -c " + checkCmd) {
 		t.Fatal(h.fe.joined())
 	}

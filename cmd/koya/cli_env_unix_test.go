@@ -5,6 +5,7 @@ package main
 // FEAT-0004〜0010（隔離環境）の、ビルドした koya を動かして確かめる受入基準。
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -68,9 +69,12 @@ func TestAC_0004_04_InterspersedRun(t *testing.T) {
 	c.run("run", "base", "--no-gpu", "--no-pkg-cache", "-e", "A=1", "-e", "B=2", "--session", "web", "--", "true").
 		expectErr(t, "koya: プロファイルは1つだけ指定できます（コマンドは -- の後ろに書きます）: base web\n")
 	c.clearCalls("podman")
-	if r := c.run("run", "--no-gpu", "--no-pkg-cache", "-ro=false", "base", "--", "true"); r.code != 0 {
+	r := c.run("run", "--no-gpu", "--no-pkg-cache", "-ro=false", "base", "--", "true")
+	r.log(t)
+	if r.code != 0 {
 		t.Fatalf("%+v", r)
 	}
+	t.Logf("実際: 作成の run に渡した引数=%q", strings.Join(createRun(c.calls("podman")), " "))
 	if run := createRun(c.calls("podman")); !strings.Contains(strings.Join(run, " "), " -v "+c.wd+":"+c.wd+":z ") {
 		t.Errorf("作成の run %q", run)
 	}
@@ -85,11 +89,13 @@ func TestAC_0004_43_NerdctlWithoutTini(t *testing.T) {
 	c.built("nerdctl", "base")
 	c.env["KOYA_RUNTIME"] = bin
 	r := c.run("run", "--no-gpu", "--no-pkg-cache", "base", "--", "true")
+	r.log(t)
 	if r.code != 0 || !strings.Contains(r.stderr, "koya: 警告: nerdctl の --init に使う tini が見つからないため、--init なしでコンテナを作ります（tini をランタイムが動くマシンの PATH に入れると、コンテナを止めるのが速くなります）: nerdctl run: exec: \"tini\": executable file not found\n") {
 		t.Errorf("%+v", r)
 	}
 	name := containerName("base", c.wd)
 	got := runCalls(c.calls("nerdctl"))
+	t.Logf("実際: エンジン nerdctl に渡した引数（run・rm・exec）=%q", got)
 	if len(got) != 5 || !strings.HasPrefix(got[0], "run --init -d --name "+name+" ") || got[1] != "rm -f "+name ||
 		got[2] != strings.Replace(got[0], "run --init -d", "run -d", 1) || !strings.HasPrefix(got[3], "exec -u 0 "+name+" ") || got[4] != "exec -i -w "+c.wd+" "+name+" true" {
 		t.Errorf("%q", got)
@@ -104,6 +110,8 @@ func TestAC_0004_53_ExecReplacesKoya(t *testing.T) {
 	cmd := c.command("run", "base", "--", "true")
 	r := runCmd(t, cmd)
 	pid, _ := os.ReadFile(filepath.Join(c.path, "podman.state", "pid"))
+	r.log(t)
+	t.Logf("実際: 偽の podman の PID=%q（koya の PID=%d）", strings.TrimSpace(string(pid)), cmd.Process.Pid)
 	if r.code != 7 || matchLine(r.stderr, "^koya: ") || strings.TrimSpace(string(pid)) != strconv.Itoa(cmd.Process.Pid) {
 		t.Errorf("%+v pid %q（koya %d）", r, pid, cmd.Process.Pid)
 	}
@@ -121,6 +129,7 @@ func oneshot(t *testing.T, rules ...rule) *cli {
 func TestAC_0005_11_Exit255(t *testing.T) {
 	c := oneshot(t, rule{`"exec -i"*`, "kill -9 $$"})
 	r := c.run("run", "--rm", "--no-gpu", "--no-pkg-cache", "base", "--", "true")
+	r.log(t)
 	if r.code != 255 || matchLine(r.stderr, "^koya: ") {
 		t.Errorf("%+v %q", r, lines(c.calls("podman")))
 	}
@@ -132,6 +141,7 @@ func TestAC_0005_11_Exit255(t *testing.T) {
 func removedAfterExec(t *testing.T, c *cli) {
 	t.Helper()
 	calls := c.calls("podman")
+	logCalls(t, "podman", calls)
 	i := hasCall(calls, "exec", "-i")
 	if i < 0 {
 		t.Fatalf("コンテナに入る exec がありません: %q", lines(calls))
@@ -151,6 +161,7 @@ func removedAfterExec(t *testing.T, c *cli) {
 func TestAC_0005_13_ExecNotStartable(t *testing.T) {
 	c := oneshot(t, rule{`"exec -u 0"*`, `/bin/chmod -x "$0"`})
 	r := c.run("run", "--rm", "--no-gpu", "--no-pkg-cache", "base", "--", "true")
+	r.log(t)
 	if r.code != 1 || !matchLine(r.stderr, `^koya: .*permission denied`) {
 		t.Errorf("%+v", r)
 	}
@@ -177,6 +188,7 @@ func TestAC_0005_18_IgnoreSigint(t *testing.T) {
 	cmd := startOneshot(t, c)
 	cmd.Process.Signal(syscall.SIGINT)
 	err := cmd.Wait()
+	t.Logf("実際: koya の終わり方=%q", fmt.Sprint(err))
 	if err != nil {
 		t.Errorf("%v %q", err, lines(c.calls("podman")))
 	}
@@ -195,11 +207,15 @@ func signalKills(t *testing.T, sig syscall.Signal, onRun bool) {
 	start := time.Now()
 	cmd.Process.Signal(sig)
 	err := cmd.Wait()
+	elapsed := time.Since(start)
+	t.Logf("実際: koya を終わらせたシグナル=%q", signalOf(err).String())
+	t.Logf("実際: シグナルから終わるまで=%q", elapsed.String())
 	if signalOf(err) != sig || time.Since(start) > 1500*time.Millisecond {
 		t.Errorf("%v（%v）", err, time.Since(start))
 	}
 	time.Sleep(2500 * time.Millisecond) // 偽の podman が終わるのを待つ
 	calls := c.calls("podman")
+	logCalls(t, "podman", calls)
 	if hasCall(calls, "rm", "-f") >= 0 || (onRun && hasCall(calls, "exec") >= 0) {
 		t.Errorf("%q", lines(calls))
 	}
@@ -250,6 +266,7 @@ func TestAC_0007_04_LsTable(t *testing.T) {
 		rule{`"container inspect"*`, `printf '/koya-web-x-11111111\tweb\t` + w + `\texited\t<no value>\t\nkoya-broken\tx\n/koya-base-x-11111111\tbase\t` + w + `\tcreated\n'; exit 0`})
 	c.run("ls").expect(t, 0, "PROFILE  STATUS   SESSIONS  NAME\nbase     created  -         koya-base-x-11111111\nweb      exited   -         koya-web-x-11111111\n", "")
 	calls := c.calls("podman")
+	logCalls(t, "podman", calls)
 	got := lines(calls[1:])
 	want := []string{"ps -a -q --filter label=koya.managed=true --filter label=koya.workdir=" + w,
 		"container inspect --format {{.Name}}\t{{index .Config.Labels \"koya.profile\"}}\t{{index .Config.Labels \"koya.workdir\"}}\t{{.State.Status}}\t{{index .Config.Labels \"koya.hash\"}}\t{{index .Config.Labels \"koya.opts\"}} aaa bbb"}
@@ -266,6 +283,7 @@ func TestAC_0007_11_ContainerCommandFlags(t *testing.T) {
 		c.run(x.cmd, "-h").expect(t, 0, x.usage, "")
 		c.run(x.cmd, "-x").expectErr(t, "koya: flag provided but not defined: -x\n\n"+x.usage+"\n")
 	}
+	t.Logf("実際: 使い方の文=%q", lsUsage+"\x00"+stopUsage+"\x00"+rmUsage)
 	if specBlockN(t, "AC-0007-11", 0) != lsUsage || specBlockN(t, "AC-0007-11", 1) != stopUsage || specBlockN(t, "AC-0007-11", 2) != rmUsage {
 		t.Error("使い方の文が仕様と違います")
 	}
@@ -286,6 +304,8 @@ func TestAC_0007_18_WinOnLinux(t *testing.T) {
 func TestAC_0008_02_GpuFalseCLI(t *testing.T) {
 	c := oneshot(t)
 	r := c.run("run", "--gpu=false", "--no-gpu", "base", "--", "true")
+	r.log(t)
+	t.Logf("実際: 作成の run に渡した引数=%q", strings.Join(createRun(c.calls("podman")), " "))
 	if r.code != 0 || matchLine(r.stderr, "^koya: GPU") || strings.Contains(strings.Join(createRun(c.calls("podman")), " "), "--device") {
 		t.Errorf("%+v", r)
 	}
@@ -322,6 +342,8 @@ func TestAC_0009_07_DockerSocketCLI(t *testing.T) {
 		c := dockerCLI(t, rules...)
 		c.env["DOCKER_HOST"] = x.host
 		r := c.run("run", "--dood", "--no-gpu", "base", "--", "true")
+		t.Logf("実際: 標準エラー=%q", r.stderr)
+		logCalls(t, "docker", c.calls("docker"))
 		if !strings.Contains(r.stderr, "koya: ホストの docker（"+x.sock+"）をコンテナ内から使えるようにします（/var/run/docker.sock）\n") {
 			t.Errorf("%q: %+v", x.host, r)
 		}
@@ -341,6 +363,8 @@ func TestAC_0009_08_GroupAddCLI(t *testing.T) {
 	c := dockerCLI(t, rule{`"context inspect"*`, "echo " + ctxSock + "; exit 0"}, rule{`"` + probe + `"`, "echo 988; exit 0"})
 	r := c.run("run", "--dood", "--no-gpu", "base", "--", "true")
 	calls := c.calls("docker")
+	t.Logf("実際: 標準エラー=%q", r.stderr)
+	logCalls(t, "docker", calls)
 	if hasCall(calls, strings.Fields(probe)...) < 0 || matchLine(r.stderr, "^koya: 警告:") {
 		t.Errorf("%+v %q", r, lines(calls))
 	}
@@ -361,6 +385,8 @@ func TestAC_0009_09_GroupWarningCLI(t *testing.T) {
 	} {
 		c := dockerCLI(t, rule{`"context inspect"*`, "echo " + ctxSock + "; exit 0"}, rule{`"` + probe + `"`, x.body})
 		r := c.run("run", "--dood", "--no-gpu", "base", "--", "true")
+		t.Logf("実際: 標準エラー=%q", r.stderr)
+		t.Logf("実際: 作成の run に渡した引数=%q", strings.Join(createRun(c.calls("docker")), " "))
 		hint := "koya: ホストの docker（/run/user/1000/docker.sock）をコンテナ内から使えるようにします（/var/run/docker.sock）\n"
 		if x.warn != "" && !strings.Contains(r.stderr, hint+x.warn) || x.warn == "" && matchLine(r.stderr, "^koya: 警告:") {
 			t.Errorf("%q", r.stderr)
@@ -400,10 +426,12 @@ func nerdctlCLI(t *testing.T, cniPath, hook string, rules ...rule) *cli {
 func TestAC_0009_16_NerdctlDoodCLI(t *testing.T) {
 	c := nerdctlCLI(t, "/opt/cni/bin", "/usr/bin/nerdctl")
 	r := c.run("run", "--dood", "--no-gpu", "base", "--", "true")
+	t.Logf("実際: 標準エラー=%q", r.stderr)
 	if !strings.Contains(r.stderr, "koya: ホストの nerdctl（/run/containerd/containerd.sock）をコンテナ内から使えるようにします（/run/containerd/containerd.sock）\n") || matchLine(r.stderr, "^koya: 警告:") {
 		t.Errorf("%q", r.stderr)
 	}
 	calls := c.calls("nerdctl")
+	logCalls(t, "nerdctl", calls)
 	want := "-v /run/containerd:/run/containerd -v /var/lib/containerd/io.containerd.snapshotter.v1.overlayfs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs -v /var/lib/nerdctl:/var/lib/nerdctl -v /etc/cni/net.d:/etc/cni/net.d -v /opt/cni/bin:/opt/cni/bin:ro -v /usr/bin/nerdctl:/usr/bin/nerdctl:ro --privileged -e CONTAINERD_ADDRESS=/run/containerd/containerd.sock -e CONTAINERD_NAMESPACE=default -e CONTAINERD_SNAPSHOTTER=overlayfs -e CNI_PATH=/opt/cni/bin -e NETCONFPATH=/etc/cni/net.d"
 	if hasCall(calls, "rm", "-f", "abc123") < 0 || leftOfImage(createRun(calls), "localhost/koya/base:latest", len(strings.Fields(want))) != want {
 		t.Errorf("%q", lines(calls))
@@ -426,6 +454,7 @@ exec '/usr/bin/nerdctl' --data-root='/var/lib/nerdctl' "$@"
 	c.run("run", "--dood", "--no-gpu", "base", "--", "true")
 	name := containerName("base", c.wd)
 	calls := c.calls("nerdctl")
+	logCalls(t, "nerdctl", calls)
 	setup := -1
 	for i, cl := range calls {
 		if len(cl) == 10 && strings.Join(cl[:5], " ") == "exec -u 0 "+name+" sh" && cl[7] == "koya-nerdctl" {
@@ -442,12 +471,15 @@ exec '/usr/bin/nerdctl' --data-root='/var/lib/nerdctl' "$@"
 
 	c2 := nerdctlCLI(t, "/opt/it's/bin", "/usr/bin/nerdctl", rule{"exec*koya-nerdctl*", "echo denied >&2; exit 1"})
 	r := c2.run("run", "--dood", "--no-gpu", "base", "--", "true")
+	r.log(t)
+	logCalls(t, "nerdctl", c2.calls("nerdctl"))
 	if r.code != 0 || !strings.Contains(r.stderr, "koya: 警告: コンテナに nerdctl のスクリプトを置けませんでした: nerdctl exec: denied\n") || hasCall(c2.calls("nerdctl"), "exec", "-i") < 0 {
 		t.Errorf("%+v", r)
 	}
 
 	c3 := nerdctlCLI(t, "/opt/it's/bin", "/usr/local/bin/nerdctl")
 	c3.run("run", "--dood", "--no-gpu", "base", "--", "true")
+	logCalls(t, "nerdctl", c3.calls("nerdctl"))
 	for _, l := range lines(c3.calls("nerdctl")) {
 		if strings.Contains(l, "koya-nerdctl") {
 			t.Errorf("スクリプトを置きました: %q", l)
@@ -459,11 +491,13 @@ exec '/usr/bin/nerdctl' --data-root='/var/lib/nerdctl' "$@"
 func TestAC_0009_18_IptablesHintCLI(t *testing.T) {
 	c := nerdctlCLI(t, "/opt/cni/bin", "/usr/bin/nerdctl", rule{`"exec "*" sh -c command -v iptables"`, "exit 1"})
 	r := c.run("run", "--dood", "--no-gpu", "base", "--", "true")
+	t.Logf("実際: 標準エラー=%q", r.stderr)
 	hint := "koya: コンテナ内の nerdctl で -p（ポートの公開）を使うには iptables が要ります。sudo dnf install -y iptables-nft などで入れてください（プロファイルの Dockerfile に書いておくと、作り直しても残ります）\n"
 	if !strings.Contains(r.stderr, hint) {
 		t.Errorf("%q", r.stderr)
 	}
 	calls := lines(c.calls("nerdctl"))
+	t.Logf("実際: エンジン nerdctl に渡した引数=%q", calls)
 	ipt, enter := -1, -1
 	for i, l := range calls {
 		if strings.HasSuffix(l, "sh -c command -v iptables") {
@@ -504,20 +538,26 @@ func TestAC_0010_14_RmVolumesCLI(t *testing.T) {
 	}
 	c, name := setup()
 	c.run("rm", "base").expect(t, 0, "", "削除しました: base ("+name+")\n")
+	t.Logf("実際: エンジン podman に渡した引数（rm・volume）=%q", pick(c))
 	if got := pick(c); strings.Join(got, "\n") != strings.Join([]string{"rm -f " + name, "volume ls -q --filter name=" + name + "-unc", "volume rm -f " + name + "-unc-1", "volume rm -f " + name + "-unc"}, "\n") {
 		t.Errorf("1: %q", got)
 	}
 	c, name = setup(rule{`"volume rm -f "*"-unc-1"`, "echo 'in use' >&2; exit 1"})
 	c.run("rm", "base").expectErr(t, "koya: ボリューム "+name+"-unc-1 を消せません: podman volume: in use\n")
+	logCalls(t, "podman", c.calls("podman"))
 	if hasCall(c.calls("podman"), "volume", "rm", "-f", name+"-unc") >= 0 {
 		t.Error("2: 続きのボリュームを消しました")
 	}
 	c, _ = setup(rule{`"rm -f "*`, "echo boom >&2; exit 1"})
-	if r := c.run("rm", "base"); r.code != 1 || hasCall(c.calls("podman"), "volume", "ls") >= 0 {
+	r := c.run("rm", "base")
+	r.log(t)
+	logCalls(t, "podman", c.calls("podman"))
+	if r.code != 1 || hasCall(c.calls("podman"), "volume", "ls") >= 0 {
 		t.Errorf("3: %+v", r)
 	}
 	c, name = setup(rule{`"volume ls"*`, "exit 1"})
 	c.run("rm", "base").expect(t, 0, "", "削除しました: base ("+name+")\n")
+	logCalls(t, "podman", c.calls("podman"))
 	if hasCall(c.calls("podman"), "volume", "rm") >= 0 {
 		t.Error("4: volume rm を出しました")
 	}

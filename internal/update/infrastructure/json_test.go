@@ -15,6 +15,7 @@ func TestAC_0012_19_DecodeErrorIsGo124(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, `{"tag_name":1}`) }))
 	defer srv.Close()
 	_, err := NewGetter(srv.URL+"/", "", time.Second).LatestRelease()
+	t.Logf("実際: エラー=%v", err)
 	if want := "最新リリースの情報を読めません: json: cannot unmarshal number into Go struct field .tag_name of type string"; err == nil || err.Error() != want {
 		t.Errorf("エラー %v", err)
 	}

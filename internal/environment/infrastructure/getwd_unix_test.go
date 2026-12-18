@@ -20,6 +20,8 @@ func TestAC_0004_08_GetwdKeepsSymlink(t *testing.T) {
 	t.Chdir(link)
 	t.Setenv("PWD", link)
 	got, err := Getwd()
+	logActual(t, "作業ディレクトリ", got)
+	logActual(t, "エラー", err)
 	if err != nil || got != link {
 		t.Fatal(got, err)
 	}
@@ -34,6 +36,7 @@ func TestAC_0004_55_GetwdRemoved(t *testing.T) {
 	t.Setenv("PWD", wd)
 	os.Remove(wd)
 	_, err := Getwd()
+	logActual(t, "エラー", err)
 	if err == nil || err.Error() != "getwd: no such file or directory" {
 		t.Skip("この OS では文が違う:", err)
 	}

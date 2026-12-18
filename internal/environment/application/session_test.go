@@ -33,6 +33,7 @@ func TestAC_0006_02_SessionDoesNotTakeValue(t *testing.T) {
 	tty(h)
 	h.mustRun(session(noPkg(noGPU(opts("claude"))), ""))
 	run := h.fe.runArgs()
+	logActual(t, "エンジンに渡した引数", run)
 	if run[len(run)-2] != "localhost/koya/claude:latest" {
 		t.Fatal(run)
 	}
@@ -46,6 +47,7 @@ func TestAC_0006_03_SessionAndNoSession(t *testing.T) {
 		o := session(RunOptions{}, name)
 		o.NoSession = true
 		expectErr(t, h.run(o), "--session と --no-session は同時に指定できません")
+		logActual(t, "エンジンの呼び出しの数", len(h.fe.calls))
 		if len(h.fe.calls) != 0 {
 			t.Fatal(h.fe.joined())
 		}
@@ -73,6 +75,7 @@ func sessionHarness(t *testing.T, label string) *harness {
 func TestAC_0006_05_SessionFromProfileDefault(t *testing.T) {
 	h := sessionHarness(t, "true\n")
 	h.mustRun(noPkg(noGPU(opts("base"))))
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if !h.fe.has(sessionLabel) {
 		t.Fatal(h.fe.joined())
 	}
@@ -97,9 +100,12 @@ func TestAC_0006_06_DefaultNotUsed(t *testing.T) {
 			h.existing("base", "running", "old", "")
 		}
 		h.mustRun(o)
+		logActual(t, "エンジンの呼び出し", h.fe.joined())
+		logActual(t, "最後に渡した引数", h.fe.last())
 		if h.fe.has(sessionLabel) || !isShell(h.fe.last()) {
 			t.Fatal(i, h.fe.joined())
 		}
+		logActual(t, "標準エラー", h.stderr.String())
 		if i == 4 && !strings.Contains(h.stderr.String(), "イメージが更新されています") {
 			t.Fatal(h.stderr.String())
 		}
@@ -113,6 +119,7 @@ func TestAC_0006_07_LabelMustBeExactlyTrue(t *testing.T) {
 		h.onPrefix(sessionLabel, rep)
 		h.existing("base", "running", "", "")
 		h.mustRun(noPkg(noGPU(opts("base"))))
+		logActual(t, "最後に渡した引数", h.fe.last())
 		if !isShell(h.fe.last()) {
 			t.Fatal(h.fe.joined())
 		}
@@ -122,11 +129,13 @@ func TestAC_0006_07_LabelMustBeExactlyTrue(t *testing.T) {
 func TestAC_0006_08_ExplicitSessionErrors(t *testing.T) {
 	h := newHarness(t)
 	expectErr(t, h.run(session(noPkg(noGPU(opts("base"))), "")), "--session は端末から実行してください（ssh なら -t を付けてください）")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if !h.fe.has("image inspect") || h.fe.runArgs() != nil || len(h.fe.find("exec")) != 0 {
 		t.Fatal(h.fe.joined())
 	}
 	h = newHarness(t)
 	expectErr(t, h.run(rm(session(noPkg(noGPU(opts("base"))), ""))), "--session と --rm は同時に指定できません")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if !h.fe.has("image inspect") || h.fe.runArgs() != nil || len(h.fe.find("exec")) != 0 {
 		t.Fatal(h.fe.joined())
 	}
@@ -137,6 +146,7 @@ func TestAC_0006_09_DefaultNotUsedWithoutTTY(t *testing.T) {
 	h.onPrefix(sessionLabel, reply{out: "true\n"})
 	h.existing("base", "running", "", "")
 	h.mustRun(noPkg(noGPU(opts("base", "true"))))
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has(sessionLabel) {
 		t.Fatal(h.fe.joined())
 	}
@@ -151,6 +161,8 @@ func TestAC_0006_11_SessionWithCommand(t *testing.T) {
 	h.env["TERM"] = "xterm"
 	h.mustRun(session(noPkg(noGPU(opts("base", "npm", "run", "dev"))), "dev"))
 	c := h.name("base")
+	logActual(t, "標準エラー", h.stderr.String())
+	logActual(t, "エンジンに渡した引数", h.fe.runArgs())
 	if !strings.Contains(h.stderr.String(), "koya: コンテナ "+c+" を作成します") || h.fe.runArgs()[4] != c {
 		t.Fatal(h.stderr.String())
 	}
@@ -217,6 +229,8 @@ func TestAC_0006_13_NewScriptRunsTmux(t *testing.T) {
 
 func TestAC_0006_14_NoTmux(t *testing.T) {
 	out, code := runScript(t, t.TempDir(), "-c", domain.SessionNewScript, "koya-session", "work")
+	logActual(t, "終了コード", code)
+	logActual(t, "出力", out)
 	if code != 127 || out != "koya: このイメージには tmux がないため、セッション機能を使えません（プロファイルに tmux を入れてください）\n" {
 		t.Fatal(code, out)
 	}
@@ -229,6 +243,8 @@ func TestAC_0006_27_AttachScript(t *testing.T) {
 	fakeBin(t, dir, "tput", "exit 0\n")
 	fakeBin(t, dir, "tmux", `echo "$*" >> `+log+"\n"+`[ "$1" = has-session ] && exit 1; exit 0`+"\n")
 	out, code := runScript(t, dir, "-c", domain.SessionAttachScript, "koya-session", "work")
+	logActual(t, "終了コード", code)
+	logActual(t, "出力", out)
 	if code != 1 || out != "koya: セッション work はありません\n" {
 		t.Fatal(code, out)
 	}
@@ -257,9 +273,12 @@ func (h *harness) listArgs(profile string) string {
 
 func TestAC_0006_19_AttachNamed(t *testing.T) {
 	h := attachHarness(t)
-	if err := h.svc.Attach(AttachOptions{Args: []string{"base", "work"}}); err != nil {
+	err := h.svc.Attach(AttachOptions{Args: []string{"base", "work"}})
+	logActual(t, "エラー", err)
+	if err != nil {
 		t.Fatal(err)
 	}
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has(h.listArgs("base")) {
 		t.Fatal(h.fe.joined())
 	}
@@ -269,7 +288,9 @@ func TestAC_0006_19_AttachNamed(t *testing.T) {
 func TestAC_0006_22_AttachChoosesSession(t *testing.T) {
 	h := attachHarness(t)
 	h.onPrefix(h.listArgs("base"), reply{out: "  main\t1  \n\nbad\n"})
-	if err := h.svc.Attach(AttachOptions{Args: []string{"base"}}); err != nil {
+	err := h.svc.Attach(AttachOptions{Args: []string{"base"}})
+	logActual(t, "エラー", err)
+	if err != nil {
 		t.Fatal(err)
 	}
 	c := h.fe.last()
@@ -298,6 +319,7 @@ func TestAC_0006_24_AttachNeedsTerminal(t *testing.T) {
 	h := attachHarness(t)
 	h.svc.StdinTTY = func() bool { return false }
 	expectErr(t, h.svc.Attach(AttachOptions{Args: []string{"base"}}), "koya attach は端末から実行してください（ssh なら -t を付けてください）")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has(h.listArgs("base")) {
 		t.Fatal(h.fe.joined())
 	}
@@ -309,10 +331,12 @@ func TestAC_0006_25_AttachDefaultProfile(t *testing.T) {
 	os.WriteFile(filepath.Join(h.wd, ".koya"), []byte("# comment\n  web  \n"), 0o644)
 	h.env["KOYA_PROFILE"] = "python"
 	expectErr(t, h.svc.Attach(AttachOptions{}), "このディレクトリに起動中の web のコンテナはありません（koya ls で確認できます）")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if !h.fe.has("container inspect --format " + engdomain.InspectFormat + " " + h.name("web")) {
 		t.Fatal(h.fe.joined())
 	}
 	expectErr(t, h.svc.Attach(AttachOptions{Args: []string{"node"}}), "このディレクトリに起動中の node のコンテナはありません（koya ls で確認できます）")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if !h.fe.has("container inspect --format " + engdomain.InspectFormat + " " + h.name("node")) {
 		t.Fatal(h.fe.joined())
 	}
@@ -324,6 +348,7 @@ func TestAC_0006_26_AttachNoWorkDirCheck(t *testing.T) {
 	expectErr(t, h.svc.Attach(AttachOptions{Args: []string{"base"}}), "このディレクトリに起動中の base のコンテナはありません（koya ls で確認できます）")
 	h = newHarness(t)
 	expectErr(t, h.svc.Attach(AttachOptions{Win: true, Linux: true}), "--win と --linux は同時に指定できません")
+	logActual(t, "エンジンの呼び出しの数", len(h.fe.calls))
 	if len(h.fe.calls) != 0 {
 		t.Fatal(h.fe.joined())
 	}
@@ -338,11 +363,14 @@ func TestAC_0006_29_AttachWinProfile(t *testing.T) {
 	fe := &fakeEngine{bin: "docker.exe", prefix: engdomain.WindowsEnginePrefix(), handle: func([]string) (reply, bool) { return reply{code: 1}, true }}
 	h.svc.AttachWindowsEngine = func() (*engapp.Engine, error) { return engapp.NewEngine(fe, engdomain.Docker, false, true), nil }
 	expectErr(t, h.svc.Attach(AttachOptions{Win: true}), "このディレクトリに起動中の winp のコンテナはありません（koya ls で確認できます）")
+	logActual(t, "エンジンの呼び出し", fe.joined())
+	logActual(t, "コンテナ名", h.name("winp"))
 	if !strings.HasSuffix(fe.joined()[0], " "+h.name("winp")) || !strings.Contains(h.name("winp"), "koya-winp-proj-") {
 		t.Fatal(fe.joined())
 	}
 	fe.calls = nil
 	h.svc.Attach(AttachOptions{Win: true, Args: []string{"other"}})
+	logActual(t, "エンジンの呼び出し", fe.joined())
 	if !strings.HasSuffix(fe.joined()[0], " "+h.name("other")) {
 		t.Fatal(fe.joined())
 	}
@@ -351,7 +379,9 @@ func TestAC_0006_29_AttachWinProfile(t *testing.T) {
 func TestAC_0006_30_AttachLinuxFlag(t *testing.T) {
 	h := attachHarness(t)
 	h.onPrefix(h.listArgs("base"), reply{out: "main\t0\n"})
-	if err := h.svc.Attach(AttachOptions{Linux: true, Args: []string{"base"}}); err != nil {
+	err := h.svc.Attach(AttachOptions{Linux: true, Args: []string{"base"}})
+	logActual(t, "エラー", err)
+	if err != nil {
 		t.Fatal(err)
 	}
 	c := h.fe.last()
@@ -366,9 +396,12 @@ func TestAC_0006_31_EmptyListOutput(t *testing.T) {
 
 func TestAC_0006_32_GivenNameUsedAsIs(t *testing.T) {
 	h := attachHarness(t)
-	if err := h.svc.Attach(AttachOptions{Args: []string{"base", "my.sess"}}); err != nil {
+	err := h.svc.Attach(AttachOptions{Args: []string{"base", "my.sess"}})
+	logActual(t, "エラー", err)
+	if err != nil {
 		t.Fatal(err)
 	}
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 	if h.fe.has(h.listArgs("base")) {
 		t.Fatal(h.fe.joined())
 	}
@@ -381,6 +414,7 @@ func TestAC_0011_38_WindowsSessionList(t *testing.T) {
 	e := engapp.NewEngine(fe, engdomain.Docker, false, true)
 	h := newHarness(t)
 	ss := h.svc.sessions(e, targetOf(e), "koya-base-app-0123abcd")
+	logActual(t, "セッションの一覧", ss)
 	if len(ss) != 2 || ss[0] != (domain.Session{Name: "main", Attached: true}) || ss[1] != (domain.Session{Name: "work"}) {
 		t.Fatal(ss)
 	}

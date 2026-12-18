@@ -20,6 +20,7 @@ const installMsg = "koya: Windows コンテナ用のデーモン（Docker 29.9.3
 
 func eqCalls(t *testing.T, what string, got, want [][]string) {
 	t.Helper()
+	t.Logf("実際: %s=%q", what, got)
 	if len(got) == 0 && len(want) == 0 {
 		return
 	}
@@ -32,6 +33,12 @@ func eqCalls(t *testing.T, what string, got, want [][]string) {
 func TestAC_0011_02_WindowsEngine(t *testing.T) {
 	e := NewWindowsEngine(domain.DaemonPathsFor("", ""))
 	r, ok := e.Runner.(*infrastructure.Runner)
+	if ok {
+		t.Logf("実際: 実行ファイル=%q 先頭に付ける引数=%q", r.Bin, r.Prefix)
+	} else {
+		t.Logf("実際: エンジン=%+v", e.Runner)
+	}
+	t.Logf("実際: 種類=%s rootless=%v Windows=%v", e.Kind, e.Rootless, e.Windows)
 	if !ok || r.Bin != `C:\Program Files\koya\docker-29.9.3\docker.exe` || !reflect.DeepEqual(r.Prefix, []string{"-H", "npipe:////./pipe/koya_docker"}) {
 		t.Errorf("エンジン: %+v", e.Runner)
 	}
@@ -45,6 +52,9 @@ func TestAC_0011_12_EnsureInstalls(t *testing.T) {
 	f := newDaemonFixture(t)
 	f.svc.missing["koya-docker"] = true
 	e, err := f.d.Ensure(baseOK)
+	t.Logf("実際: エラー=%v エンジンがあるか=%v", err, e != nil)
+	t.Logf("実際: 標準エラー=%q", f.stderr.String())
+	t.Logf("実際: エンジンに渡した引数=%q", f.engine.joined())
 	if err != nil || e == nil || !e.Windows {
 		t.Fatalf("Ensure: %v %v", e, err)
 	}
@@ -62,9 +72,13 @@ func TestAC_0011_13_EnsureStarts(t *testing.T) {
 	f := newDaemonFixture(t)
 	f.svc.states["koya-docker"] = []uint32{1}
 	f.fs.write(t, f.d.Paths.DockerCLI(), "x")
-	if _, err := f.d.Ensure(baseOK); err != nil {
+	_, errEnsure := f.d.Ensure(baseOK)
+	t.Logf("実際: エラー=%v", errEnsure)
+	if err := errEnsure; err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: 標準エラー=%q", f.stderr.String())
+	t.Logf("実際: エンジンに渡した引数=%q", f.engine.joined())
 	if f.stderr.String() != "koya: Windows コンテナ用のデーモンを起動します。管理者権限の確認が出ます\n" {
 		t.Errorf("標準エラー: %q", f.stderr.String())
 	}
@@ -79,17 +93,23 @@ func TestAC_0011_14_EnsureRunning(t *testing.T) {
 	f := newDaemonFixture(t)
 	f.svc.states["koya-docker"] = []uint32{4}
 	f.fs.write(t, f.d.Paths.DockerCLI(), "x")
-	if _, err := f.d.Ensure(baseOK); err != nil {
+	_, errF := f.d.Ensure(baseOK)
+	t.Logf("実際: docker.exe があるときのエラー=%v", errF)
+	if err := errF; err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: docker.exe があるときの標準エラー=%q 昇格=%q エンジンに渡した引数=%q", f.stderr.String(), f.elevated, f.engine.joined())
 	if f.stderr.Len() != 0 || len(f.elevated) != 0 || !reflect.DeepEqual(f.engine.joined(), []string{versionCall}) {
 		t.Errorf("何もしないはずです: %q %q %q", f.stderr.String(), f.elevated, f.engine.joined())
 	}
 	g := newDaemonFixture(t)
 	g.svc.states["koya-docker"] = []uint32{4}
-	if _, err := g.d.Ensure(baseOK); err != nil {
+	_, errG := g.d.Ensure(baseOK)
+	t.Logf("実際: docker.exe が無いときのエラー=%v", errG)
+	if err := errG; err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: docker.exe が無いときの標準エラー=%q", g.stderr.String())
 	if g.stderr.String() != installMsg {
 		t.Errorf("標準エラー: %q", g.stderr.String())
 	}
@@ -115,6 +135,7 @@ func TestAC_0011_16_EnsureErrors(t *testing.T) {
 	baseErr := errors.New("この Windows（ビルド 14393）に合うベースイメージが分かりません。KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION で指定してください")
 	f := newDaemonFixture(t)
 	_, err := f.d.Ensure(func() (domain.WindowsBase, error) { return domain.WindowsBase{}, baseErr })
+	t.Logf("実際: (a) エラー=%v サービスの操作=%q", err, f.svc.log)
 	if err != baseErr || len(f.svc.log) != 0 {
 		t.Errorf("(a) %v %q", err, f.svc.log)
 	}
@@ -122,6 +143,7 @@ func TestAC_0011_16_EnsureErrors(t *testing.T) {
 	f = newDaemonFixture(t)
 	f.svc.missing["vmcompute"] = true
 	_, err = f.d.Ensure(baseOK)
+	t.Logf("実際: (b) エラー=%v サービスの操作=%q 昇格=%q", err, f.svc.log, f.elevated)
 	if err != domain.ErrNoContainersFeature || !reflect.DeepEqual(f.svc.log, []string{"state vmcompute"}) || len(f.elevated) != 0 {
 		t.Errorf("(b) %v %q", err, f.svc.log)
 	}
@@ -131,6 +153,7 @@ func TestAC_0011_16_EnsureErrors(t *testing.T) {
 	elevErr := errors.New("管理者権限での実行に失敗しました（確認を拒否した場合もこうなります）: exit status 1")
 	f.d.Elevate = func(...string) error { return elevErr }
 	_, err = f.d.Ensure(baseOK)
+	t.Logf("実際: (c) エラー=%v エンジンに渡した引数=%q", err, f.engine.joined())
 	if err != elevErr || len(f.engine.calls) != 0 {
 		t.Errorf("(c) %v %q", err, f.engine.joined())
 	}
@@ -138,6 +161,7 @@ func TestAC_0011_16_EnsureErrors(t *testing.T) {
 	f = newDaemonFixture(t)
 	f.svc.stateErr["koya-docker"] = errors.New("サービス管理につなげません: x")
 	_, err = f.d.Ensure(baseOK)
+	t.Logf("実際: (d) エラー=%v 昇格=%q エンジンに渡した引数=%q", err, f.elevated, f.engine.joined())
 	if err == nil || err.Error() != "サービス管理につなげません: x" || len(f.elevated) != 0 || len(f.engine.calls) != 0 {
 		t.Errorf("(d) %v", err)
 	}
@@ -153,7 +177,9 @@ func TestAC_0011_17_EnsureWaitsForDaemon(t *testing.T) {
 		return f
 	}
 	f := setup(func([]string) reply { return reply{out: "linux\n"} })
-	if _, err := f.d.Ensure(baseOK); err == nil || err.Error() != "koya のデーモンが Windows コンテナ用になっていません（linux）" || len(f.engine.calls) != 1 {
+	_, errA := f.d.Ensure(baseOK)
+	t.Logf("実際: (a) エラー=%v エンジンに渡した引数=%q", errA, f.engine.joined())
+	if err := errA; err == nil || err.Error() != "koya のデーモンが Windows コンテナ用になっていません（linux）" || len(f.engine.calls) != 1 {
 		t.Errorf("(a) %v", err)
 	}
 	n := 0
@@ -164,12 +190,15 @@ func TestAC_0011_17_EnsureWaitsForDaemon(t *testing.T) {
 		}
 		return reply{out: "windows\n"}
 	})
-	if _, err := f.d.Ensure(baseOK); err != nil || len(f.engine.calls) != 3 || !reflect.DeepEqual(f.clock.sleeps, []time.Duration{time.Second, time.Second}) {
+	_, errB := f.d.Ensure(baseOK)
+	t.Logf("実際: (b) エラー=%v 呼び出しの数=%d 待った時間=%v", errB, len(f.engine.calls), f.clock.sleeps)
+	if err := errB; err != nil || len(f.engine.calls) != 3 || !reflect.DeepEqual(f.clock.sleeps, []time.Duration{time.Second, time.Second}) {
 		t.Errorf("(b) %v calls=%d sleeps=%v", err, len(f.engine.calls), f.clock.sleeps)
 	}
 	f = setup(func([]string) reply { return reply{stderr: "pipe not found", code: 1} })
 	start := f.clock.now
 	_, err := f.d.Ensure(baseOK)
+	t.Logf("実際: (c) エラー=%v 経過=%v", err, f.clock.now.Sub(start))
 	if err == nil || err.Error() != "Windows コンテナ用のデーモンが応答しません: docker.exe version: pipe not found" || f.clock.now.Sub(start) <= 90*time.Second {
 		t.Errorf("(c) %v（%v 経過）", err, f.clock.now.Sub(start))
 	}
@@ -193,6 +222,7 @@ func TestAC_0011_19_Attach(t *testing.T) {
 		f := newDaemonFixture(t)
 		c.setup(f)
 		e, err := f.d.Attach()
+		t.Logf("実際: (%c) エラー=%v エンジンがあるか=%v エンジンに渡した引数=%q 昇格=%q", 'a'+i, err, e != nil, f.engine.joined(), f.elevated)
 		if c.want == "" {
 			if err != nil || e == nil || !e.Windows || len(f.engine.calls) != 0 {
 				t.Errorf("(%c) %v %q", 'a'+i, err, f.engine.joined())
@@ -210,13 +240,19 @@ func TestAC_0011_19_Attach(t *testing.T) {
 func TestAC_0011_23_RequestUninstall(t *testing.T) {
 	f := newDaemonFixture(t)
 	f.svc.missing["koya-docker"] = true
-	if err := f.d.RequestUninstall(); err != nil || len(f.elevated) != 0 || strings.Contains(f.stderr.String(), "外します") ||
+	errA := f.d.RequestUninstall()
+	t.Logf("実際: (a) エラー=%v 昇格=%q", errA, f.elevated)
+	t.Logf("実際: (a) 標準エラー=%q", f.stderr.String())
+	if err := errA; err != nil || len(f.elevated) != 0 || strings.Contains(f.stderr.String(), "外します") ||
 		!strings.Contains(f.stderr.String(), "の下の dockerd.exe などを消しました") {
 		t.Errorf("(a) %v %q %q", err, f.elevated, f.stderr.String())
 	}
 	f = newDaemonFixture(t)
 	f.admin = false
-	if err := f.d.RequestUninstall(); err != nil || f.stderr.String() != "koya: Windows コンテナ用のデーモンを外します。管理者権限の確認が出ます\n" || len(f.svc.log) != 0 {
+	errB := f.d.RequestUninstall()
+	t.Logf("実際: (b) エラー=%v サービスの操作=%q", errB, f.svc.log)
+	t.Logf("実際: (b) 標準エラー=%q", f.stderr.String())
+	if err := errB; err != nil || f.stderr.String() != "koya: Windows コンテナ用のデーモンを外します。管理者権限の確認が出ます\n" || len(f.svc.log) != 0 {
 		t.Errorf("(b) %v %q", err, f.stderr.String())
 	}
 	eqCalls(t, "(b) 昇格", f.elevated, [][]string{{"_uninstall"}})
@@ -226,7 +262,9 @@ func TestAC_0011_23_RequestUninstall(t *testing.T) {
 	f.d.HostBuild = func() (int, error) {
 		return 0, errors.New("OS のバージョンを取得できません（0xc0000001）")
 	}
-	if err := f.d.RequestUninstall(); err == nil || err.Error() != "OS のバージョンを取得できません（0xc0000001）" || asked || len(f.elevated) != 0 || len(f.svc.log) != 0 {
+	errC := f.d.RequestUninstall()
+	t.Logf("実際: (c) エラー=%v 管理者かを調べたか=%v 昇格=%q サービスの操作=%q", errC, asked, f.elevated, f.svc.log)
+	if err := errC; err == nil || err.Error() != "OS のバージョンを取得できません（0xc0000001）" || asked || len(f.elevated) != 0 || len(f.svc.log) != 0 {
 		t.Errorf("(c) %v", err)
 	}
 }
@@ -265,9 +303,15 @@ func installFixture(t *testing.T, zipNames ...string) *daemonFixture {
 // AC-0011-24: 新しく入れる（取得・展開・設定・登録・起動）。
 func TestAC_0011_24_Install(t *testing.T) {
 	f := installFixture(t)
-	if err := f.d.Install(`DOM\taro`); err != nil {
+	errInstall := f.d.Install(`DOM\taro`)
+	t.Logf("実際: エラー=%v", errInstall)
+	if err := errInstall; err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: 標準エラー=%q", f.stderr.String())
+	t.Logf("実際: daemon.json=%q", f.fs.read(`C:\ProgramData\koya\daemon.json`))
+	t.Logf("実際: サービスの操作=%q", f.svc.log)
+	t.Logf("実際: 取得元=%q", f.fetched)
 	want := "koya: https://download.docker.com/win/static/stable/x86_64/docker-29.9.3.zip を取ってきます\n" +
 		`koya: C:\Program Files\koya\docker-29.9.3 に展開しました` + "\n" +
 		`koya: サービス koya-docker を登録しました（パイプにつなげるユーザー: DOM\taro）` + "\n"
@@ -288,7 +332,9 @@ func TestAC_0011_24_Install(t *testing.T) {
 		t.Errorf("取得元: %q", f.fetched)
 	}
 	for _, n := range []string{"dockerd.exe", "docker.exe"} {
-		if got := f.fs.read(`C:\Program Files\koya\docker-29.9.3\` + n); got != "bin:docker/"+n {
+		got := f.fs.read(`C:\Program Files\koya\docker-29.9.3\` + n)
+		t.Logf("実際: 展開先の %s=%q", n, got)
+		if got != "bin:docker/"+n {
 			t.Errorf("展開先の %s: %q", n, got)
 		}
 	}
@@ -312,7 +358,9 @@ func TestAC_0011_25_InstallVariants(t *testing.T) {
 	f.fs.write(t, p.Config, `{"debug":true}`)
 	f.svc.missing["koya-docker"] = false
 	f.svc.states["koya-docker"] = []uint32{4}
-	if err := f.d.Install(`DOM\taro`); err != nil || len(f.fetched) != 0 || len(f.execs) != 0 || f.fs.read(p.Config) != `{"debug":true}` ||
+	errA := f.d.Install(`DOM\taro`)
+	t.Logf("実際: (a) エラー=%v 取得元=%q 実行したもの=%q サービスの操作=%q daemon.json=%q", errA, f.fetched, f.execs, f.svc.log, f.fs.read(p.Config))
+	if err := errA; err != nil || len(f.fetched) != 0 || len(f.execs) != 0 || f.fs.read(p.Config) != `{"debug":true}` ||
 		contains(f.svc.log, "stop koya-docker") || !contains(f.svc.log, "start koya-docker") {
 		t.Errorf("(a) %v fetched=%q execs=%q log=%q", err, f.fetched, f.execs, f.svc.log)
 	}
@@ -320,9 +368,13 @@ func TestAC_0011_25_InstallVariants(t *testing.T) {
 	f = installFixture(t)
 	f.svc.missing["koya-docker"] = false
 	f.svc.states["koya-docker"] = []uint32{4}
-	if err := f.d.Install(`DOM\taro`); err != nil {
+	errB := f.d.Install(`DOM\taro`)
+	t.Logf("実際: (b) エラー=%v", errB)
+	if err := errB; err != nil {
 		t.Fatalf("(b) %v", err)
 	}
+	t.Logf("実際: (b) 実行したもの=%q サービスの操作=%q", f.execs, f.svc.log)
+	t.Logf("実際: (b) 標準エラー=%q", f.stderr.String())
 	if !contains(f.svc.log, "stop koya-docker") || len(f.execs) != 2 ||
 		!reflect.DeepEqual(f.execs[0], []string{"sc.exe", "delete", "koya-docker"}) || !strings.HasSuffix(f.execs[1][0], "dockerd.exe") ||
 		!strings.Contains(f.stderr.String(), "koya: サービス koya-docker の登録を外しました\n") {
@@ -331,10 +383,14 @@ func TestAC_0011_25_InstallVariants(t *testing.T) {
 	// (c)
 	f = installFixture(t)
 	f.fs.write(t, p.Dockerd(), "x")
-	if err := f.d.Install(""); err != nil {
+	errC := f.d.Install("")
+	t.Logf("実際: (c) エラー=%v", errC)
+	if err := errC; err != nil {
 		t.Fatalf("(c) %v", err)
 	}
 	args := f.execs[0]
+	t.Logf("実際: (c) dockerd.exe に渡した引数=%q", args)
+	t.Logf("実際: (c) 標準エラー=%q", f.stderr.String())
 	if args[len(args)-2] != "--config-file" || args[len(args)-1] != p.Config ||
 		!strings.Contains(f.stderr.String(), "koya: サービス koya-docker を登録しました（パイプにつなげるユーザー: ）\n") {
 		t.Errorf("(c) %q %q", args, f.stderr.String())
@@ -343,7 +399,9 @@ func TestAC_0011_25_InstallVariants(t *testing.T) {
 	f = installFixture(t)
 	f.fs.write(t, p.Dockerd(), "x")
 	f.d.CombinedOutput = func(string, ...string) ([]byte, error) { return []byte("access denied"), errors.New("exit status 1") }
-	if err := f.d.Install(`DOM\taro`); err == nil || err.Error() != "サービス koya-docker を登録できません: exit status 1\naccess denied" || contains(f.svc.log, "start koya-docker") {
+	errD := f.d.Install(`DOM\taro`)
+	t.Logf("実際: (d) エラー=%v サービスの操作=%q", errD, f.svc.log)
+	if err := errD; err == nil || err.Error() != "サービス koya-docker を登録できません: exit status 1\naccess denied" || contains(f.svc.log, "start koya-docker") {
 		t.Errorf("(d) %v", err)
 	}
 }
@@ -352,16 +410,22 @@ func TestAC_0011_25_InstallVariants(t *testing.T) {
 func TestAC_0011_26_InstallErrors(t *testing.T) {
 	f := installFixture(t)
 	f.admin = false
-	if err := f.d.Install("u"); err != domain.ErrNotAdmin || len(f.svc.log) != 0 {
+	errA := f.d.Install("u")
+	t.Logf("実際: (a) エラー=%v サービスの操作=%q", errA, f.svc.log)
+	if err := errA; err != domain.ErrNotAdmin || len(f.svc.log) != 0 {
 		t.Errorf("(a) %v", err)
 	}
 	f = installFixture(t)
 	f.svc.missing["vmcompute"] = true
-	if err := f.d.Install("u"); err != domain.ErrNoContainersFeature || len(f.fetched) != 0 {
+	errB := f.d.Install("u")
+	t.Logf("実際: (b) エラー=%v 取得元=%q", errB, f.fetched)
+	if err := errB; err != domain.ErrNoContainersFeature || len(f.fetched) != 0 {
 		t.Errorf("(b) %v", err)
 	}
 	f = installFixture(t, "docker/docker.exe")
 	err := f.d.Install("u")
+	t.Logf("実際: (c) エラー=%v 実行したもの=%q", err, f.execs)
+	t.Logf("実際: (c) 標準エラー=%q", f.stderr.String())
 	if err == nil || err.Error() != `C:\Program Files\koya\docker-29.9.3 に展開できません: docker-29.9.3.zip に dockerd.exe がありません` ||
 		strings.Contains(f.stderr.String(), "に展開しました") || len(f.execs) != 0 {
 		t.Errorf("(c) %v %q", err, f.stderr.String())
@@ -376,6 +440,7 @@ func TestAC_0011_41_InstallStartFails(t *testing.T) {
 	e1053 := syscall.Errno(1053)
 	f.svc.startErr = e1053
 	err := f.d.Install(`DOM\taro`)
+	t.Logf("実際: (a) エラー=%v", err)
 	if err == nil || err.Error() != "サービス koya-docker を起動できません: "+e1053.Error() {
 		t.Errorf("(a) %v", err)
 	}
@@ -388,10 +453,12 @@ func TestAC_0011_41_InstallStartFails(t *testing.T) {
 		return nil, nil
 	}
 	err2 := g.d.Install(`DOM\taro`)
+	t.Logf("実際: (b) エラー=%v", err2)
 	if err2 == nil || err2.Error() != "サービス koya-docker の状態が変わりません（状態: 1）" {
 		t.Errorf("(b) %v", err2)
 	}
 	for _, x := range []*daemonFixture{f, g} {
+		t.Logf("実際: 標準エラー=%q サービスの操作=%q 実行したもの=%q", x.stderr.String(), x.svc.log, x.execs)
 		if !strings.Contains(x.stderr.String(), `koya: サービス koya-docker を登録しました（パイプにつなげるユーザー: DOM\taro）`) ||
 			contains(x.svc.log, "stop koya-docker") || len(x.execs) != 1 {
 			t.Errorf("登録したサービスを外しています: %q %q", x.svc.log, x.execs)
@@ -446,24 +513,34 @@ func TestAC_0011_29_Start(t *testing.T) {
 		return f, f.d.Start()
 	}
 	f, err := run(&scmFake{exists: true, states: []uint32{2, 2, 4}}, true)
+	t.Logf("実際: (a) エラー=%v 待った時間=%v", err, f.clock.sleeps)
 	if err != nil || !reflect.DeepEqual(f.clock.sleeps, []time.Duration{500 * time.Millisecond, 500 * time.Millisecond}) {
 		t.Errorf("(a) %v %v", err, f.clock.sleeps)
 	}
-	if _, err = run(&scmFake{exists: true, states: []uint32{4}, startErr: syscall.Errno(1056)}, true); err != nil {
+	_, err = run(&scmFake{exists: true, states: []uint32{4}, startErr: syscall.Errno(1056)}, true)
+	t.Logf("実際: (b) エラー=%v", err)
+	if err != nil {
 		t.Errorf("(b) %v", err)
 	}
-	if _, err = run(&scmFake{exists: true, states: []uint32{4}, startErr: syscall.Errno(1058)}, true); err == nil || err.Error() != "サービス koya-docker を起動できません: "+syscall.Errno(1058).Error() {
+	_, err = run(&scmFake{exists: true, states: []uint32{4}, startErr: syscall.Errno(1058)}, true)
+	t.Logf("実際: (c) エラー=%v", err)
+	if err == nil || err.Error() != "サービス koya-docker を起動できません: "+syscall.Errno(1058).Error() {
 		t.Errorf("(c) %v", err)
 	}
 	f, err = run(&scmFake{exists: true, states: []uint32{2}}, true)
+	t.Logf("実際: (d) エラー=%v 経過=%v", err, f.clock.now.Sub(time.Unix(1000, 0)))
 	if err == nil || err.Error() != "サービス koya-docker の状態が変わりません（状態: 2）" || f.clock.now.Sub(time.Unix(1000, 0)) <= 60*time.Second {
 		t.Errorf("(d) %v", err)
 	}
 	s := &scmFake{exists: true, states: []uint32{4}}
-	if _, err = run(s, false); err != domain.ErrNotAdmin || s.started {
+	_, err = run(s, false)
+	t.Logf("実際: (e) エラー=%v 起動したか=%v", err, s.started)
+	if err != domain.ErrNotAdmin || s.started {
 		t.Errorf("(e) %v", err)
 	}
-	if _, err = run(&scmFake{managerErrs: []error{denied}}, true); err == nil || err.Error() != "サービス koya-docker を起動できません: サービス管理につなげません: "+denied.Error() {
+	_, err = run(&scmFake{managerErrs: []error{denied}}, true)
+	t.Logf("実際: (f) エラー=%v", err)
+	if err == nil || err.Error() != "サービス koya-docker を起動できません: サービス管理につなげません: "+denied.Error() {
 		t.Errorf("(f) %v", err)
 	}
 }
@@ -482,9 +559,13 @@ func uninstallFixture(t *testing.T, s *scmFake, extra ...string) *daemonFixture 
 func TestAC_0011_30_Uninstall(t *testing.T) {
 	s := &scmFake{exists: true, states: []uint32{4, 1}}
 	f := uninstallFixture(t, s, `C:\Program Files\koya\docker-29.9.3\dockerd.exe`)
-	if err := f.d.Uninstall(); err != nil {
+	errUninstall := f.d.Uninstall()
+	t.Logf("実際: エラー=%v 停止を頼んだか=%v", errUninstall, s.stopped)
+	if err := errUninstall; err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: 標準エラー=%q", f.stderr.String())
+	t.Logf("実際: <PF>\\koya の有無=%v image.db の有無=%v", f.fs.exists(`C:\Program Files\koya`), f.fs.exists(`C:\ProgramData\koya\docker\image.db`))
 	if !s.stopped {
 		t.Errorf("ControlService で停止を頼んでいません")
 	}
@@ -503,7 +584,10 @@ func TestAC_0011_30_Uninstall(t *testing.T) {
 func TestAC_0011_31_UninstallVariants(t *testing.T) {
 	denied := syscall.Errno(5)
 	f := uninstallFixture(t, &scmFake{exists: false}, `C:\Program Files\koya\notes.txt`)
-	if err := f.d.Uninstall(); err != nil || len(f.execs) != 0 || f.fs.exists(`C:\Program Files\koya\docker-28.0.0`) ||
+	errA := f.d.Uninstall()
+	t.Logf("実際: (a) エラー=%v 実行したもの=%q docker-28.0.0 の有無=%v notes.txt の有無=%v", errA, f.execs, f.fs.exists(`C:\Program Files\koya\docker-28.0.0`), f.fs.exists(`C:\Program Files\koya\notes.txt`))
+	t.Logf("実際: (a) 標準エラー=%q", f.stderr.String())
+	if err := errA; err != nil || len(f.execs) != 0 || f.fs.exists(`C:\Program Files\koya\docker-28.0.0`) ||
 		!f.fs.exists(`C:\Program Files\koya\notes.txt`) ||
 		f.stderr.String() != `koya: C:\Program Files\koya の下の dockerd.exe などを消しました。イメージとコンテナは C:\ProgramData\koya\docker に残っています`+"\n" {
 		t.Errorf("(a) %v %q", err, f.stderr.String())
@@ -512,20 +596,28 @@ func TestAC_0011_31_UninstallVariants(t *testing.T) {
 	f.d.CombinedOutput = func(string, ...string) ([]byte, error) {
 		return []byte("[SC] DeleteService FAILED 1072"), errors.New("exit status 1")
 	}
-	if err := f.d.Uninstall(); err == nil || err.Error() != "サービス koya-docker の登録を外せません: exit status 1\n[SC] DeleteService FAILED 1072" || !f.fs.exists(`C:\Program Files\koya\docker-28.0.0`) {
+	errB := f.d.Uninstall()
+	t.Logf("実際: (b) エラー=%v docker-28.0.0 の有無=%v", errB, f.fs.exists(`C:\Program Files\koya\docker-28.0.0`))
+	if err := errB; err == nil || err.Error() != "サービス koya-docker の登録を外せません: exit status 1\n[SC] DeleteService FAILED 1072" || !f.fs.exists(`C:\Program Files\koya\docker-28.0.0`) {
 		t.Errorf("(b) %v", err)
 	}
 	f = uninstallFixture(t, &scmFake{exists: true, states: []uint32{4}, controlErr: denied})
-	if err := f.d.Uninstall(); err == nil || err.Error() != "サービス koya-docker を止められません: "+denied.Error() {
+	errC := f.d.Uninstall()
+	t.Logf("実際: (c) エラー=%v", errC)
+	if err := errC; err == nil || err.Error() != "サービス koya-docker を止められません: "+denied.Error() {
 		t.Errorf("(c) %v", err)
 	}
 	f = uninstallFixture(t, &scmFake{exists: true, states: []uint32{4}})
 	f.admin = false
-	if err := f.d.Uninstall(); err != domain.ErrNotAdmin || !f.fs.exists(`C:\Program Files\koya\docker-28.0.0`) {
+	errD := f.d.Uninstall()
+	t.Logf("実際: (d) エラー=%v docker-28.0.0 の有無=%v", errD, f.fs.exists(`C:\Program Files\koya\docker-28.0.0`))
+	if err := errD; err != domain.ErrNotAdmin || !f.fs.exists(`C:\Program Files\koya\docker-28.0.0`) {
 		t.Errorf("(d) %v", err)
 	}
 	f = uninstallFixture(t, &scmFake{exists: true, states: []uint32{4}, managerErrs: []error{nil, denied}})
-	if err := f.d.Uninstall(); err == nil || err.Error() != "サービス koya-docker を止められません: サービス管理につなげません: "+denied.Error() || !f.fs.exists(`C:\Program Files\koya\docker-28.0.0`) {
+	errE := f.d.Uninstall()
+	t.Logf("実際: (e) エラー=%v docker-28.0.0 の有無=%v", errE, f.fs.exists(`C:\Program Files\koya\docker-28.0.0`))
+	if err := errE; err == nil || err.Error() != "サービス koya-docker を止められません: サービス管理につなげません: "+denied.Error() || !f.fs.exists(`C:\Program Files\koya\docker-28.0.0`) {
 		t.Errorf("(e) %v", err)
 	}
 }
@@ -547,7 +639,9 @@ func TestAC_0011_32_Status(t *testing.T) {
 		"サービス koya-docker: 起動中（npipe:////./pipe/koya_docker）\n" +
 		`実行ファイル: C:\Program Files\koya\docker-29.9.3` + "\n" +
 		`データ: C:\ProgramData\koya\docker` + "\n"
-	if got := f.d.Status(baseFor); got != want {
+	got := f.d.Status(baseFor)
+	t.Logf("実際: 標準出力=%q", got)
+	if got != want {
 		t.Errorf("got:\n%s", got)
 	}
 }
@@ -559,19 +653,24 @@ func TestAC_0011_33_StatusVariants(t *testing.T) {
 	f.svc.missing["vmcompute"] = true
 	f.svc.missing["koya-docker"] = true
 	lines := strings.Split(f.d.Status(baseFor), "\n")
+	t.Logf("実際: (a) 標準出力の行=%q", lines)
 	if lines[1] != "ホストのビルド: 14393（この Windows（ビルド 14393）に合うベースイメージが分かりません。KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION で指定してください）" ||
 		lines[2] != "コンテナー機能: 無効" || lines[3] != "サービス koya-docker: 未登録" || lines[4] != `実行ファイル: C:\Program Files\koya\docker-29.9.3` {
 		t.Errorf("(a) %q", lines)
 	}
 	f = newDaemonFixture(t)
 	f.svc.states["koya-docker"] = []uint32{1}
-	if lines = strings.Split(f.d.Status(baseFor), "\n"); lines[3] != "サービス koya-docker: 停止中" {
+	lines = strings.Split(f.d.Status(baseFor), "\n")
+	t.Logf("実際: (b) 標準出力の行=%q", lines)
+	if lines[3] != "サービス koya-docker: 停止中" {
 		t.Errorf("(b) %q", lines)
 	}
 	f = newDaemonFixture(t)
 	x := errors.New("サービス管理につなげません: x")
 	f.svc.stateErr["koya-docker"], f.svc.stateErr["vmcompute"] = x, x
-	if lines = strings.Split(f.d.Status(baseFor), "\n"); lines[2] != "コンテナー機能: 無効" || lines[3] != "サービス koya-docker: サービス管理につなげません: x" {
+	lines = strings.Split(f.d.Status(baseFor), "\n")
+	t.Logf("実際: (c) 標準出力の行=%q", lines)
+	if lines[2] != "コンテナー機能: 無効" || lines[3] != "サービス koya-docker: サービス管理につなげません: x" {
 		t.Errorf("(c) %q", lines)
 	}
 }
@@ -580,7 +679,9 @@ func TestAC_0011_33_StatusVariants(t *testing.T) {
 func TestAC_0011_10_ContainersFeature(t *testing.T) {
 	f := newDaemonFixture(t)
 	f.svc.missing["vmcompute"] = true
-	if err := f.d.CheckContainersFeature(); err != domain.ErrNoContainersFeature {
+	errFeature := f.d.CheckContainersFeature()
+	t.Logf("実際: エラー=%v", errFeature)
+	if err := errFeature; err != domain.ErrNoContainersFeature {
 		t.Errorf("%v", err)
 	}
 }

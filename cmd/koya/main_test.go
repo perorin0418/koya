@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"reflect"
 	"testing"
@@ -41,6 +42,7 @@ func TestAC_0012_01_CleanupFirst(t *testing.T) {
 		infrastructure.Verbose = false
 		var code int
 		out, errOut := captureOutput(t, func() { code = realMain(args) })
+		t.Logf("実際: %v: 片付けと振り分けの順=%q", args, events)
 		if len(events) == 0 || events[0] != "cleanup" || count(events, "cleanup") != 1 || len(events) < 2 || events[1] != "strip" {
 			t.Errorf("%v: 順 %q", args, events)
 		}
@@ -49,6 +51,9 @@ func TestAC_0012_01_CleanupFirst(t *testing.T) {
 		infrastructure.Verbose = false
 		var code2 int
 		out2, errOut2 := captureOutput(t, func() { code2 = realMain(args) })
+		t.Logf("実際: %v: 終了コード=%q（片付けなし %q）", args, fmt.Sprint(code), fmt.Sprint(code2))
+		t.Logf("実際: %v: 標準出力=%q（片付けなし %q）", args, out, out2)
+		t.Logf("実際: %v: 標準エラー=%q（片付けなし %q）", args, errOut, errOut2)
 		if code != code2 || out != out2 || errOut != errOut2 {
 			t.Errorf("%v: 片付けで出力が変わりました", args)
 		}
@@ -72,6 +77,9 @@ func TestAC_0003_04_UserDirsFromEnvOnWindows(t *testing.T) {
 	env := map[string]string{"XDG_CONFIG_HOME": "", "APPDATA": `C:\Users\u\AppData\Roaming`, "USERPROFILE": `C:\Users\u`}
 	ops := envdomain.PathOps{GOOS: "windows", Join: engdomain.WindowsJoin, Dir: engdomain.WindowsDir, Clean: engdomain.WindowsClean}
 	cfg := configDirFrom(func(k string) string { return env[k] }, ops)
+	t.Logf("実際: 設定ディレクトリ=%q", cfg)
+	t.Logf("実際: Windows コンテナ用の置き場所=%q", profdomain.UserProfileDirs(cfg, profdomain.WindowsTarget, ops.Join))
+	t.Logf("実際: Linux コンテナ用の置き場所=%q", profdomain.UserProfileDirs(cfg, profdomain.LinuxTarget, ops.Join))
 	if got, want := profdomain.UserProfileDirs(cfg, profdomain.WindowsTarget, ops.Join), []string{`C:\Users\u\AppData\Roaming\koya\profiles-win`}; !reflect.DeepEqual(got, want) {
 		t.Errorf("win: got %q, want %q", got, want)
 	}

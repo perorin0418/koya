@@ -125,6 +125,9 @@ func (e *scriptEnv) run(t *testing.T, dir string, extraEnv []string, name string
 	} else if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: 終了コード=%d", code)
+	t.Logf("実際: 標準出力=%q", out.String())
+	t.Logf("実際: 標準エラー=%q", errb.String())
 	return scriptResult{out.String(), errb.String(), code}
 }
 
@@ -142,11 +145,13 @@ func lines(t *testing.T, p string) []string {
 	t.Helper()
 	b, err := os.ReadFile(p)
 	if os.IsNotExist(err) {
+		t.Logf("実際: %s=無い", filepath.Base(p))
 		return nil
 	}
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Logf("実際: %s の行=%q", filepath.Base(p), strings.Split(strings.TrimSuffix(string(b), "\n"), "\n"))
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 }
 
@@ -166,6 +171,7 @@ func (e *scriptEnv) distEntries(t *testing.T) []string {
 		out = append(out, n)
 	}
 	sort.Strings(out)
+	t.Logf("実際: dist の中身=%q", out)
 	return out
 }
 
@@ -296,6 +302,22 @@ func zipEntries(t *testing.T, p string) map[string]string {
 	return out
 }
 
+// logEntries は、配布物 p の項目の名前と中身を「実際: 」の行で出力し、got をそのまま返す。
+func logEntries(t *testing.T, p string, got map[string]string) map[string]string {
+	t.Helper()
+	keys := make([]string, 0, len(got))
+	for k := range got {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var items []string
+	for _, k := range keys {
+		items = append(items, k+"="+got[k])
+	}
+	t.Logf("実際: %s の項目=%q", filepath.Base(p), items)
+	return got
+}
+
 func sameEntries(got, want map[string]string) bool {
 	if len(got) != len(want) {
 		return false
@@ -336,13 +358,13 @@ func TestAC_0013_02_BuildsAllTargets(t *testing.T) {
 			p := filepath.Join(e.root, "dist", archiveName("1.2.3", tg.os, tg.arch))
 			if tg.os == "windows" {
 				want := map[string]string{dir + "/": "", dir + "/README.md": "readme\n", dir + "/koya.exe": "bin\n"}
-				if got := zipEntries(t, p); !sameEntries(got, want) {
+				if got := logEntries(t, p, zipEntries(t, p)); !sameEntries(got, want) {
 					t.Errorf("%s の中身 %v", p, got)
 				}
 				continue
 			}
 			want := map[string]string{dir + "/": "", dir + "/koya": "bin\n", dir + "/README.md": "readme\n"}
-			if got := tarEntries(t, p); !sameEntries(got, want) {
+			if got := logEntries(t, p, tarEntries(t, p)); !sameEntries(got, want) {
 				t.Errorf("%s の中身 %v", p, got)
 			}
 		}
@@ -396,6 +418,7 @@ func TestAC_0013_05_Checksums(t *testing.T) {
 			t.Fatal(err)
 		}
 		s := sha256.Sum256(b)
+		t.Logf("実際: checksums.txt の %d 行目=%q（%s の長さ=%d SHA-256=%s）", i+1, got[i], n, len(b), hex.EncodeToString(s[:]))
 		if want := hex.EncodeToString(s[:]) + "  " + n; got[i] != want {
 			t.Errorf("%d 行目 %q、want %q", i+1, got[i], want)
 		}
@@ -424,8 +447,14 @@ func TestAC_0013_06_ScriptIdentical(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := sha256.Sum256(b)
+	t.Logf("実際: スクリプトの長さ=%d SHA-256=%s", len(b), hex.EncodeToString(s[:]))
 	if got := hex.EncodeToString(s[:]); got != scriptSHA256 {
 		t.Errorf("SHA-256 %s", got)
+	}
+	if l := strings.Split(string(b), "\n"); len(l) >= 6 {
+		t.Logf("実際: 6 行目=%q", l[5])
+	} else {
+		t.Logf("実際: 行数=%d", len(l))
 	}
 	if l := strings.Split(string(b), "\n"); len(l) < 6 {
 		t.Errorf("行数が %d で、6 行目が無い", len(l))
@@ -436,6 +465,7 @@ func TestAC_0013_06_ScriptIdentical(t *testing.T) {
 	if err != nil {
 		t.Fatalf("git ls-files: %v", err)
 	}
+	t.Logf("実際: git ls-files -s=%q", out)
 	if len(out) == 0 {
 		t.Fatalf("scripts/build-release.sh が git に入っていないので、git のモードを確かめられない")
 	}

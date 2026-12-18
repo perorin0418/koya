@@ -20,10 +20,12 @@ func TestAC_0012_07_NoticeRecordFormat(t *testing.T) {
 		from := time.Now()
 		askNotice(api.apiBase(), cache, "v0.3.0")
 		to := time.Now()
+		logStat(t, filepath.Join(cache, "koya"))
 		if st, err := os.Stat(filepath.Join(cache, "koya")); err != nil || st.Mode().Perm() != 0o755 {
 			t.Errorf("フォルダーの権限 %v %v", st, err)
 		}
 		p := recordPath(cache)
+		logStat(t, p)
 		if st, err := os.Stat(p); err != nil || st.Mode().Perm() != 0o644 {
 			t.Errorf("ファイルの権限 %v %v", st, err)
 		}
@@ -32,7 +34,9 @@ func TestAC_0012_07_NoticeRecordFormat(t *testing.T) {
 		if !re.MatchString(raw) {
 			t.Errorf("中身 %q", raw)
 		}
-		if rec := infrastructure.LoadUpdateCheck(p); !within(rec.CheckedAt, from, to) {
+		rec := infrastructure.LoadUpdateCheck(p)
+		t.Logf("実際: 記録の checked_at=%v", rec.CheckedAt)
+		if !within(rec.CheckedAt, from, to) {
 			t.Errorf("checked_at %v", rec.CheckedAt)
 		}
 	})

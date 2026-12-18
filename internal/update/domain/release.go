@@ -19,7 +19,7 @@ func LatestReleaseURL(apiBase string) string {
 	return apiBase + "repos/" + Repo + "/releases/latest"
 }
 
-// ReleaseAsset はリリースの添付 1 つ（値オブジェクト。FLOW-0005 が運ぶ配布物）。
+// ReleaseAsset はリリースの添付 1 つ（値オブジェクト。POL-0403 が扱う配布物）。
 type ReleaseAsset struct {
 	Name string // 添付の名前（assets の name）
 	URL  string // 取得先（assets の browser_download_url）
