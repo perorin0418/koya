@@ -1,0 +1,493 @@
+format: sdh/feature@1
+id: FEAT-0009
+title: DooD（koya run --dood。ホストのエンジンをコンテナの中から使う）
+purpose: 隔離環境の中からコンテナを使う開発（イメージのビルドやテスト）をできるようにする（人が決めた：2026-12-18）
+requirements:
+  - id: REQ-0009-01
+    ears: >-
+      koya run で --dood と --win を両方付けたとき、システムは、エラー「--dood は --win（Windows コンテナ）では使えません」で終わらなければならない（エンジンには何も出さない）。
+      確かめる順は、koya run のオプションの組み合わせの検査（environment の POL-0015 の (6)。全体の順と文言の一覧は FEAT-0004 の REQ-0004-03）とする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。DooD は Linux コンテナだけで使える
+    touches:
+      context: environment
+      elements: [POL-0007, POL-0015]
+  - id: REQ-0009-02
+    ears: >-
+      koya run に --dood を付けたとき、システムは、コンテナを作るとき（そのコンテナが無いとき、または --rm のとき）だけ、ホストのエンジンのソケットを探さなければならない。
+      探すのは、koya run の手順（environment の POL-0003）の (10) で、GPU を決めて（GPU を渡すときの「koya: GPU（…）を渡します」を出し終えて）すぐ、共有フォルダー（FEAT-0010）を確かめるのに先立って行う。
+      探すのにエラーになれば、システムは、そのエラーの文で終わらなければならない（コンテナもボリュームも作らない）。
+      探せたら、システムは、標準エラーに「koya: ホストの <種類>（<ソケット>）をコンテナ内から使えるようにします（<コンテナ内のソケット>）」と改行を出し、
+      警告があれば（REQ-0009-05）、続けて「koya: 警告: <警告>」と改行を出さなければならない。
+      <種類> は、エンジンの種類（FEAT-0001 の REQ-0001-12 の決め方）の podman・docker・nerdctl のどれか。<ソケット> はマウント元のソケットのパス、<コンテナ内のソケット> は REQ-0009-06・REQ-0009-10 の場所。
+      既存のコンテナに入るとき（--rm でないとき）は、探さず、この行も出さず、作成時のまま入る。
+      コンテナを作るときは、--dood を付けたことを、作成時の設定の文字列 koya.opts に dood として記録する（文字列の作り方は FEAT-0004）。
+      既存のコンテナに入るときは、--dood を付けたことを、今回の設定から作る koya.opts に dood として含め、既存のコンテナの koya.opts との比較（environment の INV-0019。警告は FEAT-0004）に使う（記録はしない）。
+      DooD の引数は、Linux コンテナの作成の引数の末尾（GPU の引数のさらに右。engine の POL-0303 の (12)）に置く
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。既存のコンテナは作成時の設定に従うので、ソケットは作るときだけ探す
+    touches:
+      context: environment
+      elements: [POL-0007, POL-0003, INV-0019]
+  - id: REQ-0009-03
+    ears: >-
+      エンジンの種類が podman のときにソケットを探すとき、システムは、次の順に進めなければならない。
+      (1) info --format "{{.Host.RemoteSocket.Path}}<タブ>{{.Host.RemoteSocket.Exists}}"（<タブ> はタブ文字 1 つ）を、出力を受け取る形で実行する。失敗したら、エラー「podman の API のソケットの場所を調べられません: <エラーの文>」で終わる（<エラーの文> は FEAT-0001 の REQ-0001-10 の (1) の文）。
+      (2) 出力の前後の空白（タブ・改行を含む。Go の strings.TrimSpace）を除き、最初のタブで分けて、前をパス、後ろを Exists とする（タブが無ければ全体がパスで、Exists は空）。パスの先頭に unix:// があれば、それを 1 回だけ除く。
+      (3) パスが空なら、エラー「podman の API のソケットの場所が分かりません」で終わる。
+      (4) Exists がちょうど true でなければ、エラー「podman の API のソケット（<パス>）がありません。<有効にするコマンド> で有効にしてください」で終わる。
+      <有効にするコマンド> は、rootless なら systemctl --user enable --now podman.socket、rootful なら sudo systemctl enable --now podman.socket。
+      (5) そうでなければ、そのパスをソケットにする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。podman machine（macOS・Windows）でも、エンジンが動く VM の中のパスが返るので、そのままマウント元にできる
+    touches:
+      context: engine
+      elements: [POL-0307]
+  - id: REQ-0009-04
+    ears: >-
+      エンジンの種類が docker のときにソケットを探すとき、システムは、次のとおりソケットを決めなければならない。
+      (1) koya が Linux で動くときだけ、つなぎ先を調べる。環境変数 DOCKER_HOST の前後の空白を除いたものが空でなければ、それをつなぎ先にする。
+      空なら context inspect --format {{.Endpoints.docker.Host}} を出力を受け取る形で実行し、成功すれば出力の前後の空白を除いたものをつなぎ先にし、失敗すればつなぎ先を空にする（エラーにしない）。
+      koya が Linux 以外（macOS・Windows）で動くときは、つなぎ先を調べず、空とする。
+      (2) koya が Linux 以外で動くとき、またはつなぎ先が空のときは、/var/run/docker.sock をソケットにする。
+      (3) つなぎ先が unix:// で始まらなければ、エラー「--dood はソケットでつなぐデーモンでだけ使えます（今のつなぎ先: <つなぎ先>）」で終わる。
+      (4) unix:// を除いたパスに /.docker/desktop/ が含まれていれば（Linux の Docker Desktop）、/var/run/docker.sock をソケットにする。
+      (5) それ以外は、unix:// を除いたパスをソケットにする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Linux 以外（Docker Desktop・Rancher Desktop など）と Linux の Docker Desktop では、デーモンは VM の中にあり、/var/run/docker.sock を指定すると VM の中のソケットがマウントされる。
+      tcp:// などのリモートのデーモンは使えない
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。
+    touches:
+      context: engine
+      elements: [POL-0307]
+  - id: REQ-0009-05
+    ears: >-
+      エンジンの種類が podman か docker のときにソケットが決まったら、システムは、ソケットを開くための補助グループが要るかを次のとおり決めなければならない。
+      コンテナの中で UID 0 として動かす（engine の POL-0301 の (1)。ホストのユーザーの UID が 0 か、rootless で種類が podman 以外）なら要らない。種類が podman で rootless なら要らない。それ以外は要る。
+      要らなければ、補助グループを付けず、警告も無い。
+      要るときは、run --rm --security-opt label=disable -v <ソケット>:/koya-probe.sock --entrypoint stat localhost/koya/<プロファイル>:latest -c %g /koya-probe.sock を出力を受け取る形で実行し、
+      出力の前後の空白を除いたものを Go の strconv.Atoi で整数にしたものを GID とする。
+      実行が失敗したか、整数にできなかったときは、補助グループを付けず、エラーにもせずに、警告「ソケット <ソケット> の所有グループを調べられませんでした（<理由>）。コンテナ内では sudo が必要になるかもしれません」とする。
+      <理由> は、実行が失敗していればその失敗の文（FEAT-0001 の REQ-0001-10 の (1)。整数にできたかどうかは問わない）、実行が成功して整数にできなければ strconv.Atoi のエラーの文
+      （strconv.Atoi: parsing <値>: invalid syntax、範囲を超えれば strconv.Atoi: parsing <値>: value out of range。<値> は、前後の空白を除いた出力を FEAT-0001 の REQ-0001-03 と同じ strconv.Quote の規則で二重引用符で囲んだもの。例：strconv.Atoi: parsing "abc": invalid syntax）。
+      GID が負の整数（例：-5）になったときは、警告を出さず、補助グループも付けない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ソケットはエンジンが動くマシン（VM のこともある）にあるので、ホストで stat せず、コンテナにマウントして所有グループを調べる。
+      rootless の podman では、ソケットの所有者がホストのユーザー自身（--userns=keep-id で同じ UID）なので補助グループは要らない
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。
+    touches:
+      context: engine
+      elements: [POL-0307, POL-0301]
+      flows: [FLOW-0008]
+  - id: REQ-0009-06
+    ears: >-
+      エンジンの種類が podman か docker のとき、システムは、コンテナの中のソケットの場所を、podman なら /run/podman/podman.sock、docker なら /var/run/docker.sock にしなければならない。
+      作成の引数には、次の順に足さなければならない。
+      (1) -v <ソケット>:<コンテナ内のソケット>（:z などのオプションは付けない）。
+      (2) -e DOCKER_HOST=unix://<コンテナ内のソケット>。
+      (3) 種類が podman なら -e CONTAINER_HOST=unix://<コンテナ内のソケット>。
+      (4) 補助グループの GID（REQ-0009-05）が 0 以上の整数なら --group-add <GID>（10 進の数字）。
+      (5) 条件なしに --security-opt label=disable
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。podman のソケットは docker 互換の API も話すので、DOCKER_HOST も向けておく（docker の CLI でも使える）。
+      SELinux が有効かどうかは判定せず、常にラベルによる隔離を外す
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。
+    touches:
+      context: engine
+      elements: [POL-0307, POL-0303]
+      flows: [FLOW-0008]
+  - id: REQ-0009-07
+    ears: >-
+      エンジンの種類が nerdctl のときにソケットを探すとき、システムは、次の順に進めなければならない（(5) より右の手順は REQ-0009-08・REQ-0009-09）。
+      (1) rootless（FEAT-0001 の REQ-0001-12 の判定）なら、エラー「--dood は rootless の nerdctl では使えません」で終わる。
+      (2) --help を出力を受け取る形で実行する。失敗したら、エラー「nerdctl の設定を調べられません: <エラーの文>」で終わる。
+      (3) 出力の \r\n を \n に置き換えて \n で行に分け、各行を正規表現 ^\s+(?:-\S+, )?--([a-z-]+) \S+ .*\(default "([^"]*)"\)\s*$ に当て、合った行の 1 つ目の組をフラグの名前、2 つ目の組を既定値とする。
+      同じ名前が何度も出たら、最初の行の値を使う。
+      (4) address・namespace・snapshotter・data-root・cni-path・cni-netconfpath の順に、既定値が無いか空のものを探し、あれば、最初に見つかったもので、エラー「nerdctl の --<名前> の値が分かりません（nerdctl --help に既定値がありません）」で終わる。
+      (5) address の既定値の先頭に unix:// があれば 1 回だけ除き、除いたものが / で始まらなければ、エラー「--dood はソケットでつなぐ containerd でだけ使えます（今のつなぎ先: <address の既定値（unix:// を除く前）>）」で終わる。
+      除いたものをソケットにする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。rootless の containerd のソケットは rootlesskit の名前空間の中にあり、外のコンテナからは入れない。
+      アドレス・名前空間などを --help の既定値から取るのは、環境変数・nerdctl.toml を反映した値が出るため（Rancher Desktop は環境変数でアドレスを決めている）
+    touches:
+      context: engine
+      elements: [POL-0308]
+  - id: REQ-0009-08
+    ears: >-
+      REQ-0009-07 を終えたら、システムは、スナップショッターのデータの置き場所を次のとおり決めなければならない。
+      (1) info --mode native --format {{json .Daemon.Plugins}} を出力を受け取る形で実行する。失敗したら、エラー「containerd のプラグインの情報を調べられません: <エラーの文>」で終わる。
+      (2) 出力の前後の空白（改行を含む。Go の strings.TrimSpace）を除いたものを JSON として読む。{"plugins":[...]} の形で plugins が null でない配列なら、その配列を使う。そう読めなければ、全体を配列 [...] として読み、それも読めなければ、エラー「containerd のプラグインの情報を読めません: <JSON のエラーの文>」で終わる（エラーの文は配列として読んだときのもの）。
+      <JSON のエラーの文> は旧版の Go の encoding/json の文とする。型が合わないときの文は旧版の型の名前を使った json: cannot unmarshal <JSON の値の種類> into Go value of type <型> で固定する。<型> は、全体が配列でないときは []container.plugin、配列の要素がオブジェクトでないとき（[5]・["x"] など）は container.plugin とし、新版で型の名前が変わっても、この文に合わせる（AC-0009-13）。
+      (3) JSON のキー（type・id・exports）は大文字・小文字を区別せずに当てる（Go の encoding/json の規則。exports の中の root は区別する）。配列の要素を前から見て、type がちょうど io.containerd.snapshotter.v1 で、id が snapshotter の既定値と同じで、exports の root が空でない最初の要素の root を、スナップショッターのデータの置き場所にする。
+      無ければ、エラー「containerd のスナップショッター <snapshotter の既定値> のデータの置き場所が分かりません」で終わる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。イメージのユーザーを調べるときなどに、nerdctl はスナップショットをクライアントの側でマウントするので、その置き場所を同じパスで渡す
+    touches:
+      context: engine
+      elements: [POL-0308]
+  - id: REQ-0009-09
+    ears: >-
+      REQ-0009-08 を終えたら、システムは、エンジンが動くマシンの nerdctl 本体のパスを次のとおり決めなければならない。
+      (1) create --net none --entrypoint true localhost/koya/<プロファイル>:latest を出力を受け取る形で実行する（コンテナを作るだけで起動しない）。失敗したら、エラー「nerdctl の本体の場所を調べるコンテナを作れません: <エラーの文>」で終わる。
+      (2) 出力を空白（改行を含む。Go の strings.Fields）で分けた最後のものを ID とする。1 つも無ければ、エラー「nerdctl の本体の場所を調べるコンテナの ID が分かりません」で終わる（rm はしない）。
+      (3) inspect --mode native --format {{json .Spec.hooks}} <ID> を出力を受け取る形で実行する。失敗したら、エラー「nerdctl の本体の場所を調べられません: <エラーの文>」で終わる。
+      (4) 出力の前後の空白（改行を含む。Go の strings.TrimSpace）を除いたものを、フックの種類ごとの配列の JSON として読む。読めなければ、エラー「コンテナのフックの設定を読めません: <JSON のエラーの文>」で終わる。
+      <JSON のエラーの文> は旧版の Go の encoding/json の文とし、型が合わないときの文は旧版の型の名前を使った json: cannot unmarshal <JSON の値の種類> into Go value of type map[string][]struct { Path string "json:\"path\"" } で固定し、新版で型の名前が変わっても、この文に合わせる（AC-0009-14）。
+      フックの種類の名前（createRuntime）は大文字・小文字を区別し、path のキーは区別しない。
+      (5) createRuntime のフックを前から見て、path が / で始まる最初のものを本体のパスにする。無ければ、エラー「nerdctl の本体の場所が分かりません（コンテナに nerdctl のフックがありません）」で終わる（postStop などほかの種類のフックは見ない）。
+      (2) で ID が決まったときは、(3)〜(5) の成否によらず、終わるときに必ず rm -f <ID> を、終わったかだけを見る形で実行する（失敗しても無視する）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。コンテナのネットワークは、nerdctl 自身を OCI のフックとして呼んで作り、フックはエンジンが動くマシンで、コンテナの中の nerdctl のパスのまま実行されるので、そのマシンの nerdctl 本体を同じパスにマウントする。
+      Rancher Desktop の nerdctl はスクリプトで、本体は別の場所にある
+    touches:
+      context: engine
+      elements: [POL-0308]
+  - id: REQ-0009-10
+    ears: >-
+      エンジンの種類が nerdctl のとき、システムは、補助グループを付けず（警告も無い）、コンテナの中のソケットの場所をソケットと同じパスにし、作成の引数に次の順に足さなければならない。
+      (1) ソケットのディレクトリ（Go の path.Dir）、/run/containerd、スナップショッターのデータの置き場所、data-root の既定値、cni-netconfpath の既定値、cni-path の既定値（読み取り専用）、nerdctl 本体（読み取り専用）、の順に、
+      空のものと、すでに足したものと同じパスのものを飛ばして、1 つずつ -v <前置き><パス>:<パス> を足す。読み取り専用のものは、その末尾に :ro を付ける。
+      <前置き> は、koya が Windows で動くときは /、それ以外は空。
+      (2) --privileged。
+      (3) -e CONTAINERD_ADDRESS=<ソケット>、-e CONTAINERD_NAMESPACE=<namespace の既定値>、-e CONTAINERD_SNAPSHOTTER=<snapshotter の既定値>、-e CNI_PATH=<cni-path の既定値>、-e NETCONFPATH=<cni-netconfpath の既定値>（この順。<前置き> は付けない）。
+      --security-opt label=disable は付けない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。nerdctl はクライアントの側でも OCI のフック・CNI・スナップショットの一時マウント・/run/containerd/fifo の FIFO を使うので、エンジンが動くマシンと同じパスで渡す。
+      スナップショットをクライアントの側でマウントするので特権で動かす（ソケットに触れる時点でホストの root と同じことができる）。
+      Windows の nerdctl（Rancher Desktop）は / で始まるパスを C:\ のパスとみなすので、// にして VM のパスとして渡す
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。
+    touches:
+      context: engine
+      elements: [POL-0308]
+  - id: REQ-0009-11
+    ears: >-
+      エンジンの種類が nerdctl で --dood のコンテナを作るとき、システムは、Linux コンテナの作成の手順の (4)（DooD のための用意。時点は FEAT-0004 の REQ-0004-23 で決める）で、
+      nerdctl 本体のパスがちょうど /usr/local/bin/nerdctl でなければ、
+      exec -u 0 <コンテナの名前> sh -c <置くスクリプト> koya-nerdctl <中身> /usr/local/bin/nerdctl を、終わったかだけを見る形で実行し、/usr/local/bin/nerdctl に AC-0009-17 の中身のスクリプトを置かなければならない。
+      <置くスクリプト> は、mkdir -p "$(dirname "$2")" && printf '%s' "$1" > "$2" && chmod 0755 "$2" という 1 つの引数。
+      <中身> は次の行を、それぞれ末尾に改行を付けてつないだもの。
+      (1) 「#!/bin/sh」。
+      (2) 「# koya --dood: ホストの containerd を、ランタイムが動くマシンの nerdctl で使う」。
+      (3) 「[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"」。
+      (4) REQ-0009-10 の (3) の 5 つの環境変数を、同じ順に、1 行ずつ「export <名前>=<値を単一引用符で囲んだもの>」。
+      (5) 「exec <本体のパスを単一引用符で囲んだもの> --data-root=<data-root の既定値を単一引用符で囲んだもの> "$@"」。
+      全文の例は AC-0009-17。
+      単一引用符で囲むときは、値の中の ' を '\'' に置き換える。
+      実行が失敗したら、エラーにせず、標準エラーに「koya: 警告: コンテナに nerdctl のスクリプトを置けませんでした: <エラーの文>」と改行を出して続けなければならない。
+      本体のパスがちょうど /usr/local/bin/nerdctl なら、何もしない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ソケットとデータは root のものなので、root でなければ sudo で root になる。sudo は環境変数を消すので、スクリプトの中で設定し直す。
+      データの置き場所には環境変数が無いので --data-root で渡す（フックにも引き継がれる）。本体がスクリプトと同じ場所にあるときは、本体をそのまま使う（root で動かす前提）
+    touches:
+      context: engine
+      elements: [POL-0308]
+  - id: REQ-0009-12
+    ears: >-
+      --dood でソケットを探して作ったコンテナについて、システムは、コンテナの中に要るコマンド（podman・docker ではクライアント、nerdctl では iptables）があるかを、エンジンの種類ごとに次の exec で確かめなければならない。
+      exec には -u も端末の割り当ても付けず、コマンドの文字列は sh -c に渡す 1 つの引数とし、終わったかだけを見る形で実行する。成功すればある、失敗すれば無いとする（失敗の理由、つまりコマンドが無いことと exec そのものの失敗は区別しない）。
+      (1) nerdctl（engine の POL-0308）：exec <コンテナの名前> sh -c "command -v iptables"。無いときに案内するパッケージは iptables-nft。
+      (2) podman・docker（engine の POL-0307）：exec <コンテナの名前> sh -c "command -v docker || command -v podman || command -v podman-remote"。無いときに案内するパッケージは、種類が podman なら podman-remote、docker なら docker-cli。
+      確かめた結果（ある・無い）と案内するパッケージは、DooD の結果（DoodResult）として隔離環境に差し出す（engine の POL-0317）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。クライアントはイメージに入れない。nerdctl はエンジンが動くマシンのものをマウントしてあるが、-p のポートの公開には、クライアントの側に iptables が要る
+    touches:
+      context: engine
+      elements: [POL-0307, POL-0308, POL-0317]
+      flows: [FLOW-0008]
+  - id: REQ-0009-13
+    ears: >-
+      --dood でソケットを探してコンテナを作ったとき、システムは、常駐のコンテナでは FEAT-0004 の REQ-0004-23 の (6)、使い捨てのコンテナでは FEAT-0005 の REQ-0005-05 の (1) の時点で、エンジンに REQ-0009-12 の確かめをさせ、
+      DooD の結果で「無い」となったら、次の文と改行を標準エラーに出さなければならない。どちらの文にするかは、エンジンの種類（エンジンの性質）で選ぶ。
+      (1) 種類が nerdctl のとき：AC-0009-18 の文（「koya: コンテナ内の nerdctl で -p（ポートの公開）を使うには iptables が要ります。sudo dnf install -y iptables-nft などで入れてください（プロファイルの Dockerfile に書いておくと、作り直しても残ります）」）。
+      (2) それ以外のとき：「koya: コンテナに docker・podman のコマンドがありません。sudo dnf install -y <案内するパッケージ> などで入れてください（プロファイルの Dockerfile に書いておくと、作り直しても残ります）」。
+      既存のコンテナに入るとき（ソケットを探さなかったとき）は、確かめさせず、文も出さない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。クライアントはイメージに入れないので、無ければ入れ方を知らせる
+    touches:
+      context: environment
+      elements: [POL-0007]
+      flows: [FLOW-0008]
+acceptance:
+  - id: AC-0009-01
+    requirement: REQ-0009-01
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman がある
+    when: >-
+      koya run --dood --win を実行する。また、koya run --gpu --dood --win と koya run --dood --win --pkg-cache --home-scope x を実行する
+    then: >-
+      1 つ目と 3 つ目は、標準エラーに「koya: --dood は --win（Windows コンテナ）では使えません」と出て、終了コードは 1 である。
+      2 つ目は「koya: --gpu は --win（Windows コンテナ）では使えません」と出て、終了コードは 1 である。
+      どれも偽の podman は一度も呼ばれない
+  - id: AC-0009-02
+    requirement: REQ-0009-02
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman があり、info --format {{.Host.Security.Rootless}} に「true」を返し、
+      base のイメージは今の内容のハッシュでビルド済み（image inspect が今のハッシュを返す）で、
+      作業ディレクトリのプロファイル base のコンテナが起動中（container inspect が、koya.opts が dood の running のコンテナを返す）である。ほかのコマンドは成功する（出力は空）
+    when: >-
+      koya run --dood --no-gpu base -- true を実行する
+    then: >-
+      偽の podman に、info --format "{{.Host.RemoteSocket.Path}}<タブ>{{.Host.RemoteSocket.Exists}}" は渡されず、
+      標準エラーに「koya: ホストの」で始まる行は出ない。コンテナは作られず（run が渡されない）、そのまま exec で入る
+  - id: AC-0009-03
+    requirement: REQ-0009-02
+    given: >-
+      AC-0009-02 と同じ偽の podman で、info --format "{{.Host.RemoteSocket.Path}}<タブ>{{.Host.RemoteSocket.Exists}}" に「unix:///run/user/1000/podman/podman.sock<タブ>true」と改行を返し、
+      作業ディレクトリのプロファイル base のコンテナは無い（container inspect が失敗する）。koya を実行するユーザーの UID は 0 でない
+    when: >-
+      koya run --dood --no-gpu base -- true を実行する。また、同じ条件で、koya run --rm --dood --no-gpu base -- true を、コンテナが起動中（AC-0009-02 の container inspect）のときに実行する
+    then: |
+      どちらも、標準エラーに次の行が出る。
+        koya: ホストの podman（/run/user/1000/podman/podman.sock）をコンテナ内から使えるようにします（/run/podman/podman.sock）
+      1 つ目は、この行が「koya: コンテナ koya-base-… を作成します」の行より上に出る。
+      2 つ目（--rm）は、常駐のコンテナが起動中でもソケットを探して、この行を出す。
+      どちらも、run の引数のうちイメージの名前 localhost/koya/base:latest のすぐ左が、
+      -v /run/user/1000/podman/podman.sock:/run/podman/podman.sock -e DOCKER_HOST=unix:///run/podman/podman.sock -e CONTAINER_HOST=unix:///run/podman/podman.sock --security-opt label=disable
+      であり（--group-add は無い）、--entrypoint stat の run は渡されない。目印 --label koya.opts=<値> の <値> を ; で分けた中に dood がある
+  - id: AC-0009-04
+    requirement: REQ-0009-03
+    given: >-
+      AC-0009-03 と同じ条件で、info --format "{{.Host.RemoteSocket.Path}}<タブ>{{.Host.RemoteSocket.Exists}}" に「unix:///run/user/1000/podman/podman.sock<タブ>false」を返す
+    when: >-
+      rootless（info --format {{.Host.Security.Rootless}} に「true」）で koya run --dood --no-gpu base -- true を実行する。
+      また、rootful（同じく「false」）で同じものを実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: podman の API のソケット（/run/user/1000/podman/podman.sock）がありません。systemctl --user enable --now podman.socket で有効にしてください」と出て、終了コードは 1 である。
+      2 つ目は「koya: podman の API のソケット（/run/user/1000/podman/podman.sock）がありません。sudo systemctl enable --now podman.socket で有効にしてください」と出て、終了コードは 1 である。
+      どちらも run は渡されない
+  - id: AC-0009-05
+    requirement: REQ-0009-03
+    given: >-
+      AC-0009-03 と同じ条件で、偽の podman は info --format "{{.Host.RemoteSocket.Path}}<タブ>{{.Host.RemoteSocket.Exists}}" に対して、
+      (a) 標準エラーに「boom」と出して終了コード 125 で終わる、(b) 「<タブ>true」と改行を返す、(c) 「unix://<タブ>true」を返す、のどれかをする
+    when: >-
+      それぞれで koya run --dood --no-gpu base -- true を実行する
+    then: >-
+      (a) は標準エラーに「koya: podman の API のソケットの場所を調べられません: podman info: boom」と出る。
+      (b) は、前後の空白（先頭のタブを含む）を除くと「true」になり、それがパスで Exists は空になるので、「koya: podman の API のソケット（true）がありません。systemctl --user enable --now podman.socket で有効にしてください」と出る。
+      (c) は「koya: podman の API のソケットの場所が分かりません」と出る。
+      どれも終了コードは 1 である
+  - id: AC-0009-06
+    requirement: REQ-0009-04
+    given: >-
+      ソケットのパスを決める関数を、OS とつなぎ先を与えて単体で検査する
+    when: >-
+      (OS, つなぎ先) を (linux, 空)、(darwin, tcp://1.2.3.4:2375)、(windows, unix:///x.sock)、(linux, unix:///run/user/1000/docker.sock)、
+      (linux, unix:///home/me/.docker/desktop/docker.sock)、(linux, tcp://1.2.3.4:2375)、(linux, npipe:////./pipe/docker_engine) で求める
+    then: >-
+      順に /var/run/docker.sock、/var/run/docker.sock、/var/run/docker.sock、/run/user/1000/docker.sock、/var/run/docker.sock になり、
+      (linux, tcp://1.2.3.4:2375) はエラー「--dood はソケットでつなぐデーモンでだけ使えます（今のつなぎ先: tcp://1.2.3.4:2375）」、
+      (linux, npipe:////./pipe/docker_engine) はエラー「--dood はソケットでつなぐデーモンでだけ使えます（今のつなぎ先: npipe:////./pipe/docker_engine）」になる
+  - id: AC-0009-07
+    requirement: REQ-0009-04
+    given: >-
+      Linux の koya で、作業ディレクトリはホームでも最上位でもない。環境変数 KOYA_RUNTIME が docker で、PATH に、渡された引数を記録する偽の docker があり、
+      info --format {{json .SecurityOptions}} に「["name=seccomp,profile=builtin"]」を返し（rootful）、base のイメージは今の内容のハッシュでビルド済みで、コンテナは無い。
+      koya を実行するユーザーの UID は 0 でない
+    when: >-
+      環境変数 DOCKER_HOST を「  unix:///srv/docker.sock  」にして koya run --dood --no-gpu base -- true を実行する。
+      また、DOCKER_HOST を空にし、偽の docker が context inspect --format {{.Endpoints.docker.Host}} に「unix:///run/user/1000/docker.sock」と改行を返すようにして実行する。
+      また、DOCKER_HOST を空にし、context inspect が終了コード 1 で終わるようにして実行する
+    then: >-
+      1 つ目は context inspect を呼ばず、ソケットは /srv/docker.sock になる。
+      2 つ目はソケットが /run/user/1000/docker.sock になる。
+      3 つ目はエラーにならず、ソケットが /var/run/docker.sock になる。
+      どれも標準エラーに「koya: ホストの docker（<ソケット>）をコンテナ内から使えるようにします（/var/run/docker.sock）」が出る
+  - id: AC-0009-08
+    requirement: REQ-0009-05
+    given: >-
+      AC-0009-07 の 2 つ目と同じ条件で、偽の docker は run --rm --security-opt label=disable -v /run/user/1000/docker.sock:/koya-probe.sock --entrypoint stat localhost/koya/base:latest -c %g /koya-probe.sock に「988」と改行を返す
+    when: >-
+      koya run --dood --no-gpu base -- true を実行する
+    then: >-
+      偽の docker に、その引数の run がちょうどこの順で渡される。作成の run の引数のうちイメージの名前のすぐ左が、
+      -v /run/user/1000/docker.sock:/var/run/docker.sock -e DOCKER_HOST=unix:///var/run/docker.sock --group-add 988 --security-opt label=disable であり（CONTAINER_HOST は無い）、
+      標準エラーに「koya: 警告:」で始まる行は出ない
+  - id: AC-0009-09
+    requirement: REQ-0009-05
+    given: >-
+      AC-0009-08 と同じ条件で、所有グループを調べる run に対して、偽の docker は (a) 標準エラーに「no such image」と出して終了コード 125 で終わる、(b) 「abc」を返す、(c) 「-5」を返す、のどれかをする
+    when: >-
+      それぞれで koya run --dood --no-gpu base -- true を実行する
+    then: |
+      (a) は、案内の行に続けて、標準エラーに次の行が出て、コンテナは作られる。
+        koya: 警告: ソケット /run/user/1000/docker.sock の所有グループを調べられませんでした（docker run: no such image）。コンテナ内では sudo が必要になるかもしれません
+      (b) は、同じく次の行が出て、コンテナは作られる。
+        koya: 警告: ソケット /run/user/1000/docker.sock の所有グループを調べられませんでした（strconv.Atoi: parsing "abc": invalid syntax）。コンテナ内では sudo が必要になるかもしれません
+      (c) は、「koya: 警告:」で始まる行は出ない。
+      どれも、作成の run の引数に --group-add は無い
+  - id: AC-0009-10
+    requirement: REQ-0009-05
+    given: >-
+      AC-0009-07 と同じ偽の docker で、info --format {{json .SecurityOptions}} に「["name=seccomp","name=rootless"]」を返す（rootless）。
+      また、別に、AC-0009-03 と同じ偽の podman で、info --format {{.Host.Security.Rootless}} に「false」を返す（rootful）ものがあり、所有グループを調べる run に「0」を返す
+    when: >-
+      それぞれで koya run --dood --no-gpu base -- true を実行する（docker は KOYA_RUNTIME=docker、DOCKER_HOST=unix:///run/user/1000/docker.sock）
+    then: >-
+      rootless の docker では、--entrypoint stat の run は渡されず、作成の run の引数に --group-add は無い（コンテナの中で UID 0 として動かすため）。
+      rootful の podman では、--entrypoint stat の run が渡され、作成の run の引数のイメージの名前のすぐ左が
+      -v /run/user/1000/podman/podman.sock:/run/podman/podman.sock -e DOCKER_HOST=unix:///run/podman/podman.sock -e CONTAINER_HOST=unix:///run/podman/podman.sock --group-add 0 --security-opt label=disable である
+  - id: AC-0009-11
+    requirement: REQ-0009-07
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。環境変数 KOYA_RUNTIME が nerdctl で、PATH に、渡された引数を記録する偽の nerdctl があり、base のイメージは今の内容のハッシュでビルド済みで、コンテナは無い
+    when: >-
+      (a) info --format {{json .SecurityOptions}} に「["name=rootless"]」を返すとき、koya run --dood --no-gpu base -- true を実行する。
+      (b) rootful（「[]」を返す）で、--help に、address・namespace・snapshotter・data-root・cni-path の既定値の行だけがあり、cni-netconfpath の行が無いとき、同じものを実行する。
+      (c) rootful で、--help の address の行が「      --address string   containerd address (default "tcp://10.0.0.1:1234")」で、ほかの 5 つの既定値の行があるとき、同じものを実行する。
+      (d) rootful で、--help が標準エラーに「bad」と出して終了コード 1 で終わるとき、同じものを実行する
+    then: >-
+      (a) は標準エラーに「koya: --dood は rootless の nerdctl では使えません」と出て、--help は渡されない。
+      (b) は「koya: nerdctl の --cni-netconfpath の値が分かりません（nerdctl --help に既定値がありません）」と出る。
+      (c) は「koya: --dood はソケットでつなぐ containerd でだけ使えます（今のつなぎ先: tcp://10.0.0.1:1234）」と出て、info --mode native は渡されない。
+      (d) は「koya: nerdctl の設定を調べられません: nerdctl --help: bad」と出る。
+      どれも終了コードは 1 で、作成の run は渡されない
+  - id: AC-0009-12
+    requirement: REQ-0009-07
+    given: >-
+      nerdctl --help の出力から既定値を取り出す関数を単体で検査する。出力は次の行を \r\n でつないだもの。
+      「  -n, --namespace string        containerd namespace (default "k8s.io")」、
+      「      --namespace string        dup (default "other")」、
+      「      --address string          containerd address [$CONTAINERD_ADDRESS] (default "unix:///run/k3s/containerd/containerd.sock")」、
+      「      --debug                   debug mode」、
+      「      --cni-path string   x (default "")」
+    when: >-
+      既定値を取り出す
+    then: >-
+      namespace は k8s.io（最初の行の値）、address は unix:///run/k3s/containerd/containerd.sock、cni-path は空になり、debug は取り出されない
+  - id: AC-0009-13
+    requirement: REQ-0009-08
+    given: >-
+      スナップショッターのデータの置き場所を決める関数を、スナップショッター名 overlayfs で単体で検査する
+    when: >-
+      JSON を (a) {"plugins":[{"type":"io.containerd.snapshotter.v1","id":"native","exports":{"root":"/n"}},{"type":"io.containerd.snapshotter.v1","id":"overlayfs","exports":{"root":"/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs"}}]}、
+      (b) [{"type":"io.containerd.snapshotter.v1","id":"overlayfs","exports":{"root":""}},{"type":"io.containerd.snapshotter.v1","id":"overlayfs","exports":{"root":"/o"}}]、
+      (c) [{"type":"io.containerd.content.v1","id":"overlayfs","exports":{"root":"/c"}}]、(d) not-json、(e) {"plugins":5}、
+      (f) [{"TYPE":"io.containerd.snapshotter.v1","Id":"overlayfs","Exports":{"root":"/f"}}] にして求める
+    then: >-
+      (a) は /var/lib/containerd/io.containerd.snapshotter.v1.overlayfs、(b) は /o になる。
+      (c) はエラー「containerd のスナップショッター overlayfs のデータの置き場所が分かりません」、
+      (d) はエラー「containerd のプラグインの情報を読めません: invalid character 'o' in literal null (expecting 'u')」、
+      (e) はエラー「containerd のプラグインの情報を読めません: json: cannot unmarshal object into Go value of type []container.plugin」になる。
+      (f) は /f になる
+  - id: AC-0009-14
+    requirement: REQ-0009-09
+    given: >-
+      フックの設定から nerdctl 本体のパスを決める関数を単体で検査する
+    when: >-
+      JSON を (a) {"createRuntime":[{"path":"nerdctl"},{"path":"/usr/local/libexec/nerdctl","args":["nerdctl","oci-hook","createRuntime"]}],"postStop":[{"path":"/p"}]}、
+      (b) {"postStop":[{"path":"/usr/bin/nerdctl"}]}、(c) null、(d) [1] にして求める
+    then: >-
+      (a) は /usr/local/libexec/nerdctl になる。(b) と (c) はエラー「nerdctl の本体の場所が分かりません（コンテナに nerdctl のフックがありません）」になる。
+      (d) はエラー「コンテナのフックの設定を読めません: json: cannot unmarshal array into Go value of type map[string][]struct { Path string "json:\"path\"" }」になる
+  - id: AC-0009-15
+    requirement: REQ-0009-09
+    given: >-
+      AC-0009-11 と同じ偽の nerdctl（rootful）で、--help に 6 つの既定値（address /run/containerd/containerd.sock、namespace default、snapshotter overlayfs、data-root /var/lib/nerdctl、cni-path /opt/cni/bin、cni-netconfpath /etc/cni/net.d）の行があり、
+      info --mode native --format {{json .Daemon.Plugins}} に (a) の形で overlayfs の root が /var/lib/containerd/io.containerd.snapshotter.v1.overlayfs の JSON を返し、
+      create --net none --entrypoint true localhost/koya/base:latest に「abc123」と改行を返し、
+      inspect --mode native --format {{json .Spec.hooks}} abc123 は標準エラーに「gone」と出して終了コード 1 で終わる
+    when: >-
+      koya run --dood --no-gpu base -- true を実行する
+    then: >-
+      標準エラーに「koya: nerdctl の本体の場所を調べられません: nerdctl inspect: gone」と出て、終了コードは 1 である。
+      偽の nerdctl に rm -f abc123 が渡され、作成の run は渡されない
+  - id: AC-0009-16
+    requirement: REQ-0009-10
+    given: >-
+      AC-0009-15 と同じ偽の nerdctl で、inspect --mode native --format {{json .Spec.hooks}} abc123 に {"createRuntime":[{"path":"/usr/bin/nerdctl"}]} を返し、ほかのコマンドは成功する。Linux の koya で動かす
+    when: >-
+      koya run --dood --no-gpu base -- true を実行する
+    then: |
+      標準エラーに次の行が出て（警告の行は出ない）、偽の nerdctl に rm -f abc123 が渡される。
+        koya: ホストの nerdctl（/run/containerd/containerd.sock）をコンテナ内から使えるようにします（/run/containerd/containerd.sock）
+      作成の run の引数のうちイメージの名前 localhost/koya/base:latest のすぐ左が、次の並びである（/run/containerd の 2 回目は飛ばし、--group-add と --security-opt は無い）。
+        -v /run/containerd:/run/containerd -v /var/lib/containerd/io.containerd.snapshotter.v1.overlayfs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs -v /var/lib/nerdctl:/var/lib/nerdctl -v /etc/cni/net.d:/etc/cni/net.d -v /opt/cni/bin:/opt/cni/bin:ro -v /usr/bin/nerdctl:/usr/bin/nerdctl:ro --privileged -e CONTAINERD_ADDRESS=/run/containerd/containerd.sock -e CONTAINERD_NAMESPACE=default -e CONTAINERD_SNAPSHOTTER=overlayfs -e CNI_PATH=/opt/cni/bin -e NETCONFPATH=/etc/cni/net.d
+      同じ値で、koya が Windows で動くときの引数を単体で求めると、-v の各値のマウント元の前に / が付き（例：-v //run/containerd:/run/containerd、-v //opt/cni/bin:/opt/cni/bin:ro）、-e の値には付かない
+  - id: AC-0009-17
+    requirement: REQ-0009-11
+    given: >-
+      AC-0009-16 と同じ条件で、cni-path の既定値を /opt/it's/bin にする
+    when: >-
+      koya run --dood --no-gpu base -- true を実行する
+    then: |
+      ユーザーの登録の exec -u 0 … koya-setup … に続けて、偽の nerdctl に exec -u 0 <コンテナの名前> sh -c 'mkdir -p "$(dirname "$2")" && printf '%s' "$1" > "$2" && chmod 0755 "$2"' koya-nerdctl <中身> /usr/local/bin/nerdctl が（各引数が 1 つずつ）渡される。
+      <中身> は次の文そのもの（各行の末尾に改行があり、最後の行の末尾にも改行がある）である。
+        #!/bin/sh
+        # koya --dood: ホストの containerd を、ランタイムが動くマシンの nerdctl で使う
+        [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+        export CONTAINERD_ADDRESS='/run/containerd/containerd.sock'
+        export CONTAINERD_NAMESPACE='default'
+        export CONTAINERD_SNAPSHOTTER='overlayfs'
+        export CNI_PATH='/opt/it'\''s/bin'
+        export NETCONFPATH='/etc/cni/net.d'
+        exec '/usr/bin/nerdctl' --data-root='/var/lib/nerdctl' "$@"
+      また、このスクリプトを置く exec が標準エラーに「denied」と出して終了コード 1 で終わるときは、標準エラーに「koya: 警告: コンテナに nerdctl のスクリプトを置けませんでした: nerdctl exec: denied」と出て、koya はコンテナに入る。
+      また、フックのパスが /usr/local/bin/nerdctl のときは、このスクリプトを置く exec は渡されない
+  - id: AC-0009-18
+    requirement: REQ-0009-12
+    given: >-
+      AC-0009-16 と同じ偽の nerdctl で、exec <コンテナの名前> sh -c "command -v iptables" だけが終了コード 1 で終わる
+    when: >-
+      koya run --dood --no-gpu base -- true を実行する
+    then: |
+      FEAT-0004 の REQ-0004-23 の (6) の時点で（ユーザーの登録の exec とスクリプトを置く exec より後ろ、コンテナに入る exec より先に）、標準エラーに次の行が出る。
+        koya: コンテナ内の nerdctl で -p（ポートの公開）を使うには iptables が要ります。sudo dnf install -y iptables-nft などで入れてください（プロファイルの Dockerfile に書いておくと、作り直しても残ります）
+      exec … sh -c "command -v docker || command -v podman || command -v podman-remote" は渡されない
+  - id: AC-0009-19
+    requirement: REQ-0009-13
+    given: >-
+      AC-0009-03 と同じ偽の podman（コンテナは無い）で、exec <コンテナの名前> sh -c "command -v docker || command -v podman || command -v podman-remote" が終了コード 1 で終わる。
+      また、別に、AC-0009-08 と同じ偽の docker で、同じ exec が終了コード 1 で終わる
+    when: >-
+      それぞれで koya run --dood --no-gpu base -- true を実行する。また、偽の podman で koya run --rm --dood --no-gpu base -- true を実行する
+    then: |
+      偽の podman では、標準エラーに次の行が出る（--rm でも、中のコマンド true を動かす exec より先に出る）。
+        koya: コンテナに docker・podman のコマンドがありません。sudo dnf install -y podman-remote などで入れてください（プロファイルの Dockerfile に書いておくと、作り直しても残ります）
+      偽の docker では、次の行が出る。
+        koya: コンテナに docker・podman のコマンドがありません。sudo dnf install -y docker-cli などで入れてください（プロファイルの Dockerfile に書いておくと、作り直しても残ります）
+      その exec が成功するときは、どちらも「koya: コンテナに docker・podman のコマンドがありません」で始まる行は出ない。
+      既存の起動中のコンテナに --dood で入るとき（AC-0009-02）は、その exec は渡されない
+  - id: AC-0009-20
+    requirement: REQ-0009-04
+    given: >-
+      macOS の koya で、作業ディレクトリはホームでも最上位でもない。環境変数 KOYA_RUNTIME が docker で、PATH に、渡された引数を記録する偽の docker があり、
+      info --format {{json .SecurityOptions}} に「["name=rootless"]」を返し、base のイメージは今の内容のハッシュでビルド済みで、コンテナは無く、ほかのコマンドは成功する。
+      環境変数 DOCKER_HOST は unix:///Users/me/.docker/run/docker.sock である
+    when: >-
+      koya run --dood base -- true を実行する
+    then: >-
+      偽の docker に context inspect は渡されず、標準エラーに「koya: ホストの docker（/var/run/docker.sock）をコンテナ内から使えるようにします（/var/run/docker.sock）」が出る（DOCKER_HOST は見ない）
+  - id: AC-0009-21
+    requirement: REQ-0009-09
+    given: >-
+      AC-0009-15 と同じ偽の nerdctl で、create --net none --entrypoint true localhost/koya/base:latest に対して、
+      (a) 標準エラーに「no image」と出して終了コード 1 で終わる、(b) 何も出さずに成功する（出力が空白と改行だけ）、のどちらかをする
+    when: >-
+      それぞれで koya run --dood --no-gpu base -- true を実行する
+    then: >-
+      (a) は標準エラーに「koya: nerdctl の本体の場所を調べるコンテナを作れません: nerdctl create: no image」と出る。
+      (b) は「koya: nerdctl の本体の場所を調べるコンテナの ID が分かりません」と出る。
+      どちらも終了コードは 1 で、偽の nerdctl に rm -f も inspect --mode native --format {{json .Spec.hooks}} も渡されない
+  - id: AC-0009-22
+    requirement: REQ-0009-08
+    given: >-
+      AC-0009-15 と同じ偽の nerdctl（rootful）で、--help に 6 つの既定値（address /run/containerd/containerd.sock、namespace default、snapshotter overlayfs、data-root /var/lib/nerdctl、cni-path /opt/cni/bin、cni-netconfpath /etc/cni/net.d）の行があり、
+      info --mode native --format {{json .Daemon.Plugins}} は標準エラーに「no plugins」と出して終了コード 1 で終わる
+    when: >-
+      koya run --dood --no-gpu base -- true を実行する
+    then: >-
+      標準エラーに「koya: containerd のプラグインの情報を調べられません: nerdctl info: no plugins」と出て、終了コードは 1 である。
+      偽の nerdctl に create --net none --entrypoint true localhost/koya/base:latest も作成の run も渡されない
+
+  - id: AC-0009-23
+    requirement: REQ-0009-06
+    given: >-
+      (a) AC-0009-08 と同じ偽の docker（所有グループを調べる run に「988」を返す）。
+      (b) AC-0009-10 と同じ rootful の偽の podman（所有グループを調べる run に「0」を返す）
+    when: >-
+      それぞれで koya run --dood --no-gpu base -- true を実行する
+    then: >-
+      作成の run の引数のうち、イメージの名前のすぐ左が、ちょうど次の並びである（ソケットの -v に :z などは付かない）。
+      (a) -v /run/user/1000/docker.sock:/var/run/docker.sock -e DOCKER_HOST=unix:///var/run/docker.sock --group-add 988 --security-opt label=disable（CONTAINER_HOST は無い）。
+      (b) -v /run/user/1000/podman/podman.sock:/run/podman/podman.sock -e DOCKER_HOST=unix:///run/podman/podman.sock -e CONTAINER_HOST=unix:///run/podman/podman.sock --group-add 0 --security-opt label=disable

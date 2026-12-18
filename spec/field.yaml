@@ -1,0 +1,66 @@
+format: sdh/field@1
+contexts: [environment, profile, engine, update]   # 検査するコンテキスト
+laws: [builtin/*, project/*]
+flows: [FLOW-*]
+code:
+  include: [cmd/**, internal/**, profiles/**, scripts/**]
+  readers:
+    - { lang: go, by: telescope, encoding: utf-8 }
+    - { lang: dockerfile, by: visual, extensions: [dockerfile] }
+    - { lang: shell, by: visual, extensions: [.sh, bashrc] }
+    - { lang: tmux-conf, by: visual, extensions: [tmux.conf] }
+    - { lang: powershell, by: visual, extensions: [.ps1] }
+  contexts:
+    # 入口（main）は利用者のコマンドを各コンテキストの表示層へ振り分けるだけ。いちばん多く使う
+    # koya run が隔離環境のものなので、隔離環境の表示層に置く
+    - { match: "cmd/koya/**",                        context: environment, layer: presentation }
+    - { match: "internal/environment/domain/**",         context: environment, layer: domain }
+    - { match: "internal/environment/application/**",    context: environment, layer: application }
+    - { match: "internal/environment/infrastructure/**", context: environment, layer: infrastructure }
+    - { match: "internal/environment/presentation/**",   context: environment, layer: presentation }
+    - { match: "internal/profile/domain/**",             context: profile,     layer: domain }
+    - { match: "internal/profile/application/**",        context: profile,     layer: application }
+    - { match: "internal/profile/infrastructure/**",     context: profile,     layer: infrastructure }
+    - { match: "internal/profile/presentation/**",       context: profile,     layer: presentation }
+    # 同梱プロファイルは profiles/linux/<名前>/・profiles/win/<名前>/ に置き、
+    # go:embed で埋め込む Go のファイル（profiles/embed.go）もここに置く
+    - { match: "profiles/**",                            context: profile,     layer: infrastructure }
+    - { match: "internal/engine/domain/**",              context: engine,      layer: domain }
+    - { match: "internal/engine/application/**",         context: engine,      layer: application }
+    - { match: "internal/engine/infrastructure/**",      context: engine,      layer: infrastructure }
+    - { match: "internal/engine/presentation/**",        context: engine,      layer: presentation }
+    - { match: "internal/update/domain/**",              context: update,      layer: domain }
+    - { match: "internal/update/application/**",         context: update,      layer: application }
+    - { match: "internal/update/infrastructure/**",      context: update,      layer: infrastructure }
+    - { match: "internal/update/presentation/**",        context: update,      layer: presentation }
+    # リリースを作るスクリプトは、配布物の名前（koya_<版>_<OS>_<CPU>）と checksums.txt の約束を
+    # self-update と共有するので、本体の更新に置く
+    - { match: "scripts/**",                             context: update,      layer: infrastructure }
+out_of_field:
+  - item: コンテナエンジン（podman・docker・nerdctl）と、それが使う周辺のソフト（containerd・BuildKit・CNI・crun・tini、Docker Desktop・Podman Desktop・Rancher Desktop の VM の中の配置）の内部の振る舞い
+    reason: koya の外のソフトウェアで、koya のソースに無い。koya が渡す引数までは検査するが、それがどう実行されるかは、対応する各エンジンでの実機の動作確認で確かめる
+  - item: セッションに使う端末多重化のソフト（tmux・psmux）と端末（mintty・Windows Terminal・ssh -t）の振る舞い
+    reason: koya の外のソフトウェアで、koya のソースに無い。各端末での実機の動作確認で確かめる
+  - item: Windows の OS の振る舞い（HCS の分離方式・ベースイメージの互換、UAC による昇格、サービスの管理、名前付きパイプの ACL、レジストリ、版の取得、名前解決、共有フォルダーの扱い、WSL の VM からの CIFS のマウント）
+    reason: OS の内部で、ソースが無い。koya が呼ぶ API と渡す値までは検査するが、OS がどう扱うかは Windows の実機での動作確認で確かめる
+  - item: GitHub のサービス側の振る舞い（GitHub Releases が提供されているか、releases/latest がどのリリースを返すか、GitHub の API の回数制限）
+    reason: 外部のサービスで、koya のソースに無い。リリースの後に self-update を実機で試して確かめる
+  - item: リリースの作業を自動にする GitHub Actions のワークフロー（.github/workflows/release.yml。旧版（abf29d8）には無く、2026-12-16 に人が足すと決めた）。
+      目的は、手作業のビルドと添付の手間と、版や添付の取り違えを無くすこと。koya 自体の振る舞いは変えない。
+      タグ v* の push で動き、タグ名の形で分ける：v<数>.<数>.<数> ちょうどなら公開して最新のリリース（self-update が見る releases/latest）にし、
+      v<数>.<数>.<数>-<何か> ならプレリリース（releases/latest にならない）にし、それ以外の形なら何も作らずに失敗する。
+      本体の更新は - から後ろを比べない（update の INV-0403）ので、プレリリースを入れた利用者は、同じ番号の正式版へ koya self-update --force で更新する（人が決めた：koya の振る舞いは変えない）。
+      正式版のタグ（v<数>.<数>.<数>）は、前に打った正式版より大きい番号で打つ（人が決めた：古い系統の修正版は出さない。出すと、それが最新のリリースになるため。プレリリースの後に、同じ番号の正式版を打つのはよい）。
+      作るときは、そのタグ名をそのまま最初の引数（版）にしてリリースのスクリプト（scripts/build-release.sh。FEAT-0013）を呼び、
+      dist/ の配布物と checksums.txt を、同じタグ名のリリースの添付にする。このため、リリースのタグ（tag_name）と実行ファイルに埋め込む版は同じ文字列になる（update の POL-0403）。
+      同じタグのリリースがすでにあれば、上書きせずに失敗する（公開済みのリリースは変えない）。
+      ビルドに使う Go は、go.mod の go の行の <メジャー>.<マイナー> の系統の、最新の修正版とする（go の行は修正版まで書かず、toolchain の行も置かない。書くと、その版がそのまま使われるため）。リリースノートは GitHub が自動で作る
+    reason: 配布物の名前・中身と checksums.txt の約束は、リリースのスクリプト（FEAT-0013）の受入基準で検査済みで、ワークフローはそれを呼び、タグ名で公開のしかたを決めて GitHub Releases へ置くだけなので、検査の対象（code.include）に入れない。
+      動くのは GitHub Actions（外部のサービス）の上。タグを push したあと、実行が成功で終わり、リリースの添付がちょうど配布物（REQ-0013-02 の名前の組）と checksums.txt で、
+      self-update がそのタグへ更新できることを、実機で確かめる。形の違うタグで失敗することと、- を含むタグがプレリリースになることも、初めて使うときに確かめる
+  - item: Docker の静的バイナリの配布元（download.docker.com）が、koya に固定した版を提供しているか
+    reason: 外部のサービスで、koya のソースに無い。固定した版と SHA-256 は検査するが、取得できるかは Windows の実機でのインストールで確かめる
+  - item: 同梱イメージに入るパッケージ（Fedora のパッケージ・Claude Code・各言語のツールなど）の中身と版
+    reason: ビルドの時点で外部から取得するもので、koya のソースに無い。Dockerfile の記述までは目視で見るが、入ったものの動作はイメージをビルドして確かめる
+  - item: 利用者の環境の設定と挙動（GPU ドライバー・CDI の設定・/dev/kfd・/dev/dri のデバイス、エンジンの rootless 設定、SELinux、NFS の上でファイルのロックが効くか）
+    reason: 利用者ごとに違い、koya のソースに無い。各環境での動作確認で確かめる

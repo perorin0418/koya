@@ -1,0 +1,1207 @@
+format: sdh/feature@1
+id: FEAT-0004
+title: koya run（常駐の隔離環境に入る）
+purpose: 今いるディレクトリをマウントした隔離環境に、長い docker run の引数を組まずに入れるようにする（人が決めた：2026-12-18）
+requirements:
+  # ---- 引数とオプション ----
+  - id: REQ-0004-01
+    ears: >-
+      koya run を実行したとき、システムは、引数を左から見て最初にちょうど -- である引数で分け、それより右の引数をすべて（2 つ目以降の -- も含め、そのまま。分けた -- 自身は含めない）コンテナの中で動かすコマンドとし、
+      それより左の引数だけを、FEAT-0001 の REQ-0001-07 の規則（オプションと位置引数を混ぜて書ける）でオプションと位置引数として読まなければならない。
+      -- が無ければ、すべての引数をオプションと位置引数として読み、コマンドは無いものとする。
+      オプションの読み違いのとき・ヘルプを求めたとき（-h・-help・--h・--help）の使い方は、koya run の使い方（FEAT-0001 の AC-0001-06）とする。
+      位置引数は 0 個か 1 個（プロファイル）で、2 個以上のときは、エラー（文は AC-0004-02。<位置引数> はすべての位置引数を、書いた順に半角の空白 1 つでつないだもの）で終わらなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。-- より左の --verbose を取り除くのは入口（FEAT-0001 の REQ-0001-02）で、ここに来る引数には入っていない
+    touches:
+      context: environment
+      elements: [POL-0015, POL-0003, POL-0016]
+  - id: REQ-0004-02
+    ears: >-
+      koya run のオプションを読むとき、システムは、次のオプションを受け付けなければならない（どれも名前の頭は - でも -- でもよい）。
+      値を取るもの：--net <モード>（既定は空）、--home-scope <単位>（既定は空）。
+      何度でも書けて、書いた順に値をすべて並べるもの：-e <KEY=VAL>、-p <HOST:CTR>、-v <SRC:DST>（既定はどれも無し）。
+      真偽のもの（既定はどれも偽。値の書き方は FEAT-0001 の REQ-0001-07 で、-名前=<値> の値は Go の strconv.ParseBool で読む）：--ro、--rm、--home、--no-home、--gpu、--no-gpu、--dood、--pkg-cache、--no-pkg-cache、--win、--linux、--no-session。
+      --session も受け付ける。その読み方（値の書き方、値の意味、何度も書いたときの扱い）は FEAT-0006 の REQ-0006-01 による。
+      これら以外の名前のオプションは、FEAT-0001 の REQ-0001-07 の読めないときのエラーにしなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。--rm の振る舞いは FEAT-0005、--session・--no-session は FEAT-0006、--gpu・--no-gpu は FEAT-0008、--dood は FEAT-0009、
+      -v の共有フォルダーは FEAT-0010、--win は FEAT-0011 で書く
+    touches:
+      context: environment
+      elements: [POL-0015, POL-0003, POL-0016]
+  # ---- オプションの組の禁止と検査の順 ----
+  - id: REQ-0004-03
+    ears: >-
+      koya run のオプションを読み終えたとき（読めたとき）、システムは、作業ディレクトリを求めるのに先立って、次の (1)〜(9) を番号の順に確かめ、最初に当たったもののエラーで終わらなければならない。
+      (1) 位置引数が 2 個以上：REQ-0004-01 のエラー。
+      (2) --session が「有効」（FEAT-0006 の REQ-0006-01）で、--no-session も付けた：「--session と --no-session は同時に指定できません」（FEAT-0006 の REQ-0006-02）。
+      (3) --home と --no-home：「--home と --no-home は同時に指定できません」。
+      (4) --gpu と --no-gpu：「--gpu と --no-gpu は同時に指定できません」。
+      (5) --gpu と --win：「--gpu は --win（Windows コンテナ）では使えません」。
+      (6) --dood と --win：「--dood は --win（Windows コンテナ）では使えません」。
+      (7) --pkg-cache と --no-pkg-cache：「--pkg-cache と --no-pkg-cache は同時に指定できません」。
+      (8) --pkg-cache と --win：「--pkg-cache は --win（Windows コンテナ）では使えません」。
+      (9) --home-scope の値が空でなく、shared でも project でもない：「--home-scope は shared か project です」。
+      ここでいう「付けた」は、真偽のオプションの値が真であること（--home=false は付けていないのと同じ）。
+      --no-gpu と --win、--no-pkg-cache と --win、--home と --win、--no-home と --win、--home-scope=（空）は、エラーにしてはならない。
+      --win と --linux の組は、ここでは確かめない（REQ-0004-06）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。--session と --rm、--session と端末なしの組は、イメージの用意などの手順を進めてから確かめる（FEAT-0006）
+    touches:
+      context: environment
+      elements: [POL-0015, INV-0020]
+  # ---- 作業ディレクトリ ----
+  - id: REQ-0004-04
+    ears: >-
+      REQ-0004-03 の検査に当たらなかったとき、システムは、作業ディレクトリを、OS から得た今のディレクトリ（Go の os.Getwd。Windows 以外では、環境変数 PWD が今のディレクトリと同じディレクトリを指す絶対パスならその文字列）を
+      Go の filepath.Abs で絶対パスに整えたものとしなければならない。
+      今のディレクトリを得られないとき、システムは、Go の os.Getwd が返すエラーの文をそのままエラーの文にして終わらなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。FLOW-0001 の E2E-0019 と同じ文字列を、目印 koya.workdir とコンテナの名前に使う
+    touches:
+      context: environment
+      elements: [POL-0002, INV-0001]
+      flows: [FLOW-0001]
+  - id: REQ-0004-05
+    ears: >-
+      作業ディレクトリを求めたとき、システムは、次の (1)〜(3) を番号の順に確かめ、最初に当たったもののエラーで終わらなければならない。
+      (1) Go の filepath.Dir で親を求めると自分自身になる（ドライブやファイルシステムの最上位。例：/、C:\、\\server\share\）：「<作業ディレクトリ>（ドライブやファイルシステムの最上位）はマウントできません。プロジェクトのディレクトリで実行してください」。
+      (2) Windows の koya で、作業ディレクトリが \\ で始まるとき、次の (a)〜(c) をこの順に確かめる。
+      (a) FEAT-0010 の REQ-0010-01 で \\ の形のネットワーク上のパスとして読めない：「<作業ディレクトリ> はマウントできません。ローカルのドライブかネットワーク上のパス（\\server\share\...）で実行してください」。
+      (b) サーバー名が wsl$ か wsl.localhost（大文字・小文字は区別しない）：「WSL のディストリビューションのパス（\\wsl$\... など）はマウントできません。WSL の中で Linux 版の koya を使ってください」。
+      (c) --win を付けた：「ネットワーク上のパス（\\server\share）は --win（Windows コンテナ）では使えません。ローカルのドライブで実行するか、Linux コンテナで使ってください」。
+      (3) Go の os.UserHomeDir でホームディレクトリが分かり、それを Go の filepath.Clean で整えたものが作業ディレクトリと同じ文字列：「ホームディレクトリそのものはマウントできません（隔離にならないため）。プロジェクトのディレクトリで実行してください」。
+      ホームディレクトリが分からないときは、(3) は当たらない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。最上位やホーム全体のマウントは隔離にならないため。共有フォルダーの作業ディレクトリのマウントそのものは FEAT-0010 で書く
+    touches:
+      context: environment
+      elements: [POL-0002]
+      flows: [FLOW-0001]
+  - id: REQ-0004-06
+    ears: >-
+      作業ディレクトリの検査（REQ-0004-05）に当たらなかったとき、システムは、--win と --linux の両方を付けていれば、エラー「--win と --linux は同時に指定できません」で終わらなければならない。
+      作業ディレクトリの検査の (2) の (c) は --win だけを見るので、Windows の koya で \\ で始まる作業ディレクトリで --win と --linux の両方を付けたときは、(2) の (c) のエラーになる。
+      どちらも付けないとき、システムは Linux コンテナを対象にしなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ほかのサブコマンドの --win と --linux の扱いは FEAT-0001 の REQ-0001-11
+    touches:
+      context: environment
+      elements: [POL-0012, POL-0002]
+  # ---- 既定のプロファイル ----
+  - id: REQ-0004-07
+    ears: >-
+      --win と --linux の検査（REQ-0004-06）に当たらなかったとき、システムは、プロファイルを次のとおり決めなければならない。
+      位置引数が 1 つあれば、その文字列（ここでは名前の正しさを確かめない。確かめ方は FEAT-0003）。
+      位置引数が無く --win を付けたときは、環境変数 KOYA_WIN_PROFILE が空でなければその値、空なら base（.koya ファイルは見ない）。
+      位置引数が無く --win を付けないときは、作業ディレクトリから始めて、Go の filepath.Dir で 1 つずつ親へ進み、最上位（親が自分自身になるディレクトリ）を含めて、各ディレクトリの .koya ファイルを読み、
+      最初に名前が得られたものを使う。名前は、ファイルを行に分け（改行 \n で分け、行末の \r は除く）、上から見て、前後の空白（Go の strings.TrimSpace）を除いて空でなく # で始まらない最初の行を、前後の空白を除いたもの。
+      ファイルが無い・開けない・そのような行が無い・1 行（\n を除き \r を含む）が 65536 バイト以上で読み進められなくなった（Go の bufio.Scanner の既定の上限。それまでの行に当たるものが無いとき）ときは、そのディレクトリでは名前が得られず、親へ進む。
+      どのディレクトリでも得られなければ、環境変数 KOYA_PROFILE が空でなければその値、空なら base を使わなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。プロジェクトごとにプロファイルを決めておけるようにするため
+    touches:
+      context: environment
+      elements: [POL-0001]
+  # ---- 処理の手順 ----
+  - id: REQ-0004-08
+    ears: >-
+      koya run（--rm なし）を実行したとき、システムは、次の (1)〜(15) を番号の順に進め、どこかでエラーになれば、それより後ろの手順に進まずにそのエラーで終わらなければならない。
+      (1) オプションの組の検査（REQ-0004-03）、作業ディレクトリの決定と検査（REQ-0004-04・REQ-0004-05）、--win と --linux の検査（REQ-0004-06）、プロファイルの決定（REQ-0004-07）。
+      (2) 設定ファイルを読む（FEAT-0002）。
+      (3) ホストのユーザー（OS の今のユーザー）からコンテナの中のユーザーを決める（REQ-0004-09）。
+      (4) エンジンを用意する（Linux コンテナは FEAT-0001 の REQ-0001-12、--win は Windows コンテナ用のデーモンを入れて起動する FEAT-0011）。
+      (5) プロファイルのイメージを用意する（FEAT-0003。コンテナがあるかどうかによらず毎回）。
+      (6) プロファイルの内容のハッシュを求める（FEAT-0003）。
+      (7) 永続ホームを決め、ディレクトリを作る（REQ-0004-10・REQ-0004-11）。
+      (8) パッケージのキャッシュを決め、ディレクトリを作る（REQ-0004-12）。
+      (9) コンテナの名前を決め、エンジンからコンテナの状態を読み戻す（REQ-0004-13）。
+      (10) GPU（FEAT-0008。既存のコンテナのときは REQ-0004-14）、DooD（FEAT-0009）、共有フォルダー（FEAT-0010）をこの順に決める。
+      (11) セッションを決める（FEAT-0006）。
+      (12) コマンドが無ければシェルにする（REQ-0004-15・REQ-0004-16）。
+      (13) --rm なら使い捨ての隔離環境を作って入る（FEAT-0005。(14)・(15) には進まない）。
+      (14) コンテナが無ければ作り（REQ-0004-17〜REQ-0004-27）、あれば作成時の設定の違いの警告と、イメージの更新の知らせを出し（REQ-0004-28〜REQ-0004-30）、running でなければ起動する（REQ-0004-31）。
+      (15) exec でコンテナに入る（REQ-0004-32・REQ-0004-33）。
+      (7)・(8) のディレクトリは、既存のコンテナに入るときにも作る
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。イメージは毎回用意するので、koya を更新して同梱のプロファイルが変わったときも、利用者が手でビルドしなくてよい
+    touches:
+      context: environment
+      elements: [POL-0003]
+  - id: REQ-0004-09
+    ears: >-
+      コンテナの中のユーザーを決めるとき、システムは、ホストのユーザー（OS の今のユーザー。Go の os/user.Current）から、次のとおりコンテナの中のユーザーを作らなければならない。
+      今のユーザーを得られないときは、エラー「ユーザー情報を取得できません: <Go のエラーの文>」で終わる。
+      Linux・macOS の koya では、名前はユーザー名、UID・GID は今のユーザーの UID・GID を 10 進の整数として読んだもの（どちらかが読めなければ、エラー「UID/GID が数値ではありません: <UID の文字列>/<GID の文字列>」で終わる）、
+      ホームは今のユーザーのホームディレクトリ（空か / なら /home/<ユーザー名>）。
+      Windows の koya では、FLOW-0002 の E2E-0006 のとおり、ユーザー名（DOMAIN\名前 なら最後の \ より右）を小文字にし、a〜z・0〜9・_・-・. 以外の文字を 1 文字ずつ _ に変え、
+      _・-・. を両端から除くと空になるなら user にし、先頭が a〜z でも _ でもなければ先頭に u を付け、32 バイトを超えれば先頭の 32 バイトにしたものを名前とし、UID・GID は 1000、ホームは /home/<名前> とする。
+      --win を付けたときは、続けて、ユーザー名（得られなければ環境変数 USERNAME）から FLOW-0002 の E2E-0007 のとおりに作ったコンテナの中のユーザー（Windows コンテナ。名前とホーム C:\Users\<名前> だけで、UID・GID は使わない）に置き換える
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。マウントしたファイルの持ち主がホストのユーザーのままになるよう、同じ名前・UID・ホームのパスで動かすため
+    touches:
+      context: environment
+      elements: [INV-0006, INV-0008]
+      flows: [FLOW-0002]
+  # ---- 永続ホーム ----
+  - id: REQ-0004-10
+    ears: >-
+      永続ホームを使うかを決めるとき、システムは、設定ファイルの home.enable にプロファイル名か all があれば「使う」とし、
+      無ければプロファイルのイメージの目印 koya.home を読み（エンジンに image inspect --format {{index .Config.Labels "koya.home"}} <イメージの名前> を出す。イメージの名前は FEAT-0003）、
+      プロファイルが決める既定（ProfileDefaults。REL-0003）の永続ホームが「使う」なら「使う」、「使わない」なら「使わない」としなければならない
+      （「使う」になるのは、目印の値を profile の INV-0110 と engine の POL-0317 の読み方〔前後の空白を strings.TrimSpace で取り、失敗・<no value> は空〕で読んだものがちょうど true のときだけ。profile の INV-0115）。
+      home.enable で「使う」と決まったときは、目印 koya.home を読んではならない。
+      そのうえで、--home を付けたら「使う」、--no-home を付けたら「使わない」にしなければならない（--home・--no-home を付けても、目印 koya.home の読み出しはこの規則のとおり行う）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。順は FLOW-0004 の E2E-0015・FLOW-0006 の E2E-0020。既定の作り方は profile の INV-0115。
+      目印を読む・読まないの条件は environment の POL-0014 にも書かれている
+    touches:
+      context: environment
+      elements: [POL-0003, INV-0003, POL-0014]
+      flows: [FLOW-0004, FLOW-0006]
+  - id: REQ-0004-11
+    ears: >-
+      永続ホームを「使う」と決めたとき、システムは、次のとおりホストのディレクトリを決めて作らなければならない。
+      単位は、--home-scope が空でなければその値、空なら設定ファイルの home.scope（既定 shared）。
+      置き場所は、Linux コンテナでは Linux コンテナ用の、--win では Windows コンテナ用の、FEAT-0002 の REQ-0002-06 で求めたものとし、それが空なら REQ-0002-06 のエラーで終わる（ディレクトリは作らず、コンテナの状態も読み戻さない）。
+      ディレクトリは、単位が project なら <置き場所> と <コンテナの名前（REQ-0004-13）> を、それ以外なら <置き場所> と <プロファイル> を、Go の filepath.Join でつないだもの。
+      ディレクトリを、無い親も含めて 0700（umask がかかる）で作り、作れなければ、エラー「永続ホーム <ディレクトリ> を作れません: <Go のエラーの文>」で終わる。
+      --win では、続けて、ディレクトリの中に AppData\Roaming・AppData\Local・Documents と、作業ディレクトリの Windows コンテナの中のパス（FLOW-0001 の E2E-0003）が <コンテナの中のユーザー（Windows コンテナ）のホームの末尾の \ を除いたもの>\ で始まり（大文字・小文字は区別しない）それより長いときはその残りの相対パスを、この順に 0700 で作り、作れなければ同じエラー（<ディレクトリ> は永続ホームのディレクトリ）で終わる。
+      このディレクトリを作成時の設定の永続ホーム（koya.opts の home=）とする。--home-scope は、永続ホームを使わないときは効かない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows コンテナはマウント元が無いと起動せず、マウントの内側に別のマウントを重ねても途中のディレクトリが作られないため（INV-0008）
+    touches:
+      context: environment
+      elements: [INV-0008, POL-0003]
+      flows: [FLOW-0004]
+  # ---- パッケージのキャッシュ ----
+  - id: REQ-0004-12
+    ears: >-
+      永続ホームを決め終えたとき、システムは、（設定ファイルの pkg-cache が on であるか --pkg-cache を付けた）かつ --no-pkg-cache を付けていない、かつ --win を付けていないときだけ、パッケージのキャッシュを使わなければならない。
+      使うとき、置き場所（設定ファイルの pkg-cache.linux.dir の値。既定は FEAT-0002）が空なら、FEAT-0002 の REQ-0002-06 のエラーで終わる。
+      ディレクトリは <置き場所> と <プロファイル> を Go の filepath.Join でつないだもので、無い親も含めて 0700（umask がかかる）で作り、作れなければ、エラー「パッケージのキャッシュの置き場所 <ディレクトリ> を作れません: <Go のエラーの文>」で終わる。
+      このディレクトリを作成時の設定のパッケージのキャッシュ（koya.opts の pkg-cache=）とする。--win では、設定ファイルの pkg-cache が on でも使わず、置き場所が空でもエラーにしない（--pkg-cache と --win の組は REQ-0004-03 の (8) でエラーになる）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。全プロジェクトと使い捨ての隔離環境で同じディレクトリを共有し、2 回目以降のセットアップを速くするため
+    touches:
+      context: environment
+      elements: [INV-0020, POL-0003]
+      flows: [FLOW-0004]
+  # ---- コンテナの名前と状態 ----
+  - id: REQ-0004-13
+    ears: |-
+      パッケージのキャッシュを決め終えたとき、システムは、コンテナの名前を koya-<プロファイル>-<ディレクトリ名>-<ハッシュ> としなければならない。
+      <ディレクトリ名> は、作業ディレクトリの最後の要素（Go の filepath.Base）を小文字にし（Go の strings.ToLower）、1 文字（rune）ずつ見て a〜z・0〜9・_・.・- 以外を - に変え、両端の - と . をすべて除き、30 バイトを超えれば先頭の 30 バイトにしたもの（切った後の末尾の - は除かない）で、空なら root とする。
+      <ハッシュ> は、作業ディレクトリの文字列の SHA-256 の 16 進（小文字）の先頭 8 文字とする。
+      続けて、エンジンからコンテナの状態（ContainerState）を読み戻さなければならない（container inspect の書式と読み方は engine の POL-0317。失敗したらコンテナは無い。名前は先頭の / を除く）。
+      状態がちょうど running なら running、それ以外の値はすべて running でない（stopped）とし、作成時の目印 koya.hash と作成時の koya.opts を受け取る
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。名前の規則は FLOW-0004 の E2E-0012。同じ組で koya run を繰り返すと同じコンテナに入るため（INV-0001）。読み方は engine の POL-0317
+    touches:
+      context: environment
+      elements: [INV-0001, Environment]
+      flows: [FLOW-0004]
+  - id: REQ-0004-14
+    ears: >-
+      コンテナがあり --rm でないとき、システムは、GPU のデバイスを探さずに、GPU を渡すかを FEAT-0008 の REQ-0008-03 のとおり決め（GPU の方式は REQ-0008-02）、
+      その結果を、作成時の設定の違いの警告の (3)（REQ-0004-28）と、作成時の設定の文字列の gpu（REQ-0004-20 の (8)）にだけ使わなければならない。
+      コンテナが無いとき・--rm のときの決め方（デバイスを探す）は FEAT-0008 の REQ-0008-04 による
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。既存のコンテナには作成時の GPU がそのまま効くので、探しても意味が無いため（INV-0011）
+    touches:
+      context: environment
+      elements: [POL-0006, INV-0019]
+  # ---- シェル ----
+  - id: REQ-0004-15
+    ears: |-
+      セッションを決め終えて、コンテナの中で動かすコマンドが無い（-- が無いか、-- より右に引数が無い）とき、システムは、コマンドを次のシェルにしなければならない。
+      Linux コンテナでは、sh、-c、次のスクリプト（1 行。改行を含まない）の 3 つの引数とする。
+        if [ ! -t 0 ]; then if command -v bash >/dev/null 2>&1; then exec bash -s; else exec sh -s; fi; fi; if [ -f /etc/koya/bashrc ] && command -v bash >/dev/null 2>&1; then exec bash --rcfile /etc/koya/bashrc -i; elif command -v bash >/dev/null 2>&1; then exec bash -i; else exec sh -i; fi
+      --win では、cmd.exe、/d、/c、「where /q pwsh.exe & if errorlevel 1 (powershell.exe <A>) else (pwsh.exe <A>)」の 4 つの引数とする。
+      <A> は、koya の標準入力と標準出力がどちらも端末なら -NoLogo、そうでなければ -NoLogo -NoProfile -Command - とする。
+      セッションを使うときは、コマンドはセッションのコマンド（FEAT-0006）になっているので、ここには当たらない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。標準入力が端末なら対話シェル、パイプならスクリプトとして読み、bash の無いイメージでも動くようにするため（POL-0004）
+    touches:
+      context: environment
+      elements: [POL-0004]
+  - id: REQ-0004-16
+    ears: |-
+      コマンドをシェルにするとき（REQ-0004-15）、koya の標準入力が端末で標準出力が端末でなければ、システムは、標準エラーに次の 4 行（各行の末尾に改行）を出さなければならない（Linux コンテナでも --win でも）。
+        koya: 警告: 標準入力は端末ですが、標準出力が端末ではありません（パイプかファイルに向いています）。
+              シェルはプロンプトを出さずに動き、出力も画面に出ないため、止まったように見えます。
+              ls -l /proc/$$/fd/1 >&2 で、今のシェルの標準出力の向き先を確かめてください
+              （ssh でつなぐときのコマンドに exec `$SHELL -l` のようなバッククォートがあると、こうなります）。
+      2 行目から 4 行目の頭は半角の空白 6 つである。標準入力が端末でないとき、標準出力が端末のとき、コマンドがあるときは出してはならない。
+      ここでいう端末は、Go の os.File.Stat が成功し、ファイルの種類が文字デバイス（os.ModeCharDevice）であること（「端末から使う」の定義は POL-0005）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。この状態ではシェルがプロンプトを出さず、出力も画面に出ないため、止まったように見える（ssh の RemoteCommand に exec `$SHELL -l` とバッククォートで書いた場合など）。コマンドを指定したときは、出力をパイプに流すのが普通なので警告しない
+    touches:
+      context: environment
+      elements: [POL-0004, POL-0005]
+  # ---- 作成時の表示 ----
+  - id: REQ-0004-17
+    ears: >-
+      コンテナが無く --rm でないとき、システムは、コンテナを作り始めるのに先立って（共有フォルダーのボリュームを作るのにも先立って）、標準エラーに次の行を、この順に、当てはまるものだけ出さなければならない（各行の末尾に改行）。
+      (1) 「koya: コンテナ <コンテナの名前> を作成します」。
+      (2) 永続ホームを使うとき「koya: 永続ホーム <永続ホームのディレクトリ> を <コンテナの中のユーザーのホーム> にマウントします」（--win では <コンテナの中のユーザーのホーム> は C:\Users\<名前>）。
+      (3) パッケージのキャッシュを使うとき「koya: パッケージのキャッシュ <パッケージのキャッシュのディレクトリ> を /var/cache/koya にマウントします」。
+      (4) 作業ディレクトリを共有フォルダーとしてつなぐとき（FEAT-0010）「koya: ネットワーク上のパスを CIFS（<サーバーの IP アドレス>）でつなぎ、<作業ディレクトリのコンテナの中のパス> にマウントします。」と、次の行に、半角の空白 6 つに続けて「パスワードはボリューム <コンテナの名前>-unc の設定に残ります（koya rm で消えます）」。
+      (5) 共有フォルダーとしてつなぐ -v ごとに、-v を書いた順に（FEAT-0010）「koya: ネットワーク上のパス \\<サーバー>\<共有> を CIFS（<サーバーの IP アドレス>）でつなぎ、<マウント先> にマウントします。」と、次の行に、半角の空白 6 つに続けて「パスワードはボリューム <コンテナの名前>-unc-<-v の番号（1 から。共有フォルダーでない -v も数える）> の設定に残ります（koya rm で消えます）」。
+      <マウント先> は -v の DST（省いたときは FEAT-0010 で決めるコンテナの中のパス）。
+      使い捨ての隔離環境（--rm）では、これらを出してはならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。何をどこにマウントしたかを利用者に見せるため。共有フォルダーのパスワードがボリュームの設定に残ることを知らせるため
+    touches:
+      context: environment
+      elements: [POL-0003, INV-0003]
+  # ---- 作成の引数（Linux コンテナ） ----
+  - id: REQ-0004-18
+    ears: >-
+      Linux コンテナを作るとき、システムは、エンジンに run --init -d --name <コンテナの名前> --entrypoint sleep <追加の目印> <作成の引数> <イメージの名前> infinity を出さなければならない。
+      コンテナを作るためにエンジンに出す run の引数の並び全体（Linux コンテナはこの形、Windows コンテナは FEAT-0011 の形）を「作成の run」、そのうちの <作成の引数> の部分を「作成の引数」と呼ぶ（ほかの機能仕様でもこの意味で使う。glossary の「作成の要求」とは別）。
+      <追加の目印> は、使い捨ての隔離環境のときの --label koya.oneshot=true（FEAT-0005）で、常駐の隔離環境では何も入れない。<イメージの名前> は localhost/koya/<プロファイル>:latest（FEAT-0003）。
+      <作成の引数> は、次の (1)〜(12) をこの順に並べたもの。
+      (1) 目印（値は environment の INV-0002）を --label で、--label koya.managed=true、--label koya.profile=<プロファイル>、--label koya.workdir=<作業ディレクトリ>、--label koya.hash=<プロファイルの内容のハッシュ>、--label koya.opts=<作成時の設定の文字列（REQ-0004-20）>。
+      (2) --hostname koya-<プロファイル>（environment の INV-0002）。
+      (3) 環境変数（environment の INV-0005）を、-e KOYA_PROFILE=<プロファイル>、-e HOME=<コンテナの中のユーザーのホーム>、-e USER=<コンテナの中のユーザーの名前>、-e LOGNAME=<コンテナの中のユーザーの名前>。
+      (4) 永続ホームを使うとき、-v <永続ホームのディレクトリ>:<コンテナの中のユーザーのホーム><マウントのオプション（REQ-0004-34。読み取り専用にしない）>。
+      (5) -v <作業ディレクトリ（共有フォルダーとしてつなぐときはボリューム <コンテナの名前>-unc。FEAT-0010）>:<作業ディレクトリのコンテナの中のパス（REQ-0004-19）><マウントのオプション（REQ-0004-34。--ro なら読み取り専用）>、-w <作業ディレクトリのコンテナの中のパス>。
+      (6) パッケージのキャッシュを使うとき、-v <パッケージのキャッシュのディレクトリ>:/var/cache/koya<マウントのオプション（REQ-0004-34。読み取り専用にしない）>、-e XDG_CACHE_HOME=/var/cache/koya、-e npm_config_cache=/var/cache/koya/npm、-e GOMODCACHE=/var/cache/koya/go-mod、-e UV_LINK_MODE=copy。
+      (7) ユーザーの引数（REQ-0004-21）。
+      (8) --net が空でなければ --network <--net の値>。
+      (9) -e の値ごとに、書いた順に -e <値>。続けて -p の値ごとに、書いた順に -p <値>。
+      (10) -v の値ごとに、書いた順に -v <値>（共有フォルダーとしてつなぐ -v は、FEAT-0010 のとおりボリュームに置き換えたもの）。
+      (11) GPU を渡すとき、GPU の引数（FEAT-0008）。
+      (12) --dood のとき、DooD の引数（FEAT-0009）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。永続ホームを作業ディレクトリより先にマウントし、作業ディレクトリがホームの下にあっても上から重ねられるようにするため。キャッシュの環境変数を利用者の -e より左に置き、利用者が上書きできるようにするため
+    touches:
+      context: engine
+      elements: [POL-0303, POL-0302]
+  - id: REQ-0004-19
+    ears: >-
+      Linux コンテナの作業ディレクトリのコンテナの中のパスを決めるとき、システムは、Linux・macOS の koya では作業ディレクトリと同じ文字列、Windows の koya では FLOW-0001 の E2E-0002 のとおり（共有フォルダーのパスは /unc/<サーバー>/<共有>[/<残り>]、
+      ドライブ文字で始まる X:… のパスは / と小文字のドライブ文字に、3 文字目からの \ を / に変えて末尾の / をすべて除いたものを続けたもの、どちらでもなければ \ を / に変えたもの）にしなければならない。
+      このパスを、作成の引数（REQ-0004-18）の作業ディレクトリのマウント先と -w、exec の -w（REQ-0004-32）に使う
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。エラーの文やツールが出すパスが、ホストとコンテナで一致するため。Linux のパスにはドライブ文字が無いため、ドライブ名や共有フォルダーのサーバー名を最初のフォルダーにする
+    touches:
+      context: environment
+      elements: [POL-0005]
+      flows: [FLOW-0001]
+  - id: REQ-0004-34
+    ears: >-
+      Linux コンテナの作業ディレクトリ・永続ホーム・パッケージのキャッシュのマウントのオプションを決めるとき、システムは、読み取り専用なら ro を、koya が Linux で動いているなら z を、この順に , でつなぎ、先頭に : を付けたもの（どちらも無ければ空）にしなければならない
+      （例：Linux で --ro なら :ro,z、Linux で読み取り専用でなければ :z、macOS・Windows で --ro なら :ro、macOS・Windows で読み取り専用でなければ空）。
+      利用者の -v には、マウントのオプションを足してはならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。SELinux のラベルの付け替え（z）は Linux のホストでだけ付ける（Windows・macOS ではエンジンの VM が仲介するため不要で、付けると失敗する場合がある）
+    touches:
+      context: engine
+      elements: [POL-0302]
+  - id: REQ-0004-20
+    ears: >-
+      作成時の設定の文字列（目印 koya.opts）を作るとき、システムは、次の部品を (1)〜(9) の順に並べ、; でつながなければならない（当てはまらない部品は書かない。どれも無ければ空の文字列）。
+      (1) --net が空でなければ net=<--net の値>。
+      (2) --ro なら ro。
+      (3) -e の値を文字列のバイトの順（Go の sort.Strings）に並べ替え、1 つずつ e=<値>。
+      (4) -p の値を同じく並べ替え、1 つずつ p=<値>。
+      (5) -v の値（利用者が書いたまま。共有フォルダーのボリュームに置き換える前のもの）を同じく並べ替え、1 つずつ v=<値>。
+      (6) 永続ホームを使うなら home=<永続ホームのディレクトリ>。
+      (7) パッケージのキャッシュを使うなら pkg-cache=<パッケージのキャッシュのディレクトリ>。
+      (8) GPU を渡すなら gpu（コンテナを作るときは FEAT-0008 でデバイスが見つかって渡すとき、既存のコンテナのときは REQ-0004-14 で渡すと決めたとき）。
+      (9) --dood を付けたなら dood。
+      値に ; や = が含まれても、そのまま入れる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。書き方が違うと、旧版で作ったすべてのコンテナに作り直しの警告が出るため（FLOW-0004 の E2E-0013）
+    touches:
+      context: environment
+      elements: [INV-0002, INV-0019]
+      flows: [FLOW-0004]
+  - id: REQ-0004-21
+    ears: >-
+      Linux コンテナのユーザーの引数を決めるとき、システムは、上から順に判定して最初に当たったものにしなければならない。
+      (1) コンテナの中のユーザーの UID が 0 か、エンジンが rootless で種類が podman でない：--user 0:0（コンテナの中で UID 0 として動かす）。
+      (2) 種類が podman で rootless：--userns=keep-id --user <UID>:<GID>。
+      (3) それ以外：--user <UID>:<GID>。
+      <UID>・<GID> は、コンテナの中のユーザー（REQ-0004-09）の UID・GID を 10 進で書いたもの
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。docker の CLI は --userns=keep-id を受け付けないので、rootless のエンジンを docker の CLI から使うときは、コンテナの中の root がホストのユーザーに当たる（FLOW-0002 の E2E-0005）
+    touches:
+      context: engine
+      elements: [POL-0301]
+      flows: [FLOW-0002]
+  - id: REQ-0004-22
+    ears: >-
+      Linux コンテナの作成の run（REQ-0004-18）が失敗し、エンジンの種類が nerdctl で、エラーの文（FEAT-0001 の REQ-0001-10 の (1) の文）に tini が含まれるとき、システムは、
+      標準エラーに「koya: 警告: nerdctl の --init に使う tini が見つからないため、--init なしでコンテナを作ります（tini をランタイムが動くマシンの PATH に入れると、コンテナを止めるのが速くなります）: <エラーの文>」と改行を出し、
+      エンジンに rm -f <コンテナの名前> を出し（結果は見ない）、続けて --init を除いた同じ run を出さなければならない（その成否を作成の成否とする）。
+      それ以外の失敗では、--init を除いて作り直してはならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。nerdctl の --init はエンジンが動くマシンの tini を使う。tini が無くても常駐はでき、止めるときに stop のタイムアウトまで待つ・終わったプロセスが残る、だけで動きはする
+    touches:
+      context: engine
+      elements: [POL-0304]
+  # ---- 作成の手順と後始末 ----
+  - id: REQ-0004-23
+    ears: >-
+      Linux コンテナを作るとき、システムは、次の (1)〜(5) を番号の順に行い、作れたら (6) を行わなければならない。
+      (1) 共有フォルダーとしてつなぐものがあれば、そのボリュームを作る（FEAT-0010。失敗したら、そのエラーで終わる）。
+      (2) コンテナを作って起動する（REQ-0004-18・REQ-0004-22）。失敗したら、共有フォルダーのボリュームを使うとき（作業ディレクトリか -v のどれかを共有フォルダーとしてつなぐとき）だけ、コンテナを消す手順（REQ-0004-26）を行い（その失敗は無視する）、run のエラーの文で終わる。共有フォルダーのボリュームを使わないときは、何も消さずに終わる。
+      (3) コンテナの中にユーザーを登録する（REQ-0004-24）。失敗したら、コンテナを消す手順（REQ-0004-26）を行い（その失敗は無視する）、エラー「コンテナ内のユーザーの設定に失敗しました: <エラーの文>」で終わる。
+      (4) --dood のとき、DooD のための用意をする（中身は FEAT-0009 の REQ-0009-11。失敗しても警告だけで続ける）。
+      (5) パッケージのキャッシュを使うとき、dnf のキャッシュを設定する（REQ-0004-25。失敗しても警告だけで続ける）。
+      (6) --dood のとき、コンテナの中に要るコマンド（podman・docker ではクライアント、nerdctl では iptables）があるかを確かめて案内する（中身は FEAT-0009 の REQ-0009-12）。
+      (2) で何も消さなかったとき（共有フォルダーを使わないとき）や、(2)・(3) で片付けのために出す rm -f が失敗したときは、コンテナが残ることがある（作られて止まったもの、またはユーザーの登録が済んでいない起動中のもの）。
+      残ったコンテナは、次の koya run では既存のコンテナとして入り、ユーザーの登録をしない（environment の INV-0011）。
+      <エラーの文> は、エンジンへのコマンドの失敗の文（FEAT-0001 の REQ-0001-10 の (1)）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。後始末をするのは、ユーザーの登録の失敗・共有フォルダーを使うときの作成と起動の失敗・Windows コンテナの永続ホームの設定の失敗の 3 つだけ（INV-0009）。共有フォルダーを使うときは、マウントの失敗（パスワードの誤りなど）で起動できないコンテナとボリュームが残るため
+    touches:
+      context: environment
+      elements: [INV-0009, INV-0006, INV-0007, INV-0004, POL-0007, POL-0003, INV-0011]
+  - id: REQ-0004-24
+    ears: |-
+      コンテナの中にユーザーを登録するとき（Linux コンテナだけ。既存のコンテナには行わない）、システムは、エンジンに exec -u 0 <コンテナの名前> sh -c <スクリプト> koya-setup <ユーザー名> <UID> <GID> <ホーム> を出さなければならない。
+      <UID>・<GID> は、エンジンの性質（EngineTraits）の「コンテナの中で UID 0 として動かす」が真（engine が判定する。REQ-0004-21 の (1)）なら 0 と 0、そうでなければコンテナの中のユーザーの UID・GID を 10 進で書いたもの。<ホーム> はコンテナの中のユーザーのホーム。
+      <スクリプト> は次の文字列（先頭に改行 1 つ、各行の末尾に改行。字下げは 2 つずつの半角の空白）である。
+
+        name=$1; uid=$2; gid=$3; home=$4
+        shell=/bin/sh
+        [ -x /bin/bash ] && shell=/bin/bash
+        line="$name:x:$uid:$gid:$name:$home:$shell"
+        tmp=$(mktemp)
+        {
+          if [ "$uid" = 0 ]; then echo "$line"; fi
+          while IFS= read -r l; do
+            n=${l%%:*}; r=${l#*:}; r=${r#*:}; u=${r%%:*}
+            if [ "$n" = "$name" ]; then continue; fi
+            if [ "$u" = "$uid" ] && [ "$n" != root ]; then continue; fi
+            echo "$l"
+          done < /etc/passwd
+          if [ "$uid" != 0 ]; then echo "$line"; fi
+        } > "$tmp"
+        cat "$tmp" > /etc/passwd
+        rm -f "$tmp"
+        if ! cut -d: -f3 /etc/group | grep -qx "$gid"; then echo "$name:x:$gid:" >> /etc/group; fi
+        if [ -f /etc/shadow ] && ! cut -d: -f1 /etc/shadow | grep -qx "$name"; then echo "$name:*:19000:0:99999:7:::" >> /etc/shadow; fi
+        if [ "$uid" != 0 ] && [ -d /etc/sudoers.d ]; then
+          echo "$name ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/koya-user
+          chmod 0440 /etc/sudoers.d/koya-user
+        fi
+        mkdir -p "$home"
+        chown "$uid:$gid" "$home" 2>/dev/null || true
+
+      この exec が失敗したとき（エンジンが 0 以外で終わったとき）だけを、ユーザーの登録の失敗としなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。イメージには一般ユーザーを作らず、作った直後にホストのユーザーとして動けるようにするため。UID 0 で動かす場合は、同じ UID 0 の行を root より上に入れて、名前の解決でこのユーザーが返るようにする（INV-0006）
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。パスワード無しの sudo で root になれるのはコンテナの中で、ホストに届くのは --dood を付けたときだけ
+    touches:
+      context: environment
+      elements: [INV-0006]
+      flows: [FLOW-0002]
+  - id: REQ-0004-25
+    ears: |-
+      パッケージのキャッシュを使う Linux コンテナで dnf のキャッシュを設定するとき、システムは、エンジンに exec -u 0 <コンテナの名前> sh -c <スクリプト> koya-dnf-cache /etc/dnf/libdnf5.conf.d /var/cache/koya/dnf を出さなければならない。
+      <スクリプト> は次の文字列（先頭に改行 1 つ、各行の末尾に改行）である。
+
+        confdir=$1; cachedir=$2
+        [ -d "$confdir" ] || exit 0
+        printf '[main]\nsystem_cachedir=%s\nkeepcache=True\n' "$cachedir" > "$confdir/90-koya-pkg-cache.conf"
+
+      この exec が失敗したとき、システムは、標準エラーに「koya: 警告: dnf のキャッシュの設定に失敗しました: <エラーの文（FEAT-0001 の REQ-0001-10 の (1)）>」と改行を出し、続けなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。dnf は root で動き、キャッシュの置き場所を環境変数では変えられないため。dnf のキャッシュは無くても困らないので、失敗しても警告だけにする（INV-0007）
+    touches:
+      context: environment
+      elements: [INV-0007]
+  - id: REQ-0004-26
+    ears: >-
+      作成の失敗を片付けるとき（REQ-0004-23 の (2)・(3) だけ）、システムは、FEAT-0010 の REQ-0010-11 の手順でコンテナを消さなければならない（共有フォルダーを使わないときも同じ手順）。
+      片付けのどの失敗も、作成のエラーの文を変えてはならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ボリュームの設定にパスワードが残るため（INV-0010）
+    touches:
+      context: environment
+      elements: [INV-0010, INV-0009]
+  - id: REQ-0004-27
+    ears: >-
+      --win でコンテナを作るとき、システムは、作成時の表示（REQ-0004-17）、作成と起動、永続ホームを使うときのユーザーのフォルダーの設定（失敗したらコンテナを消してエラー）を、この順に行い、
+      ユーザーの登録（REQ-0004-24）と dnf のキャッシュの設定（REQ-0004-25）を行ってはならない。作成の引数と手順の中身は FEAT-0011 で決める
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows コンテナのユーザーは ContainerAdministrator のままにするため（INV-0008）
+    touches:
+      context: environment
+      elements: [INV-0008, POL-0003]
+  # ---- 既存のコンテナ ----
+  - id: REQ-0004-28
+    ears: >-
+      コンテナがあり --rm でないとき、システムは、次の (1)〜(3) のどれかに当たれば、標準エラーに作成時の設定の違いの警告（文は AC-0004-35。<作成時> は作成時の koya.opts、空なら「オプションなし」）を出し、作成時の設定のまま続けなければならない（作り直してはならない）。
+      (1) 作成時の設定のオプションを付けていて、今回の設定から作った作成時の設定の文字列（REQ-0004-20）が、作成時の koya.opts と違う。
+      (2) 作成時の koya.opts を ; で分けて最初に home= で始まるものの home= より右（無ければ空）が、今回の永続ホームのディレクトリ（使わなければ空）と違う。
+      (3) 作成時の koya.opts を ; で分けた中にちょうど gpu があるかが、今回 GPU を渡すか（REQ-0004-14）と違う。
+      「作成時の設定のオプションを付けた」とは、コマンドラインで、--rm・--session・--no-session・--win・--linux 以外のオプションを 1 つでも書いたこと（値を問わない。--ro=false・--net=・--home-scope=・--no-home・--no-gpu・--no-pkg-cache も書いたことになる）。
+      (2)・(3) は、オプションを付けたかどうかによらず確かめる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。作成時の設定は作り直さないと効かないが、コンテナの中に利用者が入れたものを黙って消さないため（INV-0019・FLOW-0004 の E2E-0014）。設定ファイルの pkg-cache は既定で on なので、オプションを付けずに入るときは pkg-cache= の違いを警告しない
+    touches:
+      context: environment
+      elements: [INV-0019, INV-0011]
+      flows: [FLOW-0004]
+  - id: REQ-0004-29
+    ears: >-
+      コンテナがあり --rm でないとき、システムは、作成時の目印 koya.hash が空でなく、プロファイルの今の内容のハッシュと違えば、作成時の設定の違いの警告（REQ-0004-28。出すとき）に続けて、
+      標準エラーにイメージの更新の知らせ（文は AC-0004-37）を出し、作成時のまま続けなければならない（作り直してはならない）。
+      作成時の目印 koya.hash が空のコンテナでは、この知らせを出してはならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。コンテナの中に利用者が入れたパッケージなどを黙って消さないため（FLOW-0003 の E2E-0009）
+    touches:
+      context: environment
+      elements: [INV-0019]
+      flows: [FLOW-0003]
+  - id: REQ-0004-30
+    ears: >-
+      既存のコンテナに入るとき、システムは、作成時の設定・ユーザーの登録・GPU・DooD・共有フォルダーの資格情報を当て直してはならない（run・ユーザーの登録の exec・dnf のキャッシュの設定の exec・GPU のデバイスの探索・DooD の検出・パスワードの問い合わせをしない）。
+      共有フォルダーを使えるエンジンかの確かめ（FEAT-0010）は、既存のコンテナに入るときも行う
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。これらはコンテナを作るときにだけ効くため（INV-0011）
+    touches:
+      context: environment
+      elements: [INV-0011, POL-0008]
+  - id: REQ-0004-31
+    ears: >-
+      既存のコンテナの状態が running でないとき（created・paused・exited などすべて）、システムは、作成時の設定の違いの警告とイメージの更新の知らせ（REQ-0004-28・REQ-0004-29。出すとき）を出し終えたらすぐ、エンジンに start <コンテナの名前> を出さなければならない。running なら start を出してはならない。
+      start が失敗したとき、システムは、作業ディレクトリが \\ の形のネットワーク上のパスとして読める（FEAT-0010 の REQ-0010-01。Linux・macOS の作業ディレクトリは / 1 つで始まるので当たらない）か、--win でなく作成時の koya.opts が v=\\（v= に \ が 2 つ続く文字列）を含むなら、
+      エラーの文を、start のエラーの文（FEAT-0001 の REQ-0001-10 の (1)）、改行、案内の文（AC-0004-40 の 2 行目。koya rm -f の右はプロファイル）を、この順につないだものにして終わらなければならない。
+      それ以外では、start のエラーの文のまま終わらなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。複数の端末から同じ環境に入れるよう、コンテナは止まっていても消さずに起動し直す（INV-0004）
+    touches:
+      context: environment
+      elements: [Environment, INV-0004]
+  # ---- exec ----
+  - id: REQ-0004-32
+    ears: >-
+      コンテナに入るとき、システムは、エンジンに exec -i <端末の引数> -w <作業ディレクトリのコンテナの中のパス> <コンテナの名前> <コマンド> を出さなければならない。
+      <端末の引数> は、koya の標準入力と標準出力がどちらも端末（POL-0005 の「端末から使う」。端末の判定は REQ-0004-16）なら -t、さらにホストの環境変数 TERM が空でなく --win でなければ続けて -e TERM=<TERM の値>、端末でなければ何も入れない。
+      <作業ディレクトリのコンテナの中のパス> は、Linux コンテナでは REQ-0004-19 のもの、--win では FLOW-0001 の E2E-0003 のもの。
+      <コマンド> は、-- より右のコマンド、シェル（REQ-0004-15）、セッションのコマンド（FEAT-0006）のどれか。
+      -u は付けてはならない（作成時のユーザーのまま動かす）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。HOME・USER・LOGNAME・KOYA_PROFILE は exec ではなく作成時に入れてある（INV-0005）。標準入力を常につなぎ、パイプでもコマンドに渡すため（POL-0005）
+    touches:
+      context: environment
+      elements: [POL-0005]
+      flows: [FLOW-0001]
+  - id: REQ-0004-33
+    ears: >-
+      常駐のコンテナに入る exec を出すとき、システムは、Linux・macOS の koya では、koya のプロセスを、環境変数をそのままにしてエンジンのコマンドに置き換えなければならない（koya には戻らず、終了コードはエンジンのコマンドのものになる）。
+      Windows の koya では、エンジンのコマンドを子のプロセスとして標準入力・標準出力・標準エラーをつないで動かし、子を動かすのに先立って Go の signal.Ignore(os.Interrupt) を呼び、子が終わったらその終了コード（成功なら 0）で koya を終えなければならない。
+      Windows の Go のランタイムは、Ctrl-C・Ctrl-Break を SIGINT として扱い、signal.Ignore で SIGINT を受け取らないことにすると、コンソールの Ctrl のハンドラーが 0 を返して Windows の既定の処理に任せる。
+      そのため Windows の koya は、子を動かしている間でも Ctrl-C・Ctrl-Break で終わる（子のエンジンのコマンドにも同じ Ctrl のイベントが届く）。この振る舞いを変えてはならない。
+      詳細ログの行と、起動できなかったときのエラーの文は、FEAT-0001 の REQ-0001-08 の (3)・REQ-0001-10 の (3) による
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。端末やシグナルをそのまま渡すため。Windows にはプロセスを置き換える仕組みが無いため（engine の POL-0316）。
+      旧版のコメントは「Ctrl-C は子に任せ、koya 自身は終了しない」としているが、Go のランタイム（runtime の ctrlHandler・signal_ignore）の仕組みで、Windows では Ctrl-C で koya も終わる。旧版の振る舞いのとおりに書く（FEAT-0005 の --rm と同じ）
+    touches:
+      context: engine
+      elements: [POL-0316]
+acceptance:
+  # 共通の前提（AC-0004-01 で定め、ほかの受入基準は「共通の前提」として参照する）
+  - id: AC-0004-01
+    requirement: REQ-0004-01
+    given: >-
+      共通の前提：Linux の koya を、root でないユーザー <ユーザー名>（UID <UID>・GID <GID>・ホーム <ホーム>。<ホーム> は /etc/passwd のホームで、空でも / でもない）で実行する。
+      環境変数 HOME は <ホーム> で、作業ディレクトリ <wd> は <ホーム> の下の proj（ホームでも最上位でもなく、.koya ファイルは <wd> から / までのどこにも無い）。
+      環境変数 XDG_CONFIG_HOME は空のディレクトリ（設定ファイルが無い）、XDG_DATA_HOME は <data>、XDG_CACHE_HOME は <cache>、KOYA_RUNTIME・KOYA_PROFILE・TERM・KOYA_VERBOSE は空。標準入力と標準出力は端末でない。
+      PATH に、渡された引数を 1 回ずつ記録する偽の podman があり、info --format {{.Host.Security.Rootless}} には false を返し、
+      image inspect --format {{index .Config.Labels "koya.hash"}} localhost/koya/base:latest には base の今の内容のハッシュ <H> を返し、
+      image inspect の koya.home・koya.session の書式には何も出さずに成功し、container inspect は失敗し（コンテナが無い）、ほかのコマンドは何も出さずに成功する。
+      <C> は base と <wd> から決まるコンテナの名前
+    when: >-
+      koya run --no-gpu base -- echo -- a を実行する
+    then: >-
+      コンテナに入る exec の引数は exec -i -w <wd> <C> echo -- a である（最初の -- より右の 2 つ目の -- もコマンドに残る）。終了コードは偽の podman の終了コード（0）である
+  - id: AC-0004-02
+    requirement: REQ-0004-01
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya run base web を実行する。また、koya run base --ro web -- x y を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: プロファイルは1つだけ指定できます（コマンドは -- の後ろに書きます）: base web」と出て、終了コードは 1 である。
+      2 つ目も、--ro はオプションとして読まれ、x y はコマンドなので、同じく「koya: プロファイルは1つだけ指定できます（コマンドは -- の後ろに書きます）: base web」と出て、終了コードは 1 である。
+      どちらもエンジンには何も出さない
+  - id: AC-0004-03
+    requirement: REQ-0004-01
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya run -x を実行する。また、koya run -h を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: flag provided but not defined: -x」、空行、FEAT-0001 の AC-0001-06 の koya run の使い方が出て、終了コードは 1 である。
+      2 つ目は、標準出力に AC-0001-06 の koya run の使い方がそのまま出て、終了コードは 0 である
+  - id: AC-0004-04
+    requirement: REQ-0004-02
+    given: >-
+      共通の前提（AC-0004-01）。設定ファイルの代わりに --no-pkg-cache を付ける
+    when: >-
+      koya run base --no-gpu --no-pkg-cache -e A=1 -e B=2 --session web -- true を実行する。また、koya run --no-gpu --no-pkg-cache -ro=false base -- true を実行する
+    then: >-
+      1 つ目は、オプションと位置引数を混ぜて書いたものとして読まれ、位置引数が base と web の 2 つになるので、標準エラーに「koya: プロファイルは1つだけ指定できます（コマンドは -- の後ろに書きます）: base web」と出て、終了コードは 1 である（--session は値を取らない）。
+      2 つ目は、-ro=false を --ro の偽として読み、作成の run の作業ディレクトリのマウントは -v <wd>:<wd>:z（読み取り専用でない）である
+  - id: AC-0004-05
+    requirement: REQ-0004-03
+    given: >-
+      作業ディレクトリは / である（作業ディレクトリの検査に当たる場所）。PATH に、渡された引数を記録する偽の podman がある
+    when: >-
+      次をそれぞれ実行する。
+      (a) koya run a b --session --no-session、(b) koya run --session --no-session --home --no-home、(c) koya run --home --no-home --gpu --no-gpu、
+      (d) koya run --gpu --no-gpu --gpu --win、(e) koya run --gpu --win --dood、(f) koya run --dood --win --pkg-cache --no-pkg-cache、
+      (g) koya run --pkg-cache --no-pkg-cache --win、(h) koya run --pkg-cache --win --home-scope x、(i) koya run --home-scope x
+    then: >-
+      どれも終了コードは 1 で、偽の podman には何も出さず、標準エラーにそれぞれ次の行が出る（作業ディレクトリの検査より先に確かめる）。
+      (a)「koya: プロファイルは1つだけ指定できます（コマンドは -- の後ろに書きます）: a b」、
+      (b)「koya: --session と --no-session は同時に指定できません」、
+      (c)「koya: --home と --no-home は同時に指定できません」、
+      (d)「koya: --gpu と --no-gpu は同時に指定できません」、
+      (e)「koya: --gpu は --win（Windows コンテナ）では使えません」、
+      (f)「koya: --dood は --win（Windows コンテナ）では使えません」、
+      (g)「koya: --pkg-cache と --no-pkg-cache は同時に指定できません」、
+      (h)「koya: --pkg-cache は --win（Windows コンテナ）では使えません」、
+      (i)「koya: --home-scope は shared か project です」。
+      (a)(b) で、--session と --no-session の組の位置（(1) の次、(3) より先）を確かめる（FEAT-0006 の受入基準には置かない）
+  - id: AC-0004-06
+    requirement: REQ-0004-03
+    given: >-
+      作業ディレクトリは / である。PATH に偽の podman がある
+    when: >-
+      koya run --no-gpu --win、koya run --no-pkg-cache --win --home --home-scope=、koya run --home=false --no-home、koya run --no-home --win をそれぞれ実行する
+    then: >-
+      どれも組の検査に当たらず、作業ディレクトリの検査の「koya: /（ドライブやファイルシステムの最上位）はマウントできません。プロジェクトのディレクトリで実行してください」で終わる。どれも終了コードは 1 である。
+      --session=false と --no-session の組がエラーにならないことは、FEAT-0006 の AC-0006-04 で確かめる
+  - id: AC-0004-07
+    requirement: REQ-0004-03
+    given: >-
+      作業ディレクトリは / である
+    when: >-
+      koya run --win --linux を実行する
+    then: >-
+      組の検査では --win と --linux を確かめないので、作業ディレクトリの検査の「koya: /（ドライブやファイルシステムの最上位）はマウントできません。プロジェクトのディレクトリで実行してください」と出て、終了コードは 1 である
+  - id: AC-0004-08
+    requirement: REQ-0004-04
+    given: >-
+      共通の前提（AC-0004-01）。<wd> へのシンボリックリンク <link>（<ホーム> の下の別の場所）がある。シェルで cd <link> し、環境変数 PWD が <link> である
+    when: >-
+      koya run --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      作業ディレクトリは <link> の文字列になり、作成の run の目印は --label koya.workdir=<link>、コンテナの名前は base と <link> から決まるもの（ディレクトリ名は <link> の最後の要素）である
+  - id: AC-0004-09
+    requirement: REQ-0004-05
+    given: >-
+      Linux の koya。PATH に、渡された引数を記録する偽の podman がある。環境変数 HOME は <ホーム>
+    when: >-
+      作業ディレクトリを / にして koya run を実行する。また、作業ディレクトリを <ホーム> にして koya run を実行する。また、作業ディレクトリを <ホーム> にし、環境変数 HOME を <ホーム>/ にして koya run を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: /（ドライブやファイルシステムの最上位）はマウントできません。プロジェクトのディレクトリで実行してください」と出る。
+      2 つ目と 3 つ目は、標準エラーに「koya: ホームディレクトリそのものはマウントできません（隔離にならないため）。プロジェクトのディレクトリで実行してください」と出る（HOME の末尾の / は整えてから比べる）。
+      どれも終了コードは 1 で、偽の podman には何も出さない
+  - id: AC-0004-10
+    requirement: REQ-0004-05
+    given: >-
+      Windows の koya の、作業ディレクトリの検査の単体の検査。ホームディレクトリは C:\Users\me
+    when: >-
+      作業ディレクトリ C:\、\\server\share\、\\?\C:\x、\\wsl$\Ubuntu\home、\\WSL.LOCALHOST\Ubuntu\home、\\WSL.LOCALHOST\Ubuntu、\\srv\share\proj（--win あり）、\\srv\share\proj（--win なし）、C:\Users\me、C:\Users\me\src をそれぞれ検査する
+    then: |
+      それぞれ次のとおりになる。
+        C:\ → 「C:\（ドライブやファイルシステムの最上位）はマウントできません。プロジェクトのディレクトリで実行してください」
+        \\server\share\ → 「\\server\share\（ドライブやファイルシステムの最上位）はマウントできません。プロジェクトのディレクトリで実行してください」
+        \\?\C:\x → 「\\?\C:\x はマウントできません。ローカルのドライブかネットワーク上のパス（\\server\share\...）で実行してください」
+        \\wsl$\Ubuntu\home → 「WSL のディストリビューションのパス（\\wsl$\... など）はマウントできません。WSL の中で Linux 版の koya を使ってください」
+        \\WSL.LOCALHOST\Ubuntu\home → 同じく WSL のエラー
+        \\WSL.LOCALHOST\Ubuntu → 「\\WSL.LOCALHOST\Ubuntu（ドライブやファイルシステムの最上位）はマウントできません。プロジェクトのディレクトリで実行してください」（共有の下のパスが無いので、最上位の検査に先に当たる）
+        \\srv\share\proj（--win あり） → 「ネットワーク上のパス（\\server\share）は --win（Windows コンテナ）では使えません。ローカルのドライブで実行するか、Linux コンテナで使ってください」
+        \\srv\share\proj（--win なし） → エラーなし
+        C:\Users\me → 「ホームディレクトリそのものはマウントできません（隔離にならないため）。プロジェクトのディレクトリで実行してください」
+        C:\Users\me\src → エラーなし
+  - id: AC-0004-11
+    requirement: REQ-0004-06
+    given: >-
+      共通の前提（AC-0004-01）
+    when: >-
+      koya run --win --linux base を実行する。また、koya run base -- true を実行する（どちらも付けない）
+    then: >-
+      1 つ目は、標準エラーに「koya: --win と --linux は同時に指定できません」と出て、終了コードは 1 である（偽の podman には何も出さない）。
+      2 つ目は、Linux コンテナ用のエンジン（偽の podman）に run を出してコンテナを作る
+  - id: AC-0004-12
+    requirement: REQ-0004-07
+    given: >-
+      共通の前提（AC-0004-01）。ただし、<wd> の親のディレクトリに .koya ファイルがあり、中身は「# comment」「（空行）」「  web  」「python」の 4 行（改行は \r\n）である。
+      偽の podman は、image inspect のどのイメージの koya.hash にも、そのプロファイルの今の内容のハッシュを返す。環境変数 KOYA_PROFILE は python
+    when: >-
+      koya run --no-gpu -- true を実行する。また、.koya ファイルを消して同じく実行する。また、KOYA_PROFILE も空にして同じく実行する
+    then: >-
+      1 つ目は、プロファイル web のコンテナを作る（作成の run に --label koya.profile=web）。
+      2 つ目は、KOYA_PROFILE の python のコンテナを作る。3 つ目は base のコンテナを作る
+  - id: AC-0004-13
+    requirement: REQ-0004-07
+    given: >-
+      共通の前提（AC-0004-01）。<wd> に、中身が「#only」と空行だけの .koya ファイルがあり、<wd> の親に中身が「web」の .koya ファイルがある。偽の podman は、どのイメージの koya.hash にも今の内容のハッシュを返す
+    when: >-
+      koya run --no-gpu -- true を実行する。また、環境変数 KOYA_WIN_PROFILE が空のときの、--win の既定のプロファイルを決める処理を単体で検査する
+    then: >-
+      1 つ目は、<wd> の .koya では名前が得られないので親へ進み、プロファイル web のコンテナを作る。
+      2 つ目は、.koya ファイルを見ずに base になる（KOYA_WIN_PROFILE が win1 なら win1）
+  - id: AC-0004-14
+    requirement: REQ-0004-08
+    given: >-
+      共通の前提（AC-0004-01）
+    when: >-
+      koya run --no-gpu base -- true を実行する
+    then: |
+      偽の podman に、次のコマンドがこの順に出る（ほかのコマンドは出ない）。
+        info --format {{.Host.Security.Rootless}}
+        image inspect --format {{index .Config.Labels "koya.hash"}} localhost/koya/base:latest
+        image inspect --format {{index .Config.Labels "koya.home"}} localhost/koya/base:latest
+        container inspect --format <REQ-0004-13 の書式> <C>
+        run --init -d --name <C> --entrypoint sleep …（REQ-0004-18 の引数）
+        exec -u 0 <C> sh -c <ユーザーの登録のスクリプト> koya-setup <ユーザー名> <UID> <GID> <ホーム>
+        exec -u 0 <C> sh -c <dnf のキャッシュのスクリプト> koya-dnf-cache /etc/dnf/libdnf5.conf.d /var/cache/koya/dnf
+        exec -i -w <wd> <C> true
+      <cache>/koya/pkg-cache/base のディレクトリが作られる。終了コードは 0 である
+  - id: AC-0004-15
+    requirement: REQ-0004-08
+    given: >-
+      共通の前提（AC-0004-01）。ただし、XDG_CONFIG_HOME/koya/config に「gpu = maybe」と書いてある
+    when: >-
+      koya run base -- true を実行する
+    then: >-
+      設定ファイルのエラー（文は FEAT-0002）で終わり、終了コードは 1 である。偽の podman には何も出さない（設定ファイルはエンジンを用意するのに先立って読む）
+  - id: AC-0004-16
+    requirement: REQ-0004-09
+    given: >-
+      Windows の koya の、コンテナの中のユーザーを決める処理の単体の検査
+    when: >-
+      ユーザー名 DOMAIN\Taro.Yamada、山田、9user、DOMAIN\A_B、33 文字の abcdefghijabcdefghijabcdefghijabc から、Linux コンテナ用のユーザーを作る
+    then: >-
+      それぞれ、名前 taro.yamada（ホーム /home/taro.yamada）、user、u9user、a_b、abcdefghijabcdefghijabcdefghijab（先頭の 32 文字）になり、どれも UID・GID は 1000、ホームは /home/<名前> である
+  - id: AC-0004-17
+    requirement: REQ-0004-09
+    given: >-
+      共通の前提（AC-0004-01）
+    when: >-
+      koya run --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      作成の run に -e HOME=<ホーム>、-e USER=<ユーザー名>、-e LOGNAME=<ユーザー名>、--user <UID>:<GID> が入り、ユーザーの登録の exec の最後の 4 つの引数は <ユーザー名> <UID> <GID> <ホーム> である
+  - id: AC-0004-18
+    requirement: REQ-0004-10
+    given: >-
+      共通の前提（AC-0004-01）。偽の podman は、image inspect --format {{index .Config.Labels "koya.home"}} localhost/koya/base:latest に「 true 」（前後に空白）と改行を返す
+    when: >-
+      koya run --no-gpu --no-pkg-cache base -- true を実行する。また、--no-home を足して実行する（それぞれコンテナが無い状態から）
+    then: >-
+      1 つ目は、目印 koya.home が true なので永続ホームを使い、作成の run に -v <data>/koya/home/base:<ホーム>:z が入る。
+      2 つ目は、目印 koya.home を読んだうえで（image inspect の koya.home は出る）、永続ホームを使わず、作成の run に永続ホームのマウントは入らない
+  - id: AC-0004-19
+    requirement: REQ-0004-10
+    given: >-
+      共通の前提（AC-0004-01）。ただし、XDG_CONFIG_HOME/koya/config に「home.enable = python, all」と書いてある
+    when: >-
+      koya run --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      home.enable の all で永続ホームを使うと決まるので、偽の podman に image inspect の koya.home の書式のコマンドは出ず、作成の run に -v <data>/koya/home/base:<ホーム>:z が入る
+  - id: AC-0004-20
+    requirement: REQ-0004-11
+    given: >-
+      共通の前提（AC-0004-01）。umask は 022
+    when: >-
+      koya run --no-gpu --no-pkg-cache --home --home-scope project base -- true を実行する。また、コンテナが無い状態に戻して、koya run --no-gpu --no-pkg-cache --home base -- true を実行する
+    then: >-
+      1 つ目は、<data>/koya/home/<C> のディレクトリが権限 0700 で作られ、作成の run の目印は --label koya.opts=home=<data>/koya/home/<C> である。
+      2 つ目は、<data>/koya/home/base が 0700 で作られ、作成の run の目印は --label koya.opts=home=<data>/koya/home/base である
+  - id: AC-0004-21
+    requirement: REQ-0004-11
+    given: >-
+      共通の前提（AC-0004-01）。ただし、XDG_CONFIG_HOME/koya/config に「home.linux.dir =」（値が空）と書いてある。また、別の場合として、<data> が通常のファイルである
+    when: >-
+      どちらの場合も koya run --no-gpu --no-pkg-cache --home base -- true を実行する
+    then: >-
+      1 つ目は、FEAT-0002 の REQ-0002-06 の永続ホームの置き場所のエラー（<キー> は home.linux.dir）で終わり、終了コードは 1 である。
+      2 つ目は、標準エラーに「koya: 永続ホーム <data>/koya/home/base を作れません: mkdir <data>: not a directory」と出て、終了コードは 1 である。どちらも偽の podman に container inspect と run を出さない
+  - id: AC-0004-22
+    requirement: REQ-0004-11
+    given: >-
+      Windows の koya で、--win の永続ホームのディレクトリを作る処理の単体の検査。置き場所は C:\h、プロファイルは base、コンテナの中のユーザー（Windows コンテナ）のホームは C:\Users\me
+    when: >-
+      作業ディレクトリ C:\Users\ME\src\app と D:\work でそれぞれ作る
+    then: >-
+      1 つ目は、C:\h\base と、その中に AppData\Roaming・AppData\Local・Documents・src\app が作られる（大文字・小文字は区別せずに比べ、相対パスは作業ディレクトリのものをそのまま使う）。
+      2 つ目は、C:\h\base と AppData\Roaming・AppData\Local・Documents だけが作られる（D:\work のコンテナの中のパス C:\mnt\d\work はホームの下にない）
+  - id: AC-0004-23
+    requirement: REQ-0004-12
+    given: >-
+      共通の前提（AC-0004-01）
+    when: >-
+      koya run --no-gpu base -- true を実行する
+    then: >-
+      <cache>/koya/pkg-cache/base が 0700 で作られ、作成の run に -v <cache>/koya/pkg-cache/base:/var/cache/koya:z と 4 つの -e が入り、目印は --label koya.opts=pkg-cache=<cache>/koya/pkg-cache/base である
+  - id: AC-0004-24
+    requirement: REQ-0004-12
+    given: >-
+      共通の前提（AC-0004-01）。ただし、XDG_CONFIG_HOME/koya/config に「pkg-cache = off」と書いてある場合と、「pkg-cache.linux.dir =」と書いてある場合がある
+    when: >-
+      1 つ目の設定で koya run --no-gpu base -- true と koya run --no-gpu --pkg-cache base -- true を実行する。2 つ目の設定で koya run --no-gpu base -- true を実行する
+    then: >-
+      1 つ目の設定の 1 つ目はパッケージのキャッシュを使わず（作成の run に /var/cache/koya のマウントが無く、dnf のキャッシュの exec も出ない）、2 つ目は使う。
+      2 つ目の設定では、FEAT-0002 の REQ-0002-06 のパッケージのキャッシュの置き場所のエラーで終わり、終了コードは 1 である（偽の podman に container inspect と run は出ない）
+  - id: AC-0004-25
+    requirement: REQ-0004-13
+    given: >-
+      コンテナの名前を決める処理の単体の検査
+    when: >-
+      プロファイル python と作業ディレクトリ /home/me/My App!.、/home/me/---、/home/me/日本語、/home/me/abcdefghijabcdefghijabcdefghij-xyz で名前を決める
+    then: >-
+      それぞれ koya-python-my-app-<h1>、koya-python-root-<h2>、koya-python-root-<h3>、koya-python-abcdefghijabcdefghijabcdefghij-<h4> になる（My App!. は my-app-. になり両端の - と . を除いて my-app、--- は空になって root、
+      日本語は --- になって root、4 つ目は先頭の 30 バイト）。<hN> は、それぞれの作業ディレクトリの文字列の SHA-256 の 16 進の先頭 8 文字である
+  - id: AC-0004-26
+    requirement: REQ-0004-13
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、container inspect に「/<C>」「base」「<wd>」「paused」の 4 つをタブでつないだ 1 行（koya.hash と koya.opts の欄が無い）と \r\n を返す
+    when: >-
+      koya run base -- true を実行する
+    then: >-
+      コンテナはあるもの（running でない、koya.hash と koya.opts は空）として扱い、run を出さずに start <C> を出し、続けて exec -i -w <wd> <C> true を出す。作成時の koya.hash が空なのでイメージの更新の知らせは出ない
+  - id: AC-0004-27
+    requirement: REQ-0004-14
+    given: >-
+      共通の前提（AC-0004-01）。偽の podman は、container inspect に、状態 running、koya.hash <H>、koya.opts gpu のコンテナを返す。設定ファイルは無い（gpu は auto）
+    when: >-
+      koya run base -- true を実行する。また、koya run --no-gpu base -- true を実行する
+    then: |
+      どちらも GPU のデバイスを探さない（「koya: GPU（」で始まる行は出ない）。
+      1 つ目は、auto で作成時の koya.opts に gpu があるので渡すと決まり、警告は出ない。
+      2 つ目は、渡さないと決まって作成時と違うので、作成時の設定の違いの警告（AC-0004-35 の形。<作成時> は gpu）が出る
+  - id: AC-0004-28
+    requirement: REQ-0004-15
+    given: >-
+      共通の前提（AC-0004-01）
+    when: >-
+      koya run --no-gpu base を実行する（コマンドなし、標準入力と標準出力は端末でない）
+    then: |
+      コンテナに入る exec の引数は、exec、-i、-w、<wd>、<C>、sh、-c、<スクリプト> の並びで、<スクリプト> は次の 1 行そのものである。
+        if [ ! -t 0 ]; then if command -v bash >/dev/null 2>&1; then exec bash -s; else exec sh -s; fi; fi; if [ -f /etc/koya/bashrc ] && command -v bash >/dev/null 2>&1; then exec bash --rcfile /etc/koya/bashrc -i; elif command -v bash >/dev/null 2>&1; then exec bash -i; else exec sh -i; fi
+      標準エラーにシェルの警告（AC-0004-30）は出ない
+  - id: AC-0004-29
+    requirement: REQ-0004-15
+    given: >-
+      --win のシェルを決める処理の単体の検査
+    when: >-
+      端末あり・端末なしのそれぞれで決める
+    then: >-
+      端末ありは cmd.exe、/d、/c、「where /q pwsh.exe & if errorlevel 1 (powershell.exe -NoLogo) else (pwsh.exe -NoLogo)」の 4 つ、
+      端末なしは cmd.exe、/d、/c、「where /q pwsh.exe & if errorlevel 1 (powershell.exe -NoLogo -NoProfile -Command -) else (pwsh.exe -NoLogo -NoProfile -Command -)」の 4 つになる
+  - id: AC-0004-30
+    requirement: REQ-0004-16
+    given: >-
+      共通の前提（AC-0004-01）。ただし、koya の標準入力は擬似端末で、標準出力はパイプである
+    when: >-
+      koya run --no-gpu base を実行する。また、koya run --no-gpu base -- true を実行する
+    then: |
+      1 つ目は、標準エラーに次の 4 行がそのまま出る。
+        koya: 警告: 標準入力は端末ですが、標準出力が端末ではありません（パイプかファイルに向いています）。
+              シェルはプロンプトを出さずに動き、出力も画面に出ないため、止まったように見えます。
+              ls -l /proc/$$/fd/1 >&2 で、今のシェルの標準出力の向き先を確かめてください
+              （ssh でつなぐときのコマンドに exec `$SHELL -l` のようなバッククォートがあると、こうなります）。
+      コンテナに入る exec は exec -i -w <wd> <C> sh -c <スクリプト>（端末でないので -t は付かない）である。
+      2 つ目は、コマンドがあるので、この警告を出さない
+  - id: AC-0004-31
+    requirement: REQ-0004-17
+    given: >-
+      共通の前提（AC-0004-01）
+    when: >-
+      koya run --no-gpu --home base -- true を実行する
+    then: |
+      偽の podman に run を出すより先に、標準エラーに次の 3 行がこの順に出る。
+        koya: コンテナ <C> を作成します
+        koya: 永続ホーム <data>/koya/home/base を <ホーム> にマウントします
+        koya: パッケージのキャッシュ <cache>/koya/pkg-cache/base を /var/cache/koya にマウントします
+  - id: AC-0004-32
+    requirement: REQ-0004-17
+    given: >-
+      Windows の koya で、作成時の表示を出す処理の単体の検査。コンテナの名前は <C>、作業ディレクトリ \\fs\share\proj を 10.0.0.5 でつなぎ、-v は 1 つ目が C:\x:/x、2 つ目が \\fs2\data:/data（10.0.0.6 でつなぐ）
+    when: >-
+      作成時の表示を出す
+    then: |
+      標準エラーに次の 5 行がこの順に出る（永続ホームとパッケージのキャッシュは使わない）。
+        koya: コンテナ <C> を作成します
+        koya: ネットワーク上のパスを CIFS（10.0.0.5）でつなぎ、/unc/fs/share/proj にマウントします。
+              パスワードはボリューム <C>-unc の設定に残ります（koya rm で消えます）
+        koya: ネットワーク上のパス \\fs2\data を CIFS（10.0.0.6）でつなぎ、/data にマウントします。
+              パスワードはボリューム <C>-unc-2 の設定に残ります（koya rm で消えます）
+  - id: AC-0004-33
+    requirement: REQ-0004-18
+    given: >-
+      共通の前提（AC-0004-01）
+    when: >-
+      koya run --no-gpu --home -e B=2 -e A=1 -p 8080:80 -v /data:/data --net none --ro base -- true を実行する
+    then: |
+      偽の podman に出る run の引数は、次の並びそのもの（1 行に 1 つ）である。
+        run
+        --init
+        -d
+        --name
+        <C>
+        --entrypoint
+        sleep
+        --label
+        koya.managed=true
+        --label
+        koya.profile=base
+        --label
+        koya.workdir=<wd>
+        --label
+        koya.hash=<H>
+        --label
+        koya.opts=net=none;ro;e=A=1;e=B=2;p=8080:80;v=/data:/data;home=<data>/koya/home/base;pkg-cache=<cache>/koya/pkg-cache/base
+        --hostname
+        koya-base
+        -e
+        KOYA_PROFILE=base
+        -e
+        HOME=<ホーム>
+        -e
+        USER=<ユーザー名>
+        -e
+        LOGNAME=<ユーザー名>
+        -v
+        <data>/koya/home/base:<ホーム>:z
+        -v
+        <wd>:<wd>:ro,z
+        -w
+        <wd>
+        -v
+        <cache>/koya/pkg-cache/base:/var/cache/koya:z
+        -e
+        XDG_CACHE_HOME=/var/cache/koya
+        -e
+        npm_config_cache=/var/cache/koya/npm
+        -e
+        GOMODCACHE=/var/cache/koya/go-mod
+        -e
+        UV_LINK_MODE=copy
+        --user
+        <UID>:<GID>
+        --network
+        none
+        -e
+        B=2
+        -e
+        A=1
+        -p
+        8080:80
+        -v
+        /data:/data
+        localhost/koya/base:latest
+        infinity
+  - id: AC-0004-34
+    requirement: REQ-0004-19
+    given: >-
+      作成の引数を作る処理の単体の検査
+    when: >-
+      Windows の koya で、作業ディレクトリ C:\Users\me\src\、読み取り専用、-v C:\x:/x で作る。また、macOS の koya で、作業ディレクトリ /Users/me/src、読み取り専用でなく作る
+    then: >-
+      1 つ目は、作業ディレクトリのマウントが -v C:\Users\me\src\:/c/Users/me/src:ro、-w /c/Users/me/src で、利用者の -v は -v C:\x:/x のままである。
+      2 つ目は、作業ディレクトリのマウントが -v /Users/me/src:/Users/me/src（オプションなし）、-w /Users/me/src である
+  - id: AC-0004-35
+    requirement: REQ-0004-28
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、container inspect に、状態 running、koya.hash <H>、koya.opts net=none のコンテナを返す
+    when: >-
+      koya run --net none base -- true を実行する。また、koya run --net none --no-pkg-cache base -- true を実行する。また、koya run base -- true を実行する
+    then: |
+      1 つ目は、今回の文字列が net=none;pkg-cache=<cache>/koya/pkg-cache/base で作成時と違うので、標準エラーに次の 2 行がそのまま出て、run を出さずに exec -i -w <wd> <C> true を出す。
+        koya: 警告: 既存のコンテナは別のオプションで作られているため、今回のオプションは効きません（作成時: net=none）。
+              反映するには koya rm -f base で削除してから作り直してください。
+      2 つ目は、今回の文字列が net=none で同じなので、警告を出さない。
+      3 つ目は、オプションを付けていないので、文字列が違っても（今回は pkg-cache=… がある）警告を出さない
+  - id: AC-0004-36
+    requirement: REQ-0004-28
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、container inspect に、状態 running、koya.hash <H>、koya.opts home=/old/base のコンテナを返す
+    when: >-
+      koya run base -- true を実行する（オプションなし。永続ホームは使わない）。また、koya.opts が空のコンテナで koya run --no-gpu --ro base -- true を実行する
+    then: |
+      1 つ目は、オプションを付けていなくても home= が違うので、標準エラーに次の 2 行が出る。
+        koya: 警告: 既存のコンテナは別のオプションで作られているため、今回のオプションは効きません（作成時: home=/old/base）。
+              反映するには koya rm -f base で削除してから作り直してください。
+      2 つ目は、標準エラーに次の 2 行が出る。
+        koya: 警告: 既存のコンテナは別のオプションで作られているため、今回のオプションは効きません（作成時: オプションなし）。
+              反映するには koya rm -f base で削除してから作り直してください。
+      どちらも、作り直さずに exec でコンテナに入る
+  - id: AC-0004-37
+    requirement: REQ-0004-29
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、container inspect に、状態 running、koya.hash 0000000000000000、koya.opts home=/old/base のコンテナを返す
+    when: >-
+      koya run base -- true を実行する
+    then: |
+      標準エラーに次の 3 行がこの順に出て、作り直さずに exec -i -w <wd> <C> true を出す。
+        koya: 警告: 既存のコンテナは別のオプションで作られているため、今回のオプションは効きません（作成時: home=/old/base）。
+              反映するには koya rm -f base で削除してから作り直してください。
+        koya: イメージが更新されています。反映するには koya rm -f base で削除してから作り直してください。
+  - id: AC-0004-38
+    requirement: REQ-0004-30
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、container inspect に、状態 exited、koya.hash <H>、koya.opts dood のコンテナを返す
+    when: >-
+      koya run --dood --no-pkg-cache base -- true を実行する（今回の作成時の設定の文字列は dood で、作成時と同じ）
+    then: >-
+      偽の podman に run、exec -u 0、ホストのエンジンのソケットを探すコマンド（FEAT-0009）は出ず、start <C> と exec -i -w <wd> <C> true が出る。
+      標準エラーに「koya: ホストの 」で始まる行も、作成時の設定の違いの警告も出ない
+  - id: AC-0004-39
+    requirement: REQ-0004-31
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、container inspect に、状態 running の <C>（koya.hash <H>、koya.opts 空）を返す
+    when: >-
+      koya run base -- true を実行する
+    then: >-
+      偽の podman に start は出ず、container inspect に続けて exec -i -w <wd> <C> true が出る
+  - id: AC-0004-40
+    requirement: REQ-0004-31
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、container inspect に状態 exited の <C> を返し、start では標準エラーに「boom」と出して終了コード 125 で終わる。
+      koya.opts は、1 つ目の場合は空、2 つ目の場合は v=\\fs\share:/mnt である
+    when: >-
+      どちらの場合も koya run base -- true を実行する
+    then: |
+      どちらも exec -i を出さず、終了コードは 1 である。
+      1 つ目は、標準エラーに「koya: podman start: boom」と出る。
+      2 つ目は、標準エラーに次の 2 行が出る。
+        koya: podman start: boom
+        ネットワーク上のパスにつなげない可能性があります（パスワードを変えた場合など）。koya rm -f base で削除してから作り直してください
+  - id: AC-0004-41
+    requirement: REQ-0004-20
+    given: >-
+      作成時の設定の文字列を作る処理の単体の検査
+    when: >-
+      net が host、読み取り専用、-e が b=1・a=2・A=3、-p が 9000:9000・80:80、-v が /z:/z・/a:/a、永続ホーム /h/base、パッケージのキャッシュ /c/base、GPU を渡す、dood のときと、どれも無いときで作る
+    then: >-
+      1 つ目は net=host;ro;e=A=3;e=a=2;e=b=1;p=80:80;p=9000:9000;v=/a:/a;v=/z:/z;home=/h/base;pkg-cache=/c/base;gpu;dood になる。2 つ目は空の文字列になる
+  - id: AC-0004-42
+    requirement: REQ-0004-21
+    given: >-
+      ユーザーの引数を決める処理の単体の検査。ユーザーは UID 1000・GID 100
+    when: >-
+      podman の rootless、podman の rootful、docker の rootless、docker の rootful、nerdctl の rootless、UID 0・GID 0 のユーザーで podman の rootful、のそれぞれで決める
+    then: >-
+      それぞれ --userns=keep-id --user 1000:100、--user 1000:100、--user 0:0、--user 1000:100、--user 0:0、--user 0:0 になる
+  - id: AC-0004-43
+    requirement: REQ-0004-22
+    given: >-
+      共通の前提（AC-0004-01）。ただし PATH に podman は無く、KOYA_RUNTIME は <dir>/nerdctl（偽の nerdctl。info --format {{json .SecurityOptions}} には [] を返す）で、
+      偽の nerdctl は、--init を含む run では標準エラーに「exec: "tini": executable file not found」と出して終了コード 1 で終わり、--init を含まない run は成功する
+    when: >-
+      koya run --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      標準エラーに「koya: 警告: nerdctl の --init に使う tini が見つからないため、--init なしでコンテナを作ります（tini をランタイムが動くマシンの PATH に入れると、コンテナを止めるのが速くなります）: nerdctl run: exec: "tini": executable file not found」が出る。
+      偽の nerdctl に、run --init -d --name <C> …、rm -f <C>、run -d --name <C> …（--init を除いた同じ引数）、ユーザーの登録の exec -u 0、exec -i -w <wd> <C> true がこの順に出る
+  - id: AC-0004-44
+    requirement: REQ-0004-22
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、run で標準エラーに「tini missing」と出して終了コード 1 で終わる
+    when: >-
+      koya run --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      podman なので作り直さず、標準エラーに「koya: podman run: tini missing」と出て、終了コードは 1 である。偽の podman に rm・volume・exec は出ない（共有フォルダーを使わないので後始末もしない）
+  - id: AC-0004-45
+    requirement: REQ-0004-23
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、引数に koya-setup を含む exec で標準エラーに「no sh」と出して終了コード 1 で終わり、volume ls -q --filter name=<C>-unc には何も返さない
+    when: >-
+      koya run --no-gpu base -- true を実行する
+    then: >-
+      偽の podman に、run --init …、exec -u 0 <C> sh -c … koya-setup …、rm -f <C>、volume ls -q --filter name=<C>-unc がこの順に出て、dnf のキャッシュの exec と exec -i は出ない。
+      標準エラーに「koya: コンテナ内のユーザーの設定に失敗しました: podman exec: no sh」と出て、終了コードは 1 である
+  - id: AC-0004-46
+    requirement: REQ-0004-24
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman の info --format {{.Host.Security.Rootless}} が true を返す場合と、PATH の偽の docker（podman は無い）の info --format {{json .SecurityOptions}} が ["name=rootless"] を返す場合がある
+    when: >-
+      どちらの場合も koya run --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      ユーザーの登録の exec の引数は、exec、-u、0、<C>、sh、-c、<REQ-0004-24 のスクリプト（先頭の改行から最後の行の改行まで、そのまま）>、koya-setup、<ユーザー名> の後ろに、
+      1 つ目（rootless の podman）は <UID>、<GID>、<ホーム>、2 つ目（rootless の docker。コンテナの中で UID 0 として動かす）は 0、0、<ホーム> が続く
+  - id: AC-0004-47
+    requirement: REQ-0004-24
+    given: >-
+      統合テスト。Linux の CI には実際の podman を必ず入れる（podman が無いときは、飛ばさずに失敗とする）。実際の podman と、/etc/passwd に root の行と UID 1000 の ubuntu の行があり、/etc/sudoers.d がある Linux のイメージがある
+    when: >-
+      ユーザーの登録のスクリプトを、コンテナの中で root として、引数 koya-setup me 1000 1000 /home/me で実行する。また、別のコンテナで koya-setup me 0 0 /home/me で実行する
+    then: >-
+      1 つ目は、/etc/passwd から ubuntu の行が消え、末尾に me:x:1000:1000:me:/home/me:/bin/bash（bash が無いイメージでは /bin/sh）が入り、/etc/sudoers.d/koya-user が「me ALL=(ALL) NOPASSWD:ALL」で権限 0440 になり、/home/me の持ち主が 1000:1000 になる。
+      2 つ目は、/etc/passwd の先頭（root の行より上）に me:x:0:0:me:/home/me:/bin/bash が入り、root の行は残り、/etc/sudoers.d/koya-user は作られない。どちらもスクリプトの終了コードは 0 である
+  - id: AC-0004-48
+    requirement: REQ-0004-25
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、引数に koya-dnf-cache を含む exec で標準エラーに「denied」と出して終了コード 1 で終わる
+    when: >-
+      koya run --no-gpu base -- true を実行する
+    then: >-
+      dnf のキャッシュの exec の引数は exec、-u、0、<C>、sh、-c、<REQ-0004-25 のスクリプト>、koya-dnf-cache、/etc/dnf/libdnf5.conf.d、/var/cache/koya/dnf である。
+      標準エラーに「koya: 警告: dnf のキャッシュの設定に失敗しました: podman exec: denied」と出て、続けて exec -i -w <wd> <C> true を出し、終了コードは 0 である
+  - id: AC-0004-49
+    requirement: REQ-0004-26
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、引数に koya-setup を含む exec で終了コード 1 で終わり、
+      volume ls -q --filter name=<C>-unc には <C>-unc、<C>-unc-1、<C>-uncx、<C>-unc-2 の 4 行を返す
+    when: >-
+      koya run --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      rm -f <C> と volume ls に続けて、volume rm -f <C>-unc、volume rm -f <C>-unc-1、volume rm -f <C>-unc-2 がこの順に出る（<C>-uncx は消さない）。
+      エラーの文は「コンテナ内のユーザーの設定に失敗しました: podman exec: exit status 1」で、終了コードは 1 である
+  - id: AC-0004-50
+    requirement: REQ-0004-26
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、引数に koya-setup を含む exec で終了コード 1 で終わり、rm -f でも終了コード 1 で終わる
+    when: >-
+      koya run --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      rm -f <C> の後に volume ls は出ない。エラーの文は「コンテナ内のユーザーの設定に失敗しました: podman exec: exit status 1」のまま変わらず、終了コードは 1 である
+  - id: AC-0004-51
+    requirement: REQ-0004-27
+    given: >-
+      Windows の koya で、--win のコンテナを作る処理を、Windows コンテナ用のエンジン（偽物）で検査する。永続ホームを使う
+    when: >-
+      コンテナを作る
+    then: >-
+      エンジンに run -d --name <C> --entrypoint powershell.exe …（FEAT-0011）と、reg.exe add の exec 3 つが出て、exec -u 0 の exec（ユーザーの登録・dnf のキャッシュ）は出ない
+  - id: AC-0004-52
+    requirement: REQ-0004-32
+    given: >-
+      exec の引数を作る処理の単体の検査。コンテナの名前は c1、コマンドは bash
+    when: >-
+      Linux の koya で、Linux コンテナ・端末あり・環境変数 TERM が xterm-256color で、作業ディレクトリ /w で作る。
+      同じく TERM が空で作る。Windows の koya で、--win・端末あり・TERM が xterm で、作業ディレクトリ D:\src で作る。Windows の koya で、Linux コンテナ・端末なしで、作業ディレクトリ C:\src で作る
+    then: >-
+      それぞれ exec -i -t -e TERM=xterm-256color -w /w c1 bash、exec -i -t -w /w c1 bash、exec -i -t -w C:\mnt\d\src c1 bash、exec -i -w /c/src c1 bash になる
+  - id: AC-0004-53
+    requirement: REQ-0004-33
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、container inspect に状態 running の <C> を返し、exec -i では終了コード 7 で終わる
+    when: >-
+      koya run base -- true を実行する
+    then: >-
+      koya の終了コードは 7 で、標準エラーに「koya: 」で始まる行は出ない（koya のプロセスが偽の podman に置き換わるので、偽の podman が記録した自分のプロセス ID は、起動した koya のプロセス ID と同じである）
+  - id: AC-0004-54
+    requirement: REQ-0004-34
+    given: >-
+      作成の引数を作る処理の単体の検査。永続ホーム /h/base とパッケージのキャッシュ /c/base を使い、-v /data:/data を書く
+    when: >-
+      Linux の koya で --ro を付けて作る。また、macOS の koya で --ro を付けて作る
+    then: >-
+      1 つ目は、作業ディレクトリのマウントのオプションが :ro,z、永続ホームが /h/base:<ホーム>:z、パッケージのキャッシュが /c/base:/var/cache/koya:z、利用者の -v は /data:/data のままである。
+      2 つ目は、作業ディレクトリが :ro、永続ホームが /h/base:<ホーム>（オプションなし）、パッケージのキャッシュが /c/base:/var/cache/koya（オプションなし）、利用者の -v は /data:/data のままである
+  - id: AC-0004-55
+    requirement: REQ-0004-04
+    given: >-
+      共通の前提（AC-0004-01）。ただし、作業ディレクトリ <wd> に入ってから <wd> を消し、環境変数 PWD は <wd>（もう無い）である
+    when: >-
+      koya run --no-gpu base -- true を実行する
+    then: >-
+      標準エラーに「koya: getwd: no such file or directory」と出て、終了コードは 1 である。偽の podman には何も出さない
+  - id: AC-0004-56
+    requirement: REQ-0004-09
+    given: >-
+      Linux の koya の、コンテナの中のユーザーを決める処理の単体の検査（OS の今のユーザーを得る処理を差し替える）
+    when: >-
+      今のユーザーが、UID abc・GID 1000 の場合、UID 1000・GID x の場合、ホームが / の me の場合、得る処理がエラー「boom」を返す場合で、それぞれ決める
+    then: >-
+      それぞれ、エラー「UID/GID が数値ではありません: abc/1000」、エラー「UID/GID が数値ではありません: 1000/x」、名前 me・ホーム /home/me のユーザー、エラー「ユーザー情報を取得できません: boom」になる
+  - id: AC-0004-57
+    requirement: REQ-0004-11
+    given: >-
+      Windows の koya で、--win の永続ホームのディレクトリを作る処理の単体の検査。置き場所は C:\h、プロファイルは base、コンテナの中のユーザー（Windows コンテナ）のホームは C:\Users\me、作業ディレクトリは D:\work。
+      C:\h\base は作れるが、C:\h\base\Documents が通常のファイルとしてすでにある
+    when: >-
+      ディレクトリを作る
+    then: >-
+      エラーの文が「永続ホーム C:\h\base を作れません: 」で始まり、その右に、C:\h\base\Documents を作れなかった Go のエラーの文が続く（<ディレクトリ> はサブディレクトリでなく永続ホームのディレクトリ）
+  - id: AC-0004-58
+    requirement: REQ-0004-12
+    given: >-
+      共通の前提（AC-0004-01）。ただし、<cache> が通常のファイルである
+    when: >-
+      koya run --no-gpu base -- true を実行する
+    then: >-
+      標準エラーに「koya: パッケージのキャッシュの置き場所 <cache>/koya/pkg-cache/base を作れません: mkdir <cache>: not a directory」と出て、終了コードは 1 である。偽の podman に container inspect と run は出ない
+  - id: AC-0004-59
+    requirement: REQ-0004-06
+    given: >-
+      Windows の koya の koya run を、プロセスの中で動かす検査として行う（実在する共有フォルダーは使わない）。
+      設定ファイルとキャッシュの置き場所（環境変数 XDG_CONFIG_HOME・XDG_CACHE_HOME・XDG_DATA_HOME、Windows では APPDATA・LOCALAPPDATA）を空の一時ディレクトリにする。
+      今のディレクトリを得る処理（REQ-0004-04 の Go の os.Getwd）を差し替えて \\fs\share\proj を返す。PATH に、渡された引数を記録する偽のエンジンがある
+    when: >-
+      koya run --win --linux を実行する
+    then: >-
+      標準エラーに「koya: ネットワーク上のパス（\\server\share）は --win（Windows コンテナ）では使えません。ローカルのドライブで実行するか、Linux コンテナで使ってください」と出て、終了コードは 1 である（--win と --linux のエラーにはならない）
+  - id: AC-0004-60
+    requirement: REQ-0004-13
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、container inspect に「/<C>」「base」「<wd>」「running」「<no value>」「<no value>」の 6 つをタブでつないだ 1 行と改行を返す
+    when: >-
+      koya run base -- true を実行する
+    then: >-
+      作成時の koya.hash と koya.opts は空として扱い、標準エラーに警告を出さず、run と start を出さずに exec -i -w <wd> <C> true を出す
+  - id: AC-0004-61
+    requirement: REQ-0004-14
+    given: >-
+      共通の前提（AC-0004-01）。ただし、偽の podman は、container inspect に、状態 running、koya.hash <H>、koya.opts 空のコンテナを返す
+    when: >-
+      koya run --gpu base -- true を実行する（GPU の無い機械でも同じ）
+    then: |
+      GPU のデバイスを探さず（GPU が無くてもエラーにならない）、on なので渡すと決まり、作成時と違うので、標準エラーに次の 2 行が出て、exec -i -w <wd> <C> true を出す。
+        koya: 警告: 既存のコンテナは別のオプションで作られているため、今回のオプションは効きません（作成時: オプションなし）。
+              反映するには koya rm -f base で削除してから作り直してください。
+  - id: AC-0004-62
+    requirement: REQ-0004-16
+    given: >-
+      シェルの警告を決める処理の単体の検査
+    when: >-
+      標準入力と標準出力がどちらも端末のとき、標準入力が端末でなく標準出力が端末のとき、どちらも端末でないときで、それぞれ決める
+    then: >-
+      どれも警告を出さない（空）
+  - id: AC-0004-63
+    requirement: REQ-0004-31
+    given: >-
+      Windows の koya の koya run を、プロセスの中で動かす検査として行う（実在する共有フォルダーは使わない）。
+      設定ファイルとキャッシュの置き場所（環境変数 XDG_CONFIG_HOME・XDG_CACHE_HOME・XDG_DATA_HOME、Windows では APPDATA・LOCALAPPDATA）を空の一時ディレクトリにする。
+      今のディレクトリを得る処理（REQ-0004-04 の Go の os.Getwd）を差し替えて \\fs\share\proj を返す。
+      PATH に偽の docker.exe があり（podman は無い）、container inspect に状態 exited・koya.hash が今の内容のハッシュ・koya.opts 空の <C> を返し、
+      start では標準エラーに「boom」と出して終了コード 1 で終わり、ほかのコマンドは成功する。base のイメージは今の内容のハッシュでビルド済みである
+    when: >-
+      koya run base -- cmd を実行する
+    then: |
+      作業ディレクトリが共有フォルダーなので、標準エラーに次の 2 行が出て、終了コードは 1 である（パスワードはたずねない）。
+        koya: docker.exe start: boom
+        ネットワーク上のパスにつなげない可能性があります（パスワードを変えた場合など）。koya rm -f base で削除してから作り直してください
+  - id: AC-0004-64
+    requirement: REQ-0004-33
+    given: >-
+      Windows の koya の、常駐のコンテナに入る exec を、偽のエンジンで検査する。偽のエンジンは、1 つ目の場合は終了コード 3 ですぐ終わり、2 つ目の場合は印のファイルを作ってから 60 秒待つ
+    when: >-
+      1 つ目の場合は exec を実行する。2 つ目の場合は exec を実行し、印のファイルができたら、GenerateConsoleCtrlEvent で koya のプロセスグループに CTRL_BREAK_EVENT を送る
+    then: >-
+      1 つ目は、koya が終了コード 3 で終わる（標準エラーに「koya: 」で始まる行は出ない）。
+      2 つ目は、signal.Ignore(os.Interrupt) を呼んでいても、koya は偽のエンジンの 60 秒を待たずに終わる
+  - id: AC-0004-65
+    requirement: REQ-0004-12
+    given: >-
+      パッケージのキャッシュを決める処理の単体の検査（どの OS でもよい。プロセスの中で動かし、設定ファイルの値を引数で渡す）。
+      設定ファイルの pkg-cache は on、pkg-cache.linux.dir は空である
+    when: >-
+      --win を付けて決める。また、--win を付けずに決める
+    then: >-
+      1 つ目は、エラーにならず、パッケージのキャッシュを使わない（ディレクトリを作らず、作成時の設定の文字列に pkg-cache= が入らない）。
+      2 つ目は、FEAT-0002 の REQ-0002-06 のパッケージのキャッシュの置き場所のエラーになる

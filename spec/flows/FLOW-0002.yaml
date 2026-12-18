@@ -1,0 +1,42 @@
+format: sdh/flow@1
+id: FLOW-0002
+title: ホストのユーザーを、コンテナの中のユーザーに移す
+carries: ContainerUser
+steps:
+  - context: environment
+    produces: ContainerSpec      # コンテナの中のユーザー（名前・UID・GID・ホーム）
+  - context: engine
+    via: REL-0001                # エンジンが、ホストのユーザーの UID とエンジンの種類・rootless かによって、コンテナの中で UID 0 として動かすかを判定し、ユーザーの引数を決める
+  - context: environment
+    via: REL-0005                # エンジンの性質（コンテナの中で UID 0 として動かすか）を受け取り、コンテナの中にユーザーを登録する UID・GID を決める
+  - context: engine
+    via: REL-0001                # ユーザーの登録を、作成したコンテナの中で root として実行する
+end_to_end:
+  - id: E2E-0005
+    statement: >-
+      Linux・macOS のホストでは、コンテナの中のユーザーの名前とホームのパスは、ホストのユーザーと同じになり（ただし、ホストのホームが空か / なら、ホームは /home/<名前>。ホストの UID・GID が数値でなければエラー）、
+      コンテナの中で作ったファイルの持ち主は、ホストで見るとホストのユーザーになる。
+      コンテナの中の UID・GID は、上から順に判定して、最初に当たったものにする。
+      (1) ホストのユーザーが UID 0 のとき、または rootless の docker・nerdctl（podman 以外の rootless）のとき：UID 0（--user 0:0）。ユーザーは UID・GID 0 で登録する。コンテナの中の UID 0 がホストのユーザーに当たる。
+      (2) rootless の podman のとき：ホストと同じ UID・GID（--userns=keep-id --user <UID>:<GID>）。
+      (3) それ以外（rootful の docker・podman・nerdctl）のとき：ホストと同じ UID・GID（--user <UID>:<GID>）
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。マウントしたファイルの持ち主が変わると、ホストで編集・削除できなくなるため。docker の CLI は --userns=keep-id を受け付けないので、rootless では UID 0 で動かす
+  - id: E2E-0006
+    statement: >-
+      Windows のホストから Linux コンテナを使うときは、コンテナの中のユーザーを次のようにする。
+      名前は、Windows のユーザー名（DOMAIN\名前 なら \ の後ろ）を小文字にし、a〜z・0〜9・_・-・. 以外の文字を _ に変えたもの。
+      _・-・. しか残らないときは user にする。先頭が a〜z でも _ でもなければ、先頭に u を付ける。32 文字を超えたら先頭の 32 文字にする
+      （例：DOMAIN\Taro.Yamada → taro.yamada）。UID・GID は 1000、ホームは /home/<名前> にする
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows のユーザーには UID・GID が無く、ファイルの持ち主は VM が仲介するため
+  - id: E2E-0007
+    statement: >-
+      Windows コンテナでは、コンテナの中のユーザーはイメージの既定（ContainerAdministrator）のままにし、ホストのユーザーを登録しない。
+      永続ホームは C:\Users\<名前> にマウントする。名前は、Windows のユーザー名（DOMAIN\名前 なら \ の後ろ）の < > : " / \ | ? * と制御文字（U+0000〜U+001F。U+007F は含まない）を _ に変え、
+      前後の半角の空白と . を取ったもの（タブ・全角の空白は取らない）（空になれば user）。それが C:\Users に元からある名前（administrator・containeradministrator・containeruser・public・default・default user・all users。大文字・小文字は区別しない）なら、先頭に koya- を付ける
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows コンテナでは、別のユーザーで exec するとログオンできず、プロジェクトに書き込めないため。イメージに元からある名前のフォルダーにはマウントできないため

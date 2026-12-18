@@ -1,0 +1,960 @@
+format: sdh/feature@1
+id: FEAT-0003
+title: プロファイルとイメージ（profiles・build・image ls・image rm・image prune、イメージの用意）
+purpose: 用途ごとの環境を自分で組まずに用意でき、使わなくなったイメージを片付けられるようにする（人が決めた：2026-12-18）
+requirements:
+  - id: REQ-0003-01
+    ears: >-
+      プロファイルを名前で読み込むとき（koya build・koya run で名前を書いたもの、koya run で名前を省いたときの既定のプロファイル（.koya ファイル・環境変数 KOYA_PROFILE、--win では環境変数 KOYA_WIN_PROFILE から決めたもの。決め方は FEAT-0004）、親のプロファイル、koya image prune --win の base）、システムは、名前が正規表現 ^[a-z0-9][a-z0-9_.-]*$ に合わなければ、
+      エラー「プロファイル名 "<名前>" は使えません（英小文字・数字・_ . - のみ）」で終わらなければならない。
+      <名前> は REQ-0001-03 と同じ strconv.Quote の規則で二重引用符で囲む。
+      koya image rm の名前の検査は、これとは別の文言で行う（REQ-0003-16）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: profile
+      elements: [INV-0101]
+  - id: REQ-0003-02
+    ears: >-
+      プロファイルを名前で読み込むとき、システムは、次の (1)、(2) の順に探し、最初に見つかったものを使わなければならない。
+      (1) 利用者のプロファイル：置き場所を順に見て、<置き場所>/<名前>/Dockerfile が（Go の os.Stat で。シンボリックリンクはたどる）あるもの。
+      置き場所は、Linux コンテナ用では <設定ディレクトリ>/profiles-linux、<設定ディレクトリ>/profiles（旧名）の順の 2 つ、Windows コンテナ用（--win）では <設定ディレクトリ>/profiles-win の 1 つだけ。
+      (2) 同梱のプロファイル：koya の実行ファイルに埋め込んだ Linux コンテナ用の <名前>/Dockerfile（--win では Windows コンテナ用の <名前>/Dockerfile。REQ-0003-20・REQ-0003-21）があるもの。
+      <設定ディレクトリ> は、FEAT-0002 の REQ-0002-01 の設定ディレクトリ（決まらないときは無い）とする。設定ディレクトリが無ければ、利用者のプロファイルの置き場所も無い。パスは、その OS の区切りでつなぐ（Go の filepath.Join）。
+      (1) で見つかり、(2) にも同じ名前のものがあるときは、同梱を上書きしたことを覚えなければならない。
+      どちらにも無いとき、システムは、エラー「プロファイル "<名前>" がありません（使えるもの: <プロファイルの一覧（REQ-0003-03）を「, 」でつないだもの>）」で終わらなければならない（<名前> は strconv.Quote の規則で囲む）。
+      1 回の実行の中で読み込めたプロファイルは覚えておき、同じ名前は探し直さない（読み込めなかったものは覚えない）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。旧名の profiles は、Windows コンテナ用の系統を足す前の置き場所で、今あるプロファイルを動かさずに使えるようにするため
+    touches:
+      context: profile
+      elements: [INV-0103]
+  - id: REQ-0003-03
+    ears: >-
+      プロファイルの一覧を作るとき、システムは、次の (1) と (2) の名前の和から重複を除き、文字列（バイト）の順に並べなければならない。
+      (1) 同梱の系統（Linux コンテナ用か Windows コンテナ用）の、実行ファイルに埋め込んだプロファイルのフォルダーのうち、名前が REQ-0003-01 の規則に合うもの（Dockerfile の有無は見ない）。
+      (2) 利用者の置き場所（REQ-0003-02 の (1)。Linux コンテナ用は 2 つとも）の直下のフォルダーのうち、名前が規則に合い、<置き場所>/<名前>/Dockerfile が（os.Stat で）あるもの。
+      直下の項目がフォルダーかは、シンボリックリンクをたどらずに見る（フォルダーを指すシンボリックリンクは一覧に入れない）。置き場所が無い・読めないときは、その置き場所からは何も入れない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: profile
+      elements: [INV-0106]
+  - id: REQ-0003-04
+    ears: >-
+      プロファイルを読み込むとき、システムは、プロファイルのフォルダーの下を（下のフォルダーも含めて）名前の順にたどり、通常のファイルだけ（シンボリックリンク・デバイス・名前付きパイプ・ソケットは除く）を、内容として読まなければならない。
+      各ファイルの名前は、プロファイルのフォルダーからの / で区切った相対パスとする。
+      ただし利用者のプロファイルでは、相対パスが . で始まれば、先頭の . を 1 つだけ取ったものを名前としなければならない（.dockerignore は dockerignore、.config/x は config/x、..x は .x。下のフォルダーの中の a/.b はそのまま）。
+      取った結果、ほかのファイルと名前が同じになったときは、たどる順（各階層で名前のバイトの順）で遅く読んだものの中身を残す（Dockerfile と .Dockerfile なら Dockerfile の中身、-a と .-a なら .-a の中身が残る）。
+      同梱のプロファイルでは、. で始まる名前もそのまま使う。
+      ファイルか下のフォルダーを読めないときは、Go のエラーの文で、そのプロファイルの読み込みを失敗にしなければならない。利用者のプロファイルでは、エラーの文の中のパスは、プロファイルのフォルダーからの / で区切った相対パス（. は取らない）になる（例：open secret: permission denied、open sub: permission denied）。
+      利用者のプロファイルの Dockerfile がシンボリックリンクかフォルダーのときは、REQ-0003-02・03 の os.Stat では見つかるが、内容には通常のファイルしか入らないので、内容に Dockerfile という名前のファイルが無いまま読み込みを終える（親は無く、ビルドはエンジンのエラーで失敗する）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。先頭の . を取る振る舞いも、今ある利用者のプロファイルのイメージを、koya を新しくしたときにビルドし直さないために引き継ぐ（profile の INV-0104）
+    touches:
+      context: profile
+      elements: [INV-0104]
+  - id: REQ-0003-05
+    ears: >-
+      プロファイルを読み込むとき、システムは、内容の Dockerfile を物理行（継続をつながない行。行末の \r は除く）に分けて上から見て、
+      正規表現 (?i)^\s*FROM\s+(?:--\S+\s+)*(?:localhost/)?koya/([a-z0-9][a-z0-9_.-]*)(?::latest)?(?:\s|$) に最初に当たった行の、1 つ目のかっこの部分を、親のプロファイルの名前としなければならない。
+      当たる行が無ければ、親は無い。最初の FROM の行でなくてもよい。行は Go の bufio.Scanner で読むので、長すぎる行（行末の \n（\r\n なら 2 バイト）を含めて 65536 バイトを超える行、または改行で終わらない最後の行で 65536 バイト以上のもの。FEAT-0002 の REQ-0002-02 と同じ）があると、そこで黙って読むのをやめる（それより上で当たらなければ、親は無い）。正規表現は全体で大文字・小文字を区別しないので、FROM Koya/Base は親 Base になり、親を読み込むときに REQ-0003-01 のエラーになる。
+      内容のハッシュを求めるときに、親をたどって、たどっている途中のプロファイルにまた来たとき、システムは、エラー「プロファイル "<また来たプロファイルの名前>" の FROM koya/... が循環しています」で終わらなければならない（<名前> は strconv.Quote の規則で囲む）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: profile
+      elements: [INV-0105]
+  - id: REQ-0003-06
+    ears: >-
+      プロファイルの内容のハッシュを求めるとき、システムは、次の (1)〜(3) の順に SHA-256 に入れ、16 進（小文字）の先頭 16 文字にしなければならない。
+      (1) 内容のファイル（REQ-0003-04 の名前）を名前の文字列（バイト）の順に並べ、1 つずつ「名前、0x00、中身のバイト数の 10 進、0x00、中身」。
+      (2) その系統のビルドの引数（KEY=VALUE。Linux コンテナ用は無し、Windows コンテナ用は BASE_TAG=<タグ> の 1 つ。Dockerfile が使うかは問わない）を文字列の順に並べ、1 つずつ「arg、0x00、引数、0x00」。
+      (3) 親があれば「parent、0x00、親の内容のハッシュ（16 文字）」（末尾に 0x00 は付けない）。
+      プロファイルの読み込み（REQ-0003-01・02・04）か親のハッシュが失敗したときは、そのエラーで終わる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。計算が違うと、koya を新しくした直後に、すべてのイメージがビルドし直しになり、すべてのコンテナに警告が出るため。
+      旧版は、1 回の実行の中で求めたハッシュを覚えておき、同じプロファイルは計算し直さない。読み込んだプロファイルも覚えておくので（REQ-0003-02）、計算し直しても結果は変わらず、外から見える違いは無い。新版も同じく覚えてよい
+    touches:
+      context: profile
+      elements: [INV-0111]
+  - id: REQ-0003-07
+    ears: >-
+      プロファイルのイメージを扱うとき、システムは、イメージの名前を localhost/koya/<名前>:latest としなければならない（Linux コンテナ用と Windows コンテナ用で同じ名前。デーモンが別）。
+      イメージの目印 <キー> を読むとき、システムは、エンジンに image inspect --format {{index .Config.Labels "<キー>"}} <イメージの名前> を出力を受け取る形で出し、
+      失敗したら（理由を問わず）空、成功したら出力の前後の空白を strings.TrimSpace で取ったもの、それが <no value> なら空としなければならない（engine の POL-0317）。空は目印が無いものとして扱う
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。localhost/ を付けて、ローカルに無いときに Docker Hub の同じ名前の第三者のイメージを取ってこないようにするため
+    touches:
+      context: profile
+      elements: [INV-0109, INV-0110]
+  - id: REQ-0003-08
+    ears: >-
+      プロファイルのイメージを用意するとき（koya run は強制なしで、koya build はビルドするプロファイル（名前を書いても書かなくても。REQ-0003-13）を強制で使う。koya run の機能仕様 FEAT-0004 はこの手順を参照する）、システムは、次の (1)〜(4) の順に行わなければならない。
+      (1) プロファイルを読み込み（REQ-0003-01・02・04・05）、内容のハッシュを求める（REQ-0003-06）。どちらかが失敗したら、何もビルドせずにそのエラーで終わる。
+      (2) 親があれば、親のイメージを、この手順で強制なしに用意する。失敗したら、そのエラーで終わる。
+      (3) --no-cache（koya build --no-cache）のとき：この実行でこのプロファイルを --no-cache でビルドし終えていれば、何もしない。そうでなければ、強制かによらずビルドし（REQ-0003-09）、成功したら、ビルドし終えたことを覚える。目印は読まない。
+      (4) --no-cache でないとき：強制なら、目印を読まずにビルドする。強制でなければ、目印 koya.hash を読み（REQ-0003-07）、(1) のハッシュと同じなら何もせず、違えば（空を含む）ビルドする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。イメージは内容が変わったときだけ作り直し、koya run のたびにビルドしないため
+    touches:
+      context: profile
+      elements: [POL-0101]
+  - id: REQ-0003-09
+    ears: >-
+      プロファイルのイメージをビルドするとき、システムは、次の (1)〜(5) の順に行わなければならない。
+      (1) 一時ディレクトリを、Go の os.MkdirTemp("", "koya-build-") で作り（Go の os.TempDir が返すディレクトリの下の、koya-build- で始まる名前。os.TempDir は、Linux・macOS では環境変数 TMPDIR が空でなければそれ、空なら /tmp、Windows では環境変数 TMP・TEMP・USERPROFILE の順の最初の空でないもの、どれも空なら Windows のディレクトリ）、内容のファイルを名前（/ をその OS の区切りに直したもの）のとおりに書き出す。
+      一時ディレクトリそのものは os.MkdirTemp のとおり 0700、その下のフォルダーは 0755、ファイルは 0644 で作る（umask がかかる。元のファイルの実行の権限は引き継がない）。作れない・書けないときは、その Go のエラーの文で終わる。REQ-0003-04 で . を取った結果、ファイルとフォルダーの名前が同じになった（例：.a のファイルと a/b）ときは、書き出す順が決まらないので、どちらかの Go のエラーの文で終わる（どちらかは決めない）。一時ディレクトリは、ビルドが成功しても失敗しても、終わるときに消す。
+      (2) 標準エラーに「koya: イメージ <イメージの名前> をビルドします（<builtin か user>）」と改行を出す（同梱なら builtin、利用者のプロファイルなら user）。
+      (3) --no-cache のときは、外部のイメージを取り直す（REQ-0003-10）。
+      (4) エンジンに、build -t <イメージの名前> --label koya.managed=true --label koya.profile=<名前> --label koya.hash=<内容のハッシュ>、
+      続けてビルドに渡す引数（REQ-0003-10）ごとに --build-arg <KEY=VALUE>、--no-cache のときは --no-cache、続けてその系統のビルドのフラグ（Windows コンテナ用は --isolation <分離方式>、Linux コンテナ用は無し）、
+      末尾に一時ディレクトリのパスを並べた引数を、標準入出力をつなぐ形（REQ-0001-10 の (2)。エンジンの標準出力は標準エラーへ流す）で出す。--pull は付けない。
+      (5) 失敗したら、エラー「イメージのビルドに失敗しました: <REQ-0001-10 の (2) の文>」で終わる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。--pull は、FROM localhost/koya/... の親までレジストリから取ろうとして失敗するため使わない
+    touches:
+      context: engine
+      elements: [POL-0309]
+      flows: [FLOW-0011]
+  - id: REQ-0003-10
+    ears: >-
+      プロファイルのイメージをビルドするとき、システムは、その系統のビルドの引数（KEY=VALUE）のうち、Dockerfile が宣言しているものだけを、元の順でビルドに渡さなければならない。
+      宣言は、Dockerfile 全体に正規表現 (?im)^\s*ARG\s+([A-Za-z_][A-Za-z0-9_]*) を当てて探し、引数の = より左が 1 つ目のかっこの部分と同じものを宣言されたものとする。
+      --no-cache のとき、システムは、ビルドを始めるのに先立って、Dockerfile の外部のイメージを出てきた順に 1 つずつ、標準エラーに「koya: イメージ <イメージ> を取り直します」と改行を出し、
+      エンジンに pull <イメージ> を標準入出力をつなぐ形で出さなければならない。失敗したら、エラー「イメージの取得に失敗しました: <REQ-0001-10 の (2) の文>」で終わり、ビルドはしない。
+      外部のイメージは次の (1)〜(5) で探す。
+      (1) 論理行：改行の CRLF を LF にする。ファイル全体に正規表現 (?m)\A(?:#.*\n)*?#\s*escape\s*=\s*([\\`]) を当て、当たれば継続の文字を 1 つ目のかっこの文字、当たらなければ \ にする。
+      行ごとに末尾の空白とタブを取り、前の空白を除いて # で始まる行は、継続の途中でも飛ばす。継続の文字で終わる行は、その文字を取って空白 1 つを足し、次の行につなぐ。最後の行が継続の途中で終わったら、そこまでを 1 行にする。
+      (2) 論理行を空白で語に分け、語が無い行と最初の語が # で始まる行は飛ばす。最初の語を大文字にして見る。
+      ARG の行：まだ FROM の行が出ていなければ、2 つ目の語に = があるとき、= より左を変数の名前、右から両端の " と ' を、対にならなくても、いくつでも取ったもの（Go の strings.Trim(値, "\"'")）を値として覚える。
+      FROM の行：最初の FROM の行で、ビルドに渡す引数（上の宣言されたもの）の KEY=VALUE で変数を上書きする。FROM に続く -- で始まる語を飛ばした最初の語をイメージとし、その次の語が AS（大文字・小文字を区別しない）でさらに次の語があれば、それを小文字にしてステージ名として覚える。
+      COPY の行：COPY に続く語を順に見て、-- で始まらない語が出たらやめ、--from=<値> の語の値をイメージとする。ARG・FROM・COPY 以外の命令（ADD を含む）の行は見ない。
+      (3) イメージの中の ${変数の名前} と $変数の名前 を、覚えた変数を名前の長い順（同じ長さなら名前の文字列の順）に 1 つずつ値に置き換える（変数ごとに ${変数の名前}、$変数の名前 の順に、部分文字列をそのまま置き換える。V だけを覚えていても、$VERSION の $V が置き換わる）。
+      (4) 次のものは加えない：空、置き換えた結果がまだ $ を含むもの、小文字にして覚えたステージ名と同じもの、小文字にして scratch のもの、小文字にして localhost/koya/ か koya/ で始まるもの、Go の strconv.Atoi で整数として読めるもの（ステージの番号。+1・-1 も読める）、すでに加えたもの。
+      (5) ステージ名は、そのステージ名を覚えた FROM の行より下の行のイメージから除く
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。変数を置き換える順は、旧版では Go の map の順で実行ごとに変わったが、新版では名前の長い順（同じ長さなら名前の文字列の順）に決める（人が決めた。旧版で起こりうる結果の 1 つ）。宣言していない引数を渡すと、docker build が「使われなかった」と警告するため、渡すのは宣言したものだけにする。ハッシュにはすべて入れる（REQ-0003-06）
+    touches:
+      context: profile
+      elements: [POL-0102]
+  - id: REQ-0003-11
+    ears: >-
+      サブコマンドが profiles のとき、システムは、引数をオプション --win・--linux（どちらも真偽）として REQ-0001-07 の規則で読み（使い方の文は「使い方: koya profiles [--linux | --win]」と改行）、
+      REQ-0001-11 の検査をし、位置引数が 1 つでもあれば、使い方の文そのものをエラーの文にして終わらなければならない。
+      そのうえで、--win なら、ベースイメージのタグと分離方式を決め（決め方とエラーは FEAT-0011）、決まらなければそのエラーで終わり（一覧は出さない）、
+      決まれば Windows コンテナ用の系統（REQ-0003-14）を使い、Windows コンテナ用のデーモンにつなぐ（入れも起動もしない。engine の INV-0313。デーモンのエラーでは終わらない）。
+      --win でなければ、Linux コンテナ用の系統を使い、エンジンを探す（REQ-0001-12。見つからないエラーでは終わらない）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。エンジンが無くてもプロファイルの一覧は見られるようにするため。対象（--win・--linux）の選び方は environment の POL-0012 と同じ（入口の共通の規則。FEAT-0001 の REQ-0001-11）
+    touches:
+      context: profile
+      elements: [POL-0107]
+  - id: REQ-0003-12
+    ears: >-
+      koya profiles で一覧を出すとき、システムは、標準出力に、見出しの行 NAME・SOURCE・BASE・IMAGE と、プロファイルの一覧（REQ-0003-03）の順にプロファイルごとの行を、すべての行をそろえ終えてから出さなければならない。
+      各行の列は次のとおり。
+      NAME はプロファイルの名前。SOURCE は、同梱なら builtin、利用者のものなら user で、同梱を上書きしていれば続けて（同梱を上書き）を付ける。BASE は親のプロファイルの名前、無ければ -。
+      IMAGE は、エンジン（--win では Windows コンテナ用のエンジン。デーモンは入れも起動もしない）につなげなければ -。つなげれば、目印 koya.hash（REQ-0003-07）が空なら 未ビルド、内容のハッシュ（REQ-0003-06）と同じなら ビルド済み、違えば 要再ビルド。
+      ハッシュを求められないとき（親や祖先をたどって循環する・親や祖先の名前が規則に合わない・親や祖先のプロファイルが見つからない・そのファイルを読めない）は、行をエラーにせず、ハッシュを空として比べる（目印が空でなければ 要再ビルド）。
+      プロファイルを読み込めないときは、その行を「<名前>」「(エラー: <エラーの文>)」、空のセル、空のセルの 4 つのセルにし、次のプロファイルへ進む。
+      列は Go の text/tabwriter（最小幅 0、タブ幅 0、詰め物 2、空白で埋める、フラグなし）でそろえる。つまり、最後の列を除く各列を、その列の最も長いセルの文字数（Unicode の文字の数。全角の文字も 1 と数える）に 2 を足した幅まで、空白で埋める。
+      読み込めない行の 3 つ目のセルも BASE の列の幅まで空白で埋めるので、行の末尾に空白が残る。
+      一覧を出し終えたら、標準エラーに、空行と「ユーザー定義プロファイルの置き場所: <その系統の利用者の置き場所の 1 つ目>/<名前>/Dockerfile」と改行を出し、終了コード 0 で終わらなければならない。
+      置き場所が無い（REQ-0003-02 の設定ディレクトリが無い）ときは、<その系統の利用者の置き場所の 1 つ目> を空にする。/<名前>/Dockerfile の / は、どの OS でも / のまま
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: profile
+      elements: [POL-0107]
+  - id: REQ-0003-13
+    ears: >-
+      サブコマンドが build のとき、システムは、引数をオプション --no-cache・--win・--linux（どれも真偽）と位置引数（プロファイルの名前。いくつでも）として REQ-0001-07 の規則で読み、
+      REQ-0001-11 の検査をしなければならない。使い方の文は次の 3 行とする（各行の末尾に改行）。
+      「使い方: koya build [--linux | --win] [--no-cache] [プロファイル...]」
+      「  --no-cache  キャッシュを使わずにビルドし直す。FROM・COPY --from= の外部のイメージも取り直し、」
+      「              親プロファイル（FROM koya/<名前>）も含めてすべて作り直す」。
+      そのうえで、--win なら Windows コンテナ用のデーモンを使える状態にし（FEAT-0011。失敗したらそのエラーで終わる）、Windows コンテナ用の系統（REQ-0003-14）を使う。
+      --win でなければ、エンジンを探し（REQ-0001-12。見つからなければそのエラーで終わる）、Linux コンテナ用の系統を使う。
+      位置引数が無ければ、プロファイルの一覧（REQ-0003-03）の全部を、その順にビルドする名前とする。
+      ビルドする名前を順に、この実行でビルドし終えた名前は飛ばし、REQ-0003-08 の手順で強制して用意する。最初のエラーで、そのエラーで終わる。
+      親として用意しただけの名前は「この実行でビルドし終えた名前」に入れないので、あとでビルドする名前として出てくれば、--no-cache でなければ改めて強制してビルドする（--no-cache なら REQ-0003-08 の (3) で飛ばす）。
+      すべて済んだら、何も出さずに終了コード 0 で終わる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。対象（--win・--linux）の選び方は environment の POL-0012 と同じ（入口の共通の規則。FEAT-0001 の REQ-0001-11）
+    touches:
+      context: profile
+      elements: [POL-0103]
+  - id: REQ-0003-14
+    ears: >-
+      --win のとき（koya run --win・koya build --win・koya profiles --win・koya image prune --win）、システムは、Windows コンテナ用の系統として、次のものを使わなければならない。
+      同梱は Windows コンテナ用の同梱のプロファイル（REQ-0003-21）、利用者の置き場所は <設定ディレクトリ>/profiles-win（REQ-0003-02）。
+      ビルドの引数は BASE_TAG=<タグ> の 1 つ、ビルドのフラグは --isolation <分離方式>（タグと分離方式は、ホストの Windows のビルド番号と環境変数から FEAT-0011 で決めたもの）。
+      このため、BASE_TAG は、すべての Windows コンテナ用のプロファイルの内容のハッシュに入り（REQ-0003-06）、ARG BASE_TAG を宣言したプロファイル（同梱では base だけ）にだけ --build-arg BASE_TAG=<タグ> で渡り（REQ-0003-10）、
+      --isolation <分離方式> は、すべての Windows コンテナ用のプロファイルのビルドに渡る（REQ-0003-09）。
+      Linux コンテナ用の系統では、ビルドの引数とビルドのフラグは無い
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ホストのビルドが変わってタグが変わったら、すべての Windows コンテナ用のイメージをビルドし直すため
+    touches:
+      context: profile
+      elements: [INV-0112]
+  - id: REQ-0003-15
+    ears: >-
+      サブコマンドが image ls（image list）のとき、システムは、位置引数か -f か -a があれば、koya image の使い方の文（AC-0001-10）そのものをエラーの文にして終わらなければならない（エンジンは探さない）。
+      そうでなければ、エンジン（--win では Windows コンテナ用のエンジン。デーモンは入れも起動もしない）につなぎ（失敗したらそのエラーで終わる）、
+      images --format "{{.Repository}}:{{.Tag}}<タブ>{{.ID}}<タブ>{{.Size}}<タブ>{{.CreatedSince}}"（<タブ> はタブの文字そのもの）を出力を受け取る形で出す。
+      Linux コンテナでは続けて --filter label=koya.managed=true を付け、Windows コンテナ用のデーモンでは付けない（engine の POL-0309）。失敗したら、そのエラーの文で終わる。
+      出力の各行の前後の空白を strings.TrimSpace で取り、空の行を除いた行が 1 つも無ければ、標準エラーに「koya のイメージはありません」と改行を出して終了コード 0 で終わる。
+      あれば、標準出力に、見出しのセル IMAGE・ID・SIZE・CREATED の行と、エンジンが出した行（タブで分けたセル）を出した順に、REQ-0003-12 と同じ text/tabwriter の規則でそろえて出し、終了コード 0 で終わる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows コンテナ用のデーモンは koya 専用なので、ベースイメージも含めて容量を確かめられるよう全部を出す
+    touches:
+      context: profile
+      elements: [POL-0106]
+      flows: [FLOW-0011]
+  - id: REQ-0003-16
+    ears: >-
+      サブコマンドが image rm のとき、システムは、-a と位置引数が「両方ある」か「両方無い」なら、エンジンを探さずに、
+      エラー「消すプロファイルを指定するか、-a を付けてください」、空行、koya image の使い方の文（AC-0001-10）を、この順でつないだ文で終わらなければならない。
+      そうでなければ、エンジン（--win では Windows コンテナ用のエンジン。デーモンは入れも起動もしない）につなぎ（失敗したらそのエラーで終わる）、消すプロファイルを次のとおり決めなければならない。
+      -a のとき：images --format {{.Repository}} --filter label=koya.managed=true（--win でも絞る。engine の POL-0309）を出力を受け取る形で出し（失敗したらそのエラーの文で終わる）、
+      各行の前後の空白を strings.TrimSpace で取って空の行を除き、先頭の localhost/ を 1 つ取ったうえで koya/ で始まるものの残りのうち、REQ-0003-01 の名前の規則に合うものを、重複を除いて文字列の順に並べる。
+      1 つも無ければ、標準エラーに「koya のイメージはありません」と改行を出して終了コード 0 で終わる。
+      位置引数のとき：書いた順に 1 つずつ、名前が規則に合わなければエラー「プロファイル名 "<名前>" は使えません」（strconv.Quote の規則で囲む）で終わり、
+      合えば image inspect <イメージの名前> を終わったかだけを見る形で出し、失敗したらエラー「<名前> のイメージはありません」で終わる（どちらも、まだ何も消していない）。同じ名前を 2 回書いても重複を除かない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: profile
+      elements: [POL-0104]
+      flows: [FLOW-0011]
+  - id: REQ-0003-17
+    ears: >-
+      koya image rm で消すプロファイルが決まったら、システムは、消すプロファイルの順に、それぞれ ps -a -q --filter label=koya.managed=true --filter label=koya.profile=<名前> でコンテナの ID を集め、
+      ID があれば container inspect（読み方は engine の POL-0310・POL-0317）で読み、作業ディレクトリ、プロファイルの順に並べたもの（作業ディレクトリもプロファイルも同じコンテナどうしの並びは、engine の POL-0310 のとおり決めない）を、つないでいかなければならない（全ディレクトリ・状態を問わず・使い捨てを含む。同じ名前を 2 回書けば 2 回集める）。
+      どちらかのコマンドが失敗したら、そのエラーの文で終わる。
+      集めたコンテナが 1 つでもあり -f が無ければ、何も消さずに、
+      エラー「このイメージのコンテナがあります: <コンテナごとの「<プロファイル>（<作業ディレクトリ>）」を「, 」でつないだもの>」、改行、「koya rm で消すか、-f を付けてコンテナごと消してください」をつないだ文で終わらなければならない。
+      -f があれば、集めた順に 1 つずつ、koya rm と同じくコンテナを消し（rm -f <名前>、続けて共有フォルダーのボリュームの削除。FEAT-0007・FEAT-0010。起動中でも消す）、
+      消すたびに標準エラーに「コンテナを削除しました: <プロファイル> (<作業ディレクトリ>)」（作業ディレクトリを半角の空白 1 つと半角の丸かっこ「 (」「)」で囲む）と改行を出さなければならない。失敗したら、そのエラーの文で終わる（rmi は出さない）。
+      同じ名前を 2 回書いたときは、同じコンテナを 2 回集めるので、-f が無ければエラーの一覧に同じコンテナが 2 回出る。-f なら、消し終えたコンテナにもう一度 rm -f <名前> を出し、それが失敗すれば（失敗するかはエンジンによる）、そのエラーの文で終わり、rmi は出さない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。イメージを使うコンテナがあると、イメージを消せないため
+    touches:
+      context: environment
+      elements: [POL-0010]
+  - id: REQ-0003-18
+    ears: >-
+      koya image rm でコンテナを確かめ終えたら（REQ-0003-17）、システムは、消すプロファイルの順に 1 つずつ、rmi <イメージの名前>（-f は付けない）を終わったかだけを見る形で出し、
+      成功するたびに標準エラーに「イメージを削除しました: <名前>」と改行を出さなければならない。
+      1 回り終えて、失敗したものが残り、その回で 1 つでも消せていれば、失敗したものだけを元の順で、もう 1 回り同じように消す。その回で 1 つも消せなければやめる。
+      最後の回で失敗したものがあれば、それらのエラーの文（REQ-0001-10 の (1)）を改行でつないだ文をエラーにして終わり、無ければ終了コード 0 で終わらなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。親のイメージ（FROM localhost/koya/...）は子が残っていると消せないため、消せたものがある限りやり直す
+    touches:
+      context: profile
+      elements: [POL-0104]
+  - id: REQ-0003-19
+    ears: >-
+      サブコマンドが image prune のとき、システムは、位置引数か -f か -a があれば、koya image の使い方の文（AC-0001-10）そのものをエラーの文にして終わらなければならない（エンジンは探さない）。
+      そうでなければ、エンジン（--win では Windows コンテナ用のエンジン。デーモンは入れも起動もしない）につなぎ（失敗したらそのエラーで終わる）、次の (1)〜(4) の順に行わなければならない。
+      (1) image prune -f を標準入出力をつなぐ形で出す。Linux コンテナでは続けて --filter label=koya.managed=true を付け、Windows コンテナ用のデーモンでは付けない（engine の POL-0309）。失敗したら、そのエラーの文（REQ-0001-10 の (2)）で終わる。Linux コンテナでは、ここで終了コード 0 で終わる。
+      (2) --win では、ベースイメージのタグと分離方式を決め（FEAT-0011。失敗したらそのエラーで終わる）、Windows コンテナ用の系統（REQ-0003-14）で base プロファイルを読み込み（REQ-0003-02 の優先で。失敗したらそのエラーで終わる）、
+      その Dockerfile の物理行を上から見て、空白で区切った語が 2 つ以上あり 1 つ目の語が FROM（大文字・小文字を区別しない）の最初の行の、2 つ目からの語のうち -- で始まらない最初の語（無ければ空）を取り、
+      その中の ${KEY} と $KEY を、ビルドの引数 BASE_TAG=<タグ> の値に置き換えたものを「残すイメージ」とする（論理行・ARG の既定は使わない）。行は Go の bufio.Scanner で読むので、長すぎる行（REQ-0003-05 と同じ）があるとそこで黙って読むのをやめ、それより上に当たる行が無ければ残すイメージは空になる（(3) で mcr.microsoft.com/windows/ のものはどれも消す対象になる）。
+      (3) images --format {{.Repository}}:{{.Tag}}（絞らない。engine の POL-0309）を出力を受け取る形で出し（失敗したらそのエラーの文で終わる）、各行の前後の空白を strings.TrimSpace で取って空の行を除いたもののうち、
+      mcr.microsoft.com/windows/ で始まり、:<none> で終わらず、残すイメージと違うものを、文字列の順に並べる。
+      (4) (3) の 1 つずつに rmi <それ> を終わったかだけを見る形で出し、成功したら標準エラーに「ベースイメージを削除しました: <それ>」、
+      失敗したら（理由を問わず）標準エラーに「残しました: <それ>（使っているイメージがあります。koya build --win でビルドし直すと消せます）」と改行を出して、次へ進む。すべて終えたら終了コード 0 で終わる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Linux のエンジンはほかの用途と共用なので koya のものに限り、Windows コンテナ用のデーモンは koya 専用なので、ホストのビルドが変わって使わなくなったベースイメージも消す
+    touches:
+      context: profile
+      elements: [POL-0105]
+      flows: [FLOW-0011]
+  - id: REQ-0003-20
+    ears: >-
+      システムは、同梱の Linux コンテナ用のプロファイルとして、次の 5 つを koya の実行ファイルに埋め込まなければならない（リポジトリの profiles/linux/<名前>/ を、. で始まるファイルも含めてフォルダーの全部。中身は旧版の profiles-linux/<名前>/ と 1 文字も変えない。ADR-0003）。
+      各ファイルの中身は、旧版（コミット abf29d8）の profiles-linux/<名前>/ の下の、同じ相対パスのファイルとバイト単位で同じにする。Dockerfile の継続の文字は \。
+      base：ファイルは Dockerfile・bashrc・tmux.conf。外部のイメージは registry.fedoraproject.org/fedora:latest。親は無い。Fedora の最新版に、dnf で共通の道具（tmux と bash を含む。一覧は Dockerfile のとおり）を入れ、
+      bashrc を /etc/koya/bashrc、tmux.conf を /etc/koya/tmux.conf に置く。bashrc は対話シェルの設定で、プロンプトに環境変数 KOYA_PROFILE（無ければ ?）を出す。tmux.conf はセッションの tmux の設定で、新しい窓の既定のコマンドを bash --rcfile /etc/koya/bashrc -i にする。
+      python：ファイルは Dockerfile。親は base。外部のイメージは ghcr.io/astral-sh/uv:latest（COPY --from=）。Python 3・pip・C と C++ のコンパイラと、uv・uvx を入れる。
+      node：ファイルは Dockerfile。親は base（2 つ目の FROM）。外部のイメージは docker.io/library/node:lts-slim（ステージ名 node）。Node.js の LTS・npm・npx・corepack を入れ、グローバルの入れ先を誰でも書ける /usr/local/share/npm-global にする。
+      go：ファイルは Dockerfile。親は base（2 つ目の FROM）。外部のイメージは docker.io/library/golang:latest（ステージ名 golang）。Go を /usr/local/go に入れ、GOPATH を誰でも書ける /go にする。
+      claude：ファイルは Dockerfile。親は node。外部のイメージは無い。npm で @anthropic-ai/claude-code と、ripgrep を入れ、Claude Code の自動更新を止め、環境変数 IS_SANDBOX=1 で、root で動くとき（rootless の docker CLI を経るとき）でも権限の確認を飛ばすオプション（--dangerously-skip-permissions）を使えるようにする。目印 LABEL koya.home="true" koya.session="true" を持つ。
+      claude 以外は、目印 koya.home・koya.session を持たない。どれも、一般ユーザーを作らず、イメージの $HOME の下に何も置かない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。バイト単位で同じにするのは、内容のハッシュ（REQ-0003-06）を変えず、koya を新しくしたときに今あるイメージをビルドし直さないため。
+      $HOME の下は永続ホームのマウントで隠れ、コンテナの中のユーザーは koya が作成時に登録するため（profile の INV-0108）
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。権限の確認を飛ばす起動は、その隔離環境の中で AI に作業を任せるためのもの
+    touches:
+      context: profile
+      elements: [INV-0102, INV-0105, INV-0107, INV-0108, INV-0113]
+  - id: REQ-0003-21
+    ears: >-
+      システムは、同梱の Windows コンテナ用のプロファイルとして、次の 5 つを koya の実行ファイルに埋め込まなければならない（リポジトリの profiles/win/<名前>/ を、. で始まるファイルも含めてフォルダーの全部。中身は旧版の profiles-win/<名前>/ と 1 文字も変えない。ADR-0003）。
+      各ファイルの中身は、旧版（コミット abf29d8）の profiles-win/<名前>/ の下の、同じ相対パスのファイルとバイト単位で同じにする。どの Dockerfile も 1 行目が # escape=` で、継続の文字はバッククォート。
+      base：ファイルは Dockerfile・fetch.ps1・add-path.ps1・profile.ps1・tmux.conf。最初の FROM より上に ARG BASE_TAG=ltsc2022 を宣言し、FROM mcr.microsoft.com/windows/server:${BASE_TAG}（外部のイメージ。BASE_TAG は REQ-0003-14 で渡す値）。親は無い。
+      4 つのファイル（fetch.ps1・add-path.ps1・profile.ps1・tmux.conf）を C:\ProgramData\koya\ に置き、PowerShell 7（pwsh.exe）・Git for Windows（PortableGit。bash を含む）・psmux（psmux.exe）を fetch.ps1 でハッシュを照合して取ってきて入れ、PATH に足す。
+      profile.ps1 を Windows PowerShell と PowerShell 7 の全ユーザー用のプロファイルにし、プロンプトに環境変数 KOYA_PROFILE（無ければ win）を出す。tmux.conf はセッションの psmux の設定。
+      fetch.ps1 は「fetch.ps1 <URL> <ハッシュ> <保存先>」で、URL のファイルを保存先に取ってきて、ハッシュ（16 進。128 文字なら SHA-512、それ以外は SHA-256。大文字・小文字は区別しない）と照合し、合わなければ保存先を消してエラーにする。
+      add-path.ps1 は「add-path.ps1 <フォルダー>...」で、マシンの環境変数 PATH（レジストリ）の先頭に、渡したフォルダーを（すでにあるものは元の位置から外して）足す。子のプロファイル（同梱と利用者のもの）は、この 2 つで取得の照合と PATH の追加をする。
+      node：ファイルは Dockerfile。親は base。外部のイメージは無い。Node.js と npm を入れ、グローバルの入れ先を C:\npm-global にする。
+      python：ファイルは Dockerfile。親は base。外部のイメージは無い。Python 3.14 と uv を入れる。
+      dotnet：ファイルは Dockerfile。親は base。外部のイメージは無い。.NET SDK 10 を入れる。
+      claude：ファイルは Dockerfile。親は node。外部のイメージは無い。npm で @anthropic-ai/claude-code を入れ、Claude Code の自動更新を止め、環境変数 IS_SANDBOX=1 で、管理者（ContainerAdministrator）でも権限の確認を飛ばすオプション（--dangerously-skip-permissions）を使えるようにする。目印 LABEL koya.home="true" koya.session="true" を持つ。
+      claude 以外は、目印 koya.home・koya.session を持たない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001・ADR-0003）。Windows コンテナでは Dockerfile の ENV PATH が PATH を丸ごと置き換えるため、PATH はレジストリのほうに書く。バイト単位で同じにする理由は REQ-0003-20 と同じ
+      人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。権限の確認を飛ばす起動は、その隔離環境の中で AI に作業を任せるためのもの
+    touches:
+      context: profile
+      elements: [INV-0102, INV-0105, INV-0107, INV-0113, INV-0114]
+acceptance:
+  - id: AC-0003-01
+    requirement: REQ-0003-01
+    given: >-
+      PATH に、渡された引数を記録して成功する偽の podman がある。環境変数 XDG_CONFIG_HOME は空のディレクトリ <cfg> である
+    when: >-
+      koya build Base を実行する。また、koya build 'a b' を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: プロファイル名 "Base" は使えません（英小文字・数字・_ . - のみ）」と出て、終了コードは 1 である。
+      2 つ目は「koya: プロファイル名 "a b" は使えません（英小文字・数字・_ . - のみ）」と出て、終了コードは 1 である。
+      どちらも偽の podman に build も image inspect も出さない
+  - id: AC-0003-02
+    requirement: REQ-0003-02
+    given: >-
+      PATH に、渡された引数を記録して成功する偽の podman がある（image inspect は終了コード 1 で終わる）。環境変数 XDG_CONFIG_HOME は <cfg> で、
+      <cfg>/koya/profiles-linux/base/Dockerfile の中身は「FROM scratch」と改行、<cfg>/koya/profiles/base/Dockerfile の中身は「FROM busybox」と改行、<cfg>/koya/profiles/old/Dockerfile の中身は「FROM scratch」と改行である
+    when: >-
+      koya build base を実行する。また、koya build old を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: イメージ localhost/koya/base:latest をビルドします（user）」と出て、build に渡す一時ディレクトリの Dockerfile の中身は「FROM scratch」と改行である（profiles-linux のものを、旧名の profiles のものと同梱のものより優先する）。
+      2 つ目は、標準エラーに「koya: イメージ localhost/koya/old:latest をビルドします（user）」と出る（旧名の置き場所からも読む）
+  - id: AC-0003-03
+    requirement: REQ-0003-02
+    given: >-
+      PATH に偽の podman がある。環境変数 XDG_CONFIG_HOME は、プロファイルを何も置いていないディレクトリ <cfg> である
+    when: >-
+      koya build nosuch を実行する
+    then: >-
+      標準エラーに「koya: プロファイル "nosuch" がありません（使えるもの: base, claude, go, node, python）」と出て、終了コードは 1 である
+  - id: AC-0003-04
+    requirement: REQ-0003-02
+    given: >-
+      Windows の koya で、環境変数 XDG_CONFIG_HOME は空、環境変数 APPDATA は C:\Users\u\AppData\Roaming である
+    when: >-
+      Windows コンテナ用の系統と Linux コンテナ用の系統の、利用者の置き場所を求める（置き場所を求める処理の単体の検査）
+    then: >-
+      Windows コンテナ用は C:\Users\u\AppData\Roaming\koya\profiles-win の 1 つ、
+      Linux コンテナ用は C:\Users\u\AppData\Roaming\koya\profiles-linux、C:\Users\u\AppData\Roaming\koya\profiles の順の 2 つである
+  - id: AC-0003-05
+    requirement: REQ-0003-03
+    given: >-
+      環境変数 XDG_CONFIG_HOME は <cfg> である。<cfg>/koya/profiles-linux の下に、Dockerfile のあるフォルダー zz と Up、Dockerfile の無いフォルダー empty、
+      <cfg> の外にある、Dockerfile のあるフォルダー <real> を指すシンボリックリンク ln がある。<cfg>/koya/profiles の下に Dockerfile のあるフォルダー old と base がある
+    when: >-
+      Linux コンテナ用の系統のプロファイルの一覧を求める（一覧を求める処理の単体の検査）
+    then: >-
+      一覧は base, claude, go, node, old, python, zz の順である（Up は名前の規則に合わず、empty は Dockerfile が無く、ln はフォルダーとして数えないので入らない。base は重複を除く）
+  - id: AC-0003-06
+    requirement: REQ-0003-04
+    given: >-
+      umask は 022 である。PATH に、build の最後の引数のディレクトリの中のファイル・フォルダーの相対パスと権限を記録して成功する偽の podman がある（image inspect は終了コード 1 で終わる）。
+      環境変数 XDG_CONFIG_HOME は <cfg> で、<cfg>/koya/profiles-linux/p/ に、Dockerfile（中身は「FROM scratch」と改行）、.dockerignore、権限 0755 の sub/run.sh、sub/.keep、<cfg> の外のファイルを指すシンボリックリンク link がある
+    when: >-
+      koya build p を実行する
+    then: >-
+      偽の podman が記録した一時ディレクトリの中身は、ファイル Dockerfile・dockerignore・sub/run.sh・sub/.keep（どれも権限 0644）とフォルダー sub（権限 0755）だけで、.dockerignore・link は無い。
+      build の最後の引数のディレクトリは、名前が koya-build- で始まり、koya が終わったときには残っていない
+  - id: AC-0003-07
+    requirement: REQ-0003-05
+    given: >-
+      どの環境でもよい
+    when: >-
+      親を求める処理に、次の Dockerfile をそれぞれ渡す（親を求める処理の単体の検査）。
+      (a)「FROM koya/base」。(b)「  from --platform=linux/amd64 localhost/koya/node:latest AS x」。(c)「FROM koya/base:v1」。(d)「FROM Koya/Base」。
+      (e)「FROM docker.io/library/golang:latest AS golang」の行に続けて「FROM localhost/koya/base」の行。(f)「FROM \」の行に続けて「  koya/base」の行。(g)「# FROM koya/base」。(h)「FROM koya/base」と CRLF
+    then: >-
+      (a) は base、(b) は node、(c) は無し、(d) は Base、(e) は base、(f) は無し、(g) は無し、(h) は base である
+  - id: AC-0003-08
+    requirement: REQ-0003-05
+    given: >-
+      PATH に、渡された引数を記録して成功する偽の podman がある。環境変数 XDG_CONFIG_HOME は <cfg> で、
+      <cfg>/koya/profiles-linux/c1/Dockerfile の中身は「FROM koya/c2」と改行、<cfg>/koya/profiles-linux/c2/Dockerfile の中身は「FROM koya/c1」と改行、
+      <cfg>/koya/profiles-linux/d/Dockerfile の中身は「FROM Koya/Base」と改行である
+    when: >-
+      koya build c1 を実行する。また、koya build d を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: プロファイル "c1" の FROM koya/... が循環しています」と出て、終了コードは 1 である。
+      2 つ目は「koya: プロファイル名 "Base" は使えません（英小文字・数字・_ . - のみ）」と出て、終了コードは 1 である。
+      どちらも偽の podman に build を出さない
+  - id: AC-0003-09
+    requirement: REQ-0003-06
+    given: >-
+      PATH に、渡された引数を記録して成功する偽の podman がある（image inspect は終了コード 1 で終わる）。環境変数 XDG_CONFIG_HOME は <cfg> で、
+      <cfg>/koya/profiles-linux/a/Dockerfile の中身は「FROM scratch」と改行（13 バイト）、<cfg>/koya/profiles-linux/b/Dockerfile の中身は「FROM koya/a」と改行（12 バイト）である
+    when: >-
+      koya build b を実行する。続けて、<cfg>/koya/profiles-linux/a/.dockerignore に「x」と改行を書いてから、koya build a を実行する
+    then: >-
+      1 つ目では、a の build に --label koya.hash=eb15c63a9a2c9ad0、b の build に --label koya.hash=d1e7f3deaa7bd67e が渡る。
+      2 つ目では、a の build に --label koya.hash=5f7c379b6402a7f7 が渡る（.dockerignore は名前 dockerignore としてハッシュに入る）
+  - id: AC-0003-10
+    requirement: REQ-0003-06
+    given: >-
+      ビルドの引数が BASE_TAG=ltsc2022 の 1 つの系統に、Dockerfile の中身が「FROM scratch」と改行だけの利用者のプロファイル a がある
+    when: >-
+      a の内容のハッシュを求める（ハッシュを求める処理の単体の検査）
+    then: >-
+      ハッシュは 37e17f1ea1b5f829 である（ビルドの引数が無いときの eb15c63a9a2c9ad0 と違う。Dockerfile が BASE_TAG を宣言していなくても入る）
+  - id: AC-0003-11
+    requirement: REQ-0003-07
+    given: >-
+      PATH に偽の podman があり、image inspect --format {{index .Config.Labels "koya.hash"}} localhost/koya/a:latest には「  abc  」と改行、
+      localhost/koya/b:latest には「<no value>」と改行を返し、localhost/koya/c:latest では終了コード 1 で終わる
+    when: >-
+      a・b・c の目印 koya.hash を読む（目印を読む処理の単体の検査）
+    then: >-
+      a は abc、b は空、c は空である
+  - id: AC-0003-12
+    requirement: REQ-0003-08
+    given: >-
+      PATH に、渡された引数を記録する偽の podman があり、build で受け取った --label koya.hash=<値> を -t のイメージごとに覚え、
+      image inspect --format {{index .Config.Labels "koya.hash"}} <イメージ> には覚えた値と改行を返す（覚えていなければ終了コード 1 で終わる）。
+      はじめに localhost/koya/a:latest の値として eb15c63a9a2c9ad0 を覚えている。
+      環境変数 XDG_CONFIG_HOME は <cfg> で、AC-0003-09 と同じ a・b がある（.dockerignore は無い）
+    when: >-
+      イメージを用意する手順を、b について強制なしで呼ぶ（koya run が使う形。手順の単体の検査）。続けて同じ手順を b についてもう一度強制なしで呼ぶ
+    then: >-
+      1 回目では、偽の podman に出るのは、a の image inspect（eb15c63a9a2c9ad0 が返るので a はビルドしない）、b の image inspect、
+      b の build（-t localhost/koya/b:latest、--label koya.hash=d1e7f3deaa7bd67e）の順である。
+      2 回目では、a と b の image inspect だけが出て、build は出ない
+  - id: AC-0003-13
+    requirement: REQ-0003-08
+    given: >-
+      AC-0003-12 と同じ偽の podman と a・b がある（はじめに localhost/koya/a:latest の値として eb15c63a9a2c9ad0 を、localhost/koya/b:latest の値として d1e7f3deaa7bd67e を覚えている）
+    when: >-
+      koya build b を実行する
+    then: >-
+      偽の podman に、a の image inspect が出て a は build されず、b は image inspect が出ずに build が出る（名前を挙げた b は強制でビルドし直す）。終了コードは 0 で、標準出力には何も出ない
+  - id: AC-0003-14
+    requirement: REQ-0003-09
+    given: >-
+      PATH に、渡された引数を記録して成功する偽の podman がある（image inspect は終了コード 1 で終わる）。環境変数 XDG_CONFIG_HOME は <cfg> で、AC-0003-09 と同じ a がある
+    when: >-
+      koya build a を実行する
+    then: |
+      標準エラーに「koya: イメージ localhost/koya/a:latest をビルドします（user）」が出て、偽の podman に次の引数の build が出る（<tmp> は koya-build- で始まる名前の一時ディレクトリ）。終了コードは 0 である。
+        build -t localhost/koya/a:latest --label koya.managed=true --label koya.profile=a --label koya.hash=eb15c63a9a2c9ad0 <tmp>
+  - id: AC-0003-15
+    requirement: REQ-0003-09
+    given: >-
+      PATH に偽の podman があり、build では終了コード 1 で終わり、ほかは成功する（image inspect は終了コード 1 で終わる）。環境変数 XDG_CONFIG_HOME は <cfg> で、AC-0003-09 と同じ a がある
+    when: >-
+      koya build a を実行する
+    then: >-
+      標準エラーに「koya: イメージのビルドに失敗しました: podman build に失敗しました: exit status 1」と出て、終了コードは 1 である。build に渡した一時ディレクトリは残っていない
+  - id: AC-0003-16
+    requirement: REQ-0003-10
+    given: >-
+      どの環境でもよい
+    when: >-
+      ビルドに渡す引数を求める処理に、ビルドの引数 BASE_TAG=ltsc2025、OTHER=1、lower=2 と、次の行を持つ Dockerfile を渡す（単体の検査）。
+      「  arg BASE_TAG=ltsc2022」の行、「ARG lower」の行、「FROM x」の行
+    then: >-
+      渡す引数は BASE_TAG=ltsc2025、lower=2 の順である（OTHER は宣言されていないので渡さない）
+  - id: AC-0003-17
+    requirement: REQ-0003-10
+    given: >-
+      どの環境でもよい
+    when: |
+      外部のイメージを求める処理に、ビルドの引数なしで、次の Dockerfile（各行の末尾は LF）を渡す（単体の検査）。
+        # escape=`
+        ARG V=3.20
+        FROM --platform=linux/amd64 docker.io/library/alpine:${V} AS build
+        FROM scratch
+        COPY --from=build /a /a
+        COPY --chown=0:0 --from=ghcr.io/astral-sh/uv:$V `
+        # comment
+          /uv /uv
+        COPY --from=0 /b /b
+        COPY --from=docker.io/library/alpine:3.20 /c /c
+        FROM koya/base
+        FROM ${UNKNOWN}/x
+        COPY /d --from=quay.io/x/y /d
+    then: >-
+      外部のイメージは docker.io/library/alpine:3.20、ghcr.io/astral-sh/uv:3.20 の順の 2 つである
+      （build はステージ名、scratch・0・koya/base は除き、2 回目の alpine は重複、${UNKNOWN}/x は $ が残り、quay.io/x/y は -- で始まらない語より右なので見ない）
+  - id: AC-0003-18
+    requirement: REQ-0003-10
+    given: >-
+      PATH に、渡された引数を記録して成功する偽の podman がある（image inspect は終了コード 1 で終わる）。環境変数 XDG_CONFIG_HOME は、プロファイルを何も置いていないディレクトリ <cfg> である
+    when: >-
+      koya build --no-cache python を実行する
+    then: |
+      偽の podman に出るコマンドは、エンジンを探すときの info に続けて、次の順である（<tmp1>・<tmp2> は一時ディレクトリ、<h1>・<h2> は 16 文字の 16 進）。image inspect は出ない。
+        pull registry.fedoraproject.org/fedora:latest
+        build -t localhost/koya/base:latest --label koya.managed=true --label koya.profile=base --label koya.hash=<h1> --no-cache <tmp1>
+        pull ghcr.io/astral-sh/uv:latest
+        build -t localhost/koya/python:latest --label koya.managed=true --label koya.profile=python --label koya.hash=<h2> --no-cache <tmp2>
+      標準エラーには、次の行がこの順に出る（あいだにエンジンの出力が入ってよい）。
+        koya: イメージ localhost/koya/base:latest をビルドします（builtin）
+        koya: イメージ registry.fedoraproject.org/fedora:latest を取り直します
+        koya: イメージ localhost/koya/python:latest をビルドします（builtin）
+        koya: イメージ ghcr.io/astral-sh/uv:latest を取り直します
+  - id: AC-0003-19
+    requirement: REQ-0003-10
+    given: >-
+      PATH に偽の podman があり、pull では終了コード 1 で終わり、ほかは成功する。環境変数 XDG_CONFIG_HOME は、プロファイルを何も置いていないディレクトリ <cfg> である
+    when: >-
+      koya build --no-cache base を実行する
+    then: >-
+      標準エラーに「koya: イメージ registry.fedoraproject.org/fedora:latest を取り直します」が出て、
+      続けて「koya: イメージの取得に失敗しました: podman pull に失敗しました: exit status 1」と出て、終了コードは 1 である。build は出ない
+  - id: AC-0003-20
+    requirement: REQ-0003-11
+    given: >-
+      PATH に偽の podman がある
+    when: >-
+      koya profiles extra を実行する。また、koya profiles -h を実行する。また、koya profiles --win --linux を実行する
+    then: |
+      1 つ目は、標準エラーに次の文が出て（「koya: 」に続く使い方の文の末尾の改行と、エラーの行の改行の 2 つが続く）、終了コードは 1 である。
+        koya: 使い方: koya profiles [--linux | --win]
+
+      2 つ目は、標準出力に「使い方: koya profiles [--linux | --win]」と改行が出て、終了コードは 0 である。
+      3 つ目は、標準エラーに「koya: --win と --linux は同時に指定できません」と出て、終了コードは 1 である
+  - id: AC-0003-21
+    requirement: REQ-0003-11
+    given: >-
+      Linux の koya である。PATH に podman・docker・nerdctl のどれも無い
+    when: >-
+      koya profiles --win を実行する。また、koya profiles を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: --win（Windows コンテナ）は Windows 版の koya でだけ使えます（WSL の中の koya からは使えません）」と出て、標準出力には何も出ず、終了コードは 1 である。
+      2 つ目は、エンジンが無くてもエラーにならず、標準出力の各行の IMAGE の列が - で、終了コードは 0 である
+  - id: AC-0003-22
+    requirement: REQ-0003-11
+    given: >-
+      ホストのビルド番号を 26100 に、サービス koya-docker の問い合わせを「登録されていない」に差し替える。環境変数 KOYA_WIN_BASE_TAG・KOYA_WIN_ISOLATION は空で、利用者の Windows コンテナ用のプロファイルは無い
+    when: >-
+      koya profiles --win の処理を呼ぶ（ビルド番号とサービスの状態を差し替えた単体の検査）
+    then: >-
+      エラーにならず、標準出力の各行の SOURCE が builtin で、IMAGE の列が - である。名前の列は base, claude, dotnet, node, python の順である。終了コードは 0 である
+  - id: AC-0003-23
+    requirement: REQ-0003-12
+    given: >-
+      Linux の koya である。環境変数 XDG_CONFIG_HOME は <cfg> で、<cfg>/koya/profiles-linux/base/Dockerfile の中身は「FROM scratch」と改行、<cfg>/koya/profiles/zz/Dockerfile の中身は「FROM koya/missing」と改行である。
+      PATH に偽の podman があり、image inspect --format {{index .Config.Labels "koya.hash"}} localhost/koya/base:latest には「eb15c63a9a2c9ad0」と改行、localhost/koya/zz:latest には「abc」と改行を返し、ほかのイメージの image inspect は終了コード 1 で終わる
+    when: >-
+      koya profiles を実行する
+    then: |
+      標準出力に次の文がそのまま出る（各行の末尾は改行。行の末尾に空白は無い）。
+        NAME    SOURCE        BASE     IMAGE
+        base    user（同梱を上書き）  -        ビルド済み
+        claude  builtin       node     未ビルド
+        go      builtin       base     未ビルド
+        node    builtin       base     未ビルド
+        python  builtin       base     未ビルド
+        zz      user          missing  要再ビルド
+      標準エラーには、空行に続けて「ユーザー定義プロファイルの置き場所: <cfg>/koya/profiles-linux/<名前>/Dockerfile」と改行が出る。終了コードは 0 である
+  - id: AC-0003-24
+    requirement: REQ-0003-12
+    given: >-
+      Linux の koya で、テストはルートでないユーザーで動く。環境変数 XDG_CONFIG_HOME は <cfg> で、<cfg>/koya/profiles-linux/bad/ に Dockerfile と、読めない（権限 0000 の）ファイル secret がある。
+      PATH に podman・docker・nerdctl のどれも無い
+    when: >-
+      koya profiles を実行する
+    then: >-
+      標準出力の bad の行は、正規表現「^bad {5}\(エラー: open secret: permission denied\) {2} {6}$」に合う
+      （NAME の列の幅は python の 6 に 2 を足した 8、3 つ目のセルは BASE の列の幅 4 に 2 を足した 6 文字の空白、最後のセルは空）。ほかの行は出て、終了コードは 0 である
+  - id: AC-0003-25
+    requirement: REQ-0003-12
+    given: >-
+      Linux の koya である。環境変数 XDG_CONFIG_HOME と HOME は空である。PATH に偽の podman がある
+    when: >-
+      koya profiles を実行する
+    then: >-
+      標準エラーの最後の行は「ユーザー定義プロファイルの置き場所: /<名前>/Dockerfile」である
+  - id: AC-0003-26
+    requirement: REQ-0003-13
+    given: >-
+      どの環境でもよい
+    when: >-
+      koya build -h を実行する
+    then: |
+      標準出力に次の文がそのまま出て（末尾は改行 1 つ）、終了コードは 0 である。
+        使い方: koya build [--linux | --win] [--no-cache] [プロファイル...]
+          --no-cache  キャッシュを使わずにビルドし直す。FROM・COPY --from= の外部のイメージも取り直し、
+                      親プロファイル（FROM koya/<名前>）も含めてすべて作り直す
+  - id: AC-0003-27
+    requirement: REQ-0003-13
+    given: >-
+      AC-0003-12 と同じ偽の podman（build の目印を覚えて image inspect に返す）があり、はじめは何も覚えていない。環境変数 XDG_CONFIG_HOME は、プロファイルを何も置いていないディレクトリ <cfg> である
+    when: >-
+      koya build を実行する
+    then: >-
+      偽の podman に出る build の -t は、localhost/koya/base:latest、localhost/koya/node:latest、localhost/koya/claude:latest、localhost/koya/go:latest、localhost/koya/node:latest、localhost/koya/python:latest の順である
+      （node は claude の親として用意したあと、ビルドする名前として改めて強制でビルドする）。終了コードは 0 で、標準出力には何も出ない
+  - id: AC-0003-28
+    requirement: REQ-0003-13
+    given: >-
+      AC-0003-27 と同じ偽の podman と <cfg> がある
+    when: >-
+      koya build --no-cache を実行する。また、別の実行で koya build go go を実行する
+    then: |
+      1 つ目は、偽の podman に出る pull と build が次の順で、どの build にも --no-cache が付き、image inspect は出ない（build は -t の値だけを書く）。
+        pull registry.fedoraproject.org/fedora:latest
+        build -t localhost/koya/base:latest
+        pull docker.io/library/node:lts-slim
+        build -t localhost/koya/node:latest
+        build -t localhost/koya/claude:latest
+        pull docker.io/library/golang:latest
+        build -t localhost/koya/go:latest
+        pull ghcr.io/astral-sh/uv:latest
+        build -t localhost/koya/python:latest
+      2 つ目は、go の build が 1 回だけ出る
+  - id: AC-0003-29
+    requirement: REQ-0003-13
+    given: >-
+      PATH に podman・docker・nerdctl のどれも無い。環境変数 KOYA_RUNTIME は空である
+    when: >-
+      koya build base を実行する。また、Linux の koya で koya build --win base を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: podman・docker・nerdctl のどれも見つかりません。どれかをインストールしてください」と出て、終了コードは 1 である。
+      2 つ目は「koya: --win（Windows コンテナ）は Windows 版の koya でだけ使えます（WSL の中の koya からは使えません）」と出て、終了コードは 1 である
+  - id: AC-0003-30
+    requirement: REQ-0003-14
+    given: >-
+      Windows コンテナ用の系統を、タグ ltsc2025、分離方式 process で作る（ビルドの引数 BASE_TAG=ltsc2025、ビルドのフラグ --isolation process）。
+      渡された引数を記録して成功する偽のエンジンがあり、image inspect は終了コード 1 で終わる
+    when: >-
+      イメージを用意する手順で、--no-cache にして、同梱の node を用意する（手順の単体の検査）
+    then: |
+      偽のエンジンに出るコマンドは次の順である（<tmp1>・<tmp2> は一時ディレクトリ、<h1>・<h2> は 16 文字の 16 進）。
+        pull mcr.microsoft.com/windows/server:ltsc2025
+        build -t localhost/koya/base:latest --label koya.managed=true --label koya.profile=base --label koya.hash=<h1> --build-arg BASE_TAG=ltsc2025 --no-cache --isolation process <tmp1>
+        build -t localhost/koya/node:latest --label koya.managed=true --label koya.profile=node --label koya.hash=<h2> --no-cache --isolation process <tmp2>
+      <h1> は、同じ内容をビルドの引数 BASE_TAG=ltsc2022 で求めたハッシュとは違う
+  - id: AC-0003-31
+    requirement: REQ-0003-15
+    given: >-
+      PATH に偽の podman があり、images には「localhost/koya/base:latest<タブ>abc123<タブ>1.2GB<タブ>2 days ago」の行と「localhost/koya/python:latest<タブ>def4567890<タブ>1.5GB<タブ>3 hours ago」の行と空行を返す
+    when: >-
+      koya image ls を実行する
+    then: |
+      偽の podman に images --format "{{.Repository}}:{{.Tag}}<タブ>{{.ID}}<タブ>{{.Size}}<タブ>{{.CreatedSince}}" --filter label=koya.managed=true が出て、
+      標準出力に次の文がそのまま出る（各行の末尾は改行）。終了コードは 0 である。
+        IMAGE                         ID          SIZE   CREATED
+        localhost/koya/base:latest    abc123      1.2GB  2 days ago
+        localhost/koya/python:latest  def4567890  1.5GB  3 hours ago
+  - id: AC-0003-32
+    requirement: REQ-0003-15
+    given: >-
+      PATH に偽の podman があり、images には空行だけを返す
+    when: >-
+      koya image list を実行する。また、koya image ls -a、koya image ls -f、koya image ls x をそれぞれ実行する
+    then: >-
+      1 つ目は、標準エラーに「koya のイメージはありません」と出て、標準出力には何も出ず、終了コードは 0 である。
+      2 つ目から 4 つ目は、どれも標準エラーに「koya: 」に続けて koya image の使い方の文（AC-0001-10）が出て、終了コードは 1 で、偽の podman には何も出ない
+  - id: AC-0003-33
+    requirement: REQ-0003-15
+    given: >-
+      Windows コンテナ用のエンジン（偽物）がある（プロセスの中で動かす検査）
+    when: >-
+      イメージの一覧を出す処理を、Windows コンテナ用のエンジン（偽物）で呼ぶ（単体の検査）
+    then: >-
+      Windows コンテナ用のエンジン（偽物）に出る images には --filter が付かない
+  - id: AC-0003-34
+    requirement: REQ-0003-16
+    given: >-
+      PATH に偽の podman がある
+    when: >-
+      koya image rm を実行する。また、koya image rm -a base を実行する
+    then: |
+      どちらも、標準エラーに次の文に続けて koya image の使い方の文（AC-0001-10）が出て、終了コードは 1 で、偽の podman には何も出ない（エンジンを探す info も出ない）。
+        koya: 消すプロファイルを指定するか、-a を付けてください
+
+  - id: AC-0003-35
+    requirement: REQ-0003-16
+    given: >-
+      PATH に偽の podman があり、image inspect localhost/koya/web:latest は成功し、image inspect localhost/koya/nosuch:latest は終了コード 1 で終わる
+    when: >-
+      koya image rm web Base を実行する。また、koya image rm web nosuch を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: プロファイル名 "Base" は使えません」と出て、終了コードは 1 である。
+      2 つ目は「koya: nosuch のイメージはありません」と出て、終了コードは 1 である。
+      どちらも ps・rm・rmi は出ない
+  - id: AC-0003-36
+    requirement: REQ-0003-16
+    given: >-
+      PATH に偽の podman があり、images --format {{.Repository}} --filter label=koya.managed=true には
+      「localhost/koya/python」「koya/python」「localhost/koya/base」「docker.io/library/alpine」「localhost/koya/Bad」の各行を返し、ps には何も返さず、rmi は成功する
+    when: >-
+      koya image rm -a を実行する。また、images が空行だけを返すようにして koya image rm -a を実行する
+    then: >-
+      1 つ目は、rmi localhost/koya/base:latest、rmi localhost/koya/python:latest の順に出て、標準エラーに「イメージを削除しました: base」「イメージを削除しました: python」がこの順に出て、終了コードは 0 である。
+      2 つ目は、標準エラーに「koya のイメージはありません」と出て、終了コードは 0 で、rmi は出ない
+  - id: AC-0003-37
+    requirement: REQ-0003-17
+    given: >-
+      PATH に偽の podman があり、image inspect localhost/koya/web:latest は成功する。
+      ps -a -q --filter label=koya.managed=true --filter label=koya.profile=web には c1 と c2 を返し、container inspect には
+      「/koya-x<タブ>web<タブ>/home/u/p2<タブ>running<タブ>h<タブ>」の行と「/koya-y<タブ>web<タブ>/home/u/p1<タブ>exited<タブ>h<タブ>」の行を返す。volume ls は何も返さず、ほかは成功する
+    when: >-
+      koya image rm web を実行する。また、koya image rm -f web を実行する
+    then: |
+      1 つ目は、標準エラーに次の文が出て、終了コードは 1 で、rm も rmi も出ない。
+        koya: このイメージのコンテナがあります: web（/home/u/p1）, web（/home/u/p2）
+        koya rm で消すか、-f を付けてコンテナごと消してください
+      2 つ目は、rm -f koya-y、rm -f koya-x、rmi localhost/koya/web:latest の順に出て（rm -f のそれぞれに続けて volume ls -q --filter name=<コンテナの名前>-unc が出る）、標準エラーに次の行がこの順に出て、終了コードは 0 である。
+        コンテナを削除しました: web (/home/u/p1)
+        コンテナを削除しました: web (/home/u/p2)
+        イメージを削除しました: web
+  - id: AC-0003-38
+    requirement: REQ-0003-18
+    given: >-
+      PATH に偽の podman があり、image inspect は成功し、ps には何も返さない。
+      rmi localhost/koya/base:latest は、rmi localhost/koya/python:latest が成功するまでは標準エラーに「image has dependent children」と出して終了コード 1 で終わり、それ以降は成功する
+    when: >-
+      koya image rm base python を実行する
+    then: >-
+      rmi が base、python、base の順に出て、標準エラーに「イメージを削除しました: python」「イメージを削除しました: base」がこの順に出て、終了コードは 0 である
+  - id: AC-0003-39
+    requirement: REQ-0003-18
+    given: >-
+      PATH に偽の podman があり、image inspect は成功し、ps には何も返さない。rmi は、同じイメージへの 2 回目からは標準エラーに「image not known」と出して終了コード 1 で終わる（1 回目は成功する）。
+      別の場面として、image inspect は成功し、ps には何も返さず、rmi がいつも標準エラーに「image is in use」と出して終了コード 1 で終わる偽の podman もある
+    when: >-
+      1 つ目の偽の podman で koya image rm web web を実行する。2 つ目の偽の podman で koya image rm a b を実行する
+    then: |
+      1 つ目は、rmi localhost/koya/web:latest が 3 回出て、標準エラーに「イメージを削除しました: web」が 1 回出て、続けて「koya: podman rmi: image not known」と出て、終了コードは 1 である。
+      2 つ目は、rmi が a、b の順に 1 回ずつだけ出て、標準エラーに次の文が出て、終了コードは 1 である。
+        koya: podman rmi: image is in use
+        podman rmi: image is in use
+  - id: AC-0003-40
+    requirement: REQ-0003-19
+    given: >-
+      PATH に、渡された引数を記録し、標準出力に「Deleted: x」と出して成功する偽の podman がある
+    when: >-
+      koya image prune を実行する。また、koya image prune -a を実行する
+    then: >-
+      1 つ目は、偽の podman に image prune -f --filter label=koya.managed=true が出て、「Deleted: x」は標準エラーに出て、標準出力には何も出ず、終了コードは 0 である。images・rmi は出ない。
+      2 つ目は、標準エラーに「koya: 」に続けて koya image の使い方の文が出て、終了コードは 1 で、偽の podman には何も出ない
+  - id: AC-0003-41
+    requirement: REQ-0003-19
+    given: >-
+      PATH に偽の podman があり、image prune では終了コード 1 で終わる
+    when: >-
+      koya image prune を実行する
+    then: >-
+      標準エラーに「koya: podman image に失敗しました: exit status 1」と出て、終了コードは 1 である
+  - id: AC-0003-42
+    requirement: REQ-0003-19
+    given: >-
+      どの環境でもよい
+    when: >-
+      残すイメージを求める処理に、ビルドの引数 BASE_TAG=ltsc2025 と、同梱の Windows コンテナ用の base の Dockerfile を渡す。
+      また、「FROM --platform=x mcr.microsoft.com/windows/servercore:$BASE_TAG」の行だけの Dockerfile を渡す。
+      また、イメージを選ぶ処理に、残すイメージ mcr.microsoft.com/windows/server:ltsc2025 と、
+      mcr.microsoft.com/windows/server:ltsc2025、mcr.microsoft.com/windows/servercore:ltsc2022、mcr.microsoft.com/windows/server:<none>、localhost/koya/base:latest、mcr.microsoft.com/windows/server:ltsc2022 の一覧を渡す（どれも単体の検査）
+    then: >-
+      1 つ目の残すイメージは mcr.microsoft.com/windows/server:ltsc2025、2 つ目は mcr.microsoft.com/windows/servercore:ltsc2025 である。
+      選ぶイメージは mcr.microsoft.com/windows/server:ltsc2022、mcr.microsoft.com/windows/servercore:ltsc2022 の順である
+  - id: AC-0003-43
+    requirement: REQ-0003-19
+    given: >-
+      Windows コンテナ用のエンジン（偽物）があり、image prune -f は成功し、images --format {{.Repository}}:{{.Tag}} には
+      mcr.microsoft.com/windows/server:ltsc2022、mcr.microsoft.com/windows/server:ltsc2019、mcr.microsoft.com/windows/server:ltsc2025 の各行を返す。
+      rmi mcr.microsoft.com/windows/server:ltsc2019 は終了コード 1 で終わり、ほかの rmi は成功する。ホストのタグは ltsc2025 である
+    when: >-
+      image prune の処理を、Windows コンテナ用のエンジン（偽物）で呼ぶ（単体の検査）
+    then: |
+      Windows コンテナ用のエンジン（偽物）に image prune -f（--filter は付かない）、images、rmi mcr.microsoft.com/windows/server:ltsc2019、rmi mcr.microsoft.com/windows/server:ltsc2022 の順に出て、
+      標準エラーに次の行がこの順に出て、エラーにならない。
+        残しました: mcr.microsoft.com/windows/server:ltsc2019（使っているイメージがあります。koya build --win でビルドし直すと消せます）
+        ベースイメージを削除しました: mcr.microsoft.com/windows/server:ltsc2022
+  - id: AC-0003-44
+    requirement: REQ-0003-20
+    given: >-
+      koya の実行ファイルに埋め込んだ同梱のプロファイルと、旧版（コミット abf29d8）の profiles-linux/ がある
+    when: >-
+      埋め込んだ Linux コンテナ用の同梱のプロファイル（リポジトリの profiles/linux/）のファイルの一覧と中身を、旧版の profiles-linux/ のものと比べ、各プロファイルの親と外部のイメージを求める（単体の検査）
+    then: |
+      ファイルの一覧と、各ファイルの SHA-256 は次のとおりである（旧版のものと同じ）。
+        base/Dockerfile 339f1bc255c586f5f3136472d51645ac375313c75c1083a821e9de09c9d0e0a5
+        base/bashrc f7c05dee684789aae360f0f442cd6f15efdcbcdf6d7a8c6471175340f9eb3c81
+        base/tmux.conf 072fb5bf402afbe9d571fd5583c277f4c85aee8a552f159a97905bcf6e1c8af0
+        claude/Dockerfile 182fe133813e67eaa6d6ad8ef0a5ea4a8003b8ba5489a2b03abc72cb4a067305
+        go/Dockerfile 48968e20c18769bfd8810f003b2851b71c0012c9da03ff574430f25e9b46177a
+        node/Dockerfile 0178513cad009b7669a30f600a1bb7b9f40746c06b1f60b14e2789ac8b0a05dd
+        python/Dockerfile 3d70f855cf3fd332fec27d8b7ab0f4caa16347606782f0400f8886933e8e2fd5
+      親は base が無し、python・node・go が base、claude が node。外部のイメージは、base が registry.fedoraproject.org/fedora:latest、python が ghcr.io/astral-sh/uv:latest、node が docker.io/library/node:lts-slim、go が docker.io/library/golang:latest、claude が無し。
+      claude の Dockerfile は koya.home="true" と koya.session="true" の LABEL を持ち、ほかの Dockerfile は koya.home・koya.session の文字を含まない
+  - id: AC-0003-45
+    requirement: REQ-0003-21
+    given: >-
+      koya の実行ファイルに埋め込んだ同梱のプロファイルと、旧版（コミット abf29d8）の profiles-win/ がある
+    when: >-
+      埋め込んだ Windows コンテナ用の同梱のプロファイル（リポジトリの profiles/win/）のファイルの一覧と中身を、旧版の profiles-win/ のものと比べ、各プロファイルの親と、ビルドの引数 BASE_TAG=ltsc2022 での外部のイメージを求める（単体の検査）
+    then: |
+      ファイルの一覧と、各ファイルの SHA-256 は次のとおりである（旧版のものと同じ）。
+        base/Dockerfile e2c3bf92868eb4e9b8b137ee52a9d7d22de0832cdce9a577813f6bb36885e445
+        base/add-path.ps1 ec42433795fe734243f287b1e2bd1f35cec842ca61020c7dba933aebaa881803
+        base/fetch.ps1 27342b14675a9a9348bc87c7ea4d5e52ed6a2481374d89eb71dc71ffc331c4b7
+        base/profile.ps1 0a0575cfe30aaf368a40b0e9490e56d6774805edde85a010601c97398ec43421
+        base/tmux.conf 66c6b2a21293c52286ef7ea1d740deeb68b0ce2177e737e84e823bd9aefe45fb
+        claude/Dockerfile 6b2714007df10faf322156f36504089276e38daf2a078628dcc0bb7a13d6a8b6
+        dotnet/Dockerfile 54e553007d432b7412029812e9177f2d00213dda66cdd636e4f6a65c3b9d221f
+        node/Dockerfile 35b3bb0d1b322675e87a7cace7c3e2507c439bdfcd26bdcbd219bc0558c89e5f
+        python/Dockerfile 3bb043d3356afa841893203747e94407b0c044a0df3e6894c42f84e0f500b386
+      どの Dockerfile も 1 行目が「# escape=`」である。親は base が無し、node・python・dotnet が base、claude が node。
+      外部のイメージは、base が mcr.microsoft.com/windows/server:ltsc2022 で、ほかは無し。base の Dockerfile だけが ARG BASE_TAG を宣言する。
+      claude の Dockerfile は koya.home="true" と koya.session="true" の LABEL を持ち、ほかの Dockerfile は koya.home・koya.session の文字を含まない
+
+  - id: AC-0003-46
+    requirement: REQ-0003-04
+    given: >-
+      PATH に、build の最後の引数のディレクトリの中のファイルの相対パスと中身を記録して成功する偽の podman がある（image inspect は終了コード 1 で終わる）。
+      環境変数 XDG_CONFIG_HOME は <cfg> で、<cfg>/koya/profiles-linux/p/ に、Dockerfile（中身は「FROM scratch」と改行）、x（中身は「1」と改行）、.x（「2」と改行）、-a（「3」と改行）、.-a（「4」と改行）がある
+    when: >-
+      koya build p を実行する
+    then: >-
+      偽の podman が記録したファイルは Dockerfile・x・-a の 3 つで、x の中身は「1」と改行、-a の中身は「4」と改行である（.x と .-a という名前のファイルは無い）
+  - id: AC-0003-47
+    requirement: REQ-0003-04
+    given: >-
+      テストはルートでないユーザーで動く。PATH に、渡された引数を記録して成功する偽の podman がある。環境変数 XDG_CONFIG_HOME は <cfg> で、
+      <cfg>/koya/profiles-linux/p/ に Dockerfile と、読めない（権限 0000 の）フォルダー sub がある。また、<cfg>/koya/profiles-linux/q/Dockerfile は、<cfg> の外のファイル（中身は「FROM scratch」と改行）を指すシンボリックリンクである
+    when: >-
+      koya build p を実行する。また、偽の podman が build の最後の引数のディレクトリの中のファイルを記録するようにして、koya build q を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: open sub: permission denied」と出て、終了コードは 1 で、build は出ない。
+      2 つ目は、標準エラーに「koya: イメージ localhost/koya/q:latest をビルドします（user）」が出て build が出るが、記録した一時ディレクトリの中に Dockerfile は無い
+  - id: AC-0003-48
+    requirement: REQ-0003-05
+    given: >-
+      どの環境でもよい
+    when: >-
+      親を求める処理に、1 行目が # に続けて a を 65535 個並べた行（# を含めて 65536 バイト）、2 行目が「FROM koya/base」の Dockerfile を渡す（単体の検査）。
+      また、残すイメージを求める処理（REQ-0003-19 の (2)）に、ビルドの引数 BASE_TAG=ltsc2025 と、同じ 1 行目に続けて「FROM mcr.microsoft.com/windows/server:${BASE_TAG}」の行がある Dockerfile を渡す
+    then: >-
+      親は無く、残すイメージは空である
+  - id: AC-0003-49
+    requirement: REQ-0003-10
+    given: >-
+      どの環境でもよい
+    when: |
+      外部のイメージを求める処理に、ビルドの引数なしで、次の Dockerfile（各行の末尾は LF）を渡す（単体の検査）。
+        ARG V="'3.20'
+        ARG W=1
+        FROM docker.io/library/alpine:${V}
+        COPY --from=later /x /x
+        FROM docker.io/library/busybox:$W AS later
+        COPY --from=later /y /y
+        FROM ghcr.io/x/y:$VERSION
+        COPY --from=+1 /z /z
+    then: >-
+      外部のイメージは docker.io/library/alpine:3.20、later、docker.io/library/busybox:1、ghcr.io/x/y:3.20ERSION の順の 4 つである
+      （V の値は両端の " と ' を取った 3.20。1 つ目の later はステージ名を覚えるより上なので加わり、2 つ目は除く。$VERSION の $V が置き換わる。+1 は整数として読めるので除く）
+  - id: AC-0003-50
+    requirement: REQ-0003-12
+    given: >-
+      Linux の koya である。環境変数 XDG_CONFIG_HOME は <cfg> で、<cfg>/koya/profiles-linux/c1/Dockerfile の中身は「FROM koya/c2」と改行、<cfg>/koya/profiles-linux/c2/Dockerfile の中身は「FROM koya/c1」と改行である。
+      PATH に偽の podman があり、image inspect --format {{index .Config.Labels "koya.hash"}} localhost/koya/c2:latest には「x」と改行を返し、ほかのイメージの image inspect は終了コード 1 で終わる
+    when: >-
+      koya profiles を実行する
+    then: >-
+      エラーにならず、c1 の行は BASE が c2、IMAGE が 未ビルド、c2 の行は BASE が c1、IMAGE が 要再ビルド である。終了コードは 0 である
+  - id: AC-0003-51
+    requirement: REQ-0003-12
+    given: >-
+      ホストのビルド番号を 26100 に、サービス koya-docker の問い合わせを「登録されていて状態の値が 4」に差し替え、Windows コンテナ用のエンジン（偽物）を使う。
+      環境変数 KOYA_WIN_BASE_TAG・KOYA_WIN_ISOLATION は空で、利用者の Windows コンテナ用のプロファイルは無い。
+      Windows コンテナ用のエンジン（偽物）は、image inspect --format {{index .Config.Labels "koya.hash"}} localhost/koya/base:latest に「ecb442821527b463」と改行を返し、ほかのイメージの image inspect は終了コード 1 で終わる
+    when: >-
+      koya profiles --win の処理を呼ぶ（ビルド番号とサービスの状態を差し替えた単体の検査）
+    then: >-
+      base の行の IMAGE は ビルド済み（ecb442821527b463 は、同梱の Windows コンテナ用の base をビルドの引数 BASE_TAG=ltsc2025 で求めた内容のハッシュ）、
+      claude・dotnet・node・python の行の IMAGE は 未ビルド である
+  - id: AC-0003-52
+    requirement: REQ-0003-15
+    given: >-
+      PATH に偽の podman があり、images では標準エラーに「boom」と出して終了コード 1 で終わる
+    when: >-
+      koya image ls を実行する
+    then: >-
+      標準エラーに「koya: podman images: boom」と出て、標準出力には何も出ず、終了コードは 1 である
+  - id: AC-0003-53
+    requirement: REQ-0003-16
+    given: >-
+      PATH に偽の podman があり、images では標準エラーに「boom」と出して終了コード 1 で終わる
+    when: >-
+      koya image rm -a を実行する
+    then: >-
+      標準エラーに「koya: podman images: boom」と出て、終了コードは 1 で、ps・rm・rmi は出ない
+  - id: AC-0003-54
+    requirement: REQ-0003-17
+    given: >-
+      PATH に偽の podman があり、image inspect localhost/koya/web:latest は成功する。1 つ目の場面では ps が標準エラーに「boom」と出して終了コード 1 で終わる。
+      2 つ目の場面では ps は c1 を返し、container inspect が標準エラーに「boom」と出して終了コード 1 で終わる
+    when: >-
+      それぞれの場面で koya image rm -f web を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: podman ps: boom」と出て、終了コードは 1 である。
+      2 つ目は「koya: podman container: boom」と出て、終了コードは 1 である。どちらも rm・rmi は出ない
+  - id: AC-0003-55
+    requirement: REQ-0003-19
+    given: >-
+      Windows コンテナ用のエンジン（偽物）があり、image prune -f は成功する。環境変数 KOYA_WIN_BASE_TAG・KOYA_WIN_ISOLATION は空である。
+      1 つ目の場面ではホストのビルド番号を 17134 に差し替える。
+      2 つ目の場面ではホストのビルド番号を 26100 に差し替え、テストはルートでないユーザーで動き、利用者の <設定ディレクトリ>/profiles-win/base/ に Dockerfile と、読めない（権限 0000 の）ファイル secret がある
+    when: >-
+      それぞれの場面で image prune の処理を、Windows コンテナ用のエンジン（偽物）で呼ぶ（単体の検査）
+    then: >-
+      1 つ目は、image prune -f が出たあと、エラー「この Windows（ビルド 17134）に合うベースイメージが分かりません。KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION で指定してください」で終わる。
+      2 つ目は、image prune -f が出たあと、エラー「open secret: permission denied」で終わる。どちらも images・rmi は出ない
+  - id: AC-0003-56
+    requirement: REQ-0003-10
+    given: >-
+      どの環境でもよい
+    when: |
+      外部のイメージを求める処理に、ビルドの引数なしで、次の Dockerfile（各行の末尾は LF）を渡す（単体の検査）。これを 20 回くり返す。
+        ARG V=1
+        ARG VERSION=2
+        FROM ghcr.io/x/y:$VERSION
+        FROM ghcr.io/x/z:${V}-$V
+    then: >-
+      20 回とも、外部のイメージは ghcr.io/x/y:2、ghcr.io/x/z:1-1 の順の 2 つである（VERSION を V より先に置き換えるので、$VERSION は VERSION の値になる）
+  - id: AC-0003-57
+    requirement: REQ-0003-17
+    given: >-
+      PATH に偽の podman があり、image inspect localhost/koya/web:latest は成功する。ps -a -q --filter label=koya.managed=true --filter label=koya.profile=web は c1 を返し、
+      container inspect --format … c1 は「/koya-web-w-0123abcd<タブ>web<タブ>/w<タブ>exited<タブ><タブ>」と改行を返す。
+      rm -f koya-web-w-0123abcd は、1 回目は成功し、2 回目からは標準エラーに「no such container」と出して終了コード 1 で終わる。volume ls は何も返さない
+    when: >-
+      koya image rm web web を実行する。また、koya image rm -f web web を実行する
+    then: >-
+      1 つ目は、エラー「このイメージのコンテナがあります: web（/w）, web（/w）」、改行、「koya rm で消すか、-f を付けてコンテナごと消してください」で終わり、終了コードは 1 で、rm・rmi は出ない。
+      2 つ目は、rm -f koya-web-w-0123abcd が 2 回出て、標準エラーに「コンテナを削除しました: web (/w)」が 1 回出て、続けて「koya: podman rm: no such container」と出て、終了コードは 1 で、rmi は出ない
+  - id: AC-0003-58
+    requirement: REQ-0003-01
+    given: >-
+      Linux の koya である。作業ディレクトリはホームでも最上位でもなく、作業ディレクトリとその上の階層に .koya ファイルは無い。環境変数 KOYA_NO_UPDATE_CHECK は 1、KOYA_RUNTIME は空である。
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである。PATH に、渡された引数を記録して成功する偽の podman がある
+    when: >-
+      環境変数 KOYA_PROFILE を Bad にして koya run --no-gpu -- true を実行する。
+      また、KOYA_PROFILE を空にし、作業ディレクトリに中身が「Bad」と改行の .koya ファイルを置いて、koya run --no-gpu -- true を実行する
+    then: >-
+      どちらも、標準エラーに「koya: プロファイル名 "Bad" は使えません（英小文字・数字・_ . - のみ）」と出て、終了コードは 1 である。
+      偽の podman に build・run・exec は出ない
+  - id: AC-0003-59
+    requirement: REQ-0003-02
+    given: >-
+      環境変数 XDG_CONFIG_HOME は <cfg> で、<cfg>/koya/profiles-linux/a/Dockerfile の中身は「FROM scratch」と改行である。<cfg>/koya/profiles-linux/b は無い。
+      1 回の実行に当たる、Linux コンテナ用の系統のプロファイルの置き場をひとつ作る（プロファイルを読み込む処理の単体の検査）
+    when: >-
+      その置き場で a を読み込み、<cfg>/koya/profiles-linux/a を消してから、もう一度 a を読み込む。
+      また、その置き場で b を読み込み、<cfg>/koya/profiles-linux/b/Dockerfile（中身は「FROM scratch」と改行）を作ってから、もう一度 b を読み込む
+    then: >-
+      a は 2 回とも読み込めて、2 回目も利用者のプロファイルで、Dockerfile の中身は「FROM scratch」と改行である（覚えたものを使い、探し直さない）。
+      b は、1 回目は「プロファイル "b" がありません（使えるもの: 」で始まるエラーになり、2 回目は読み込めて利用者のプロファイルになる（読み込めなかったものは覚えない）

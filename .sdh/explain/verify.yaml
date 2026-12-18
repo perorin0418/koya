@@ -1,0 +1,25 @@
+format: sdh/explain@1
+bundle: verify
+fingerprint: 71ccdaf89b66f4da
+voices:
+  z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
+  m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
+steps:
+  - { target: page-top, who: z, text: 結論から言います。実装と検証の確認で決めることは 1 件です。前回の 2 件から減りました。 }
+  - { target: sheet-point, who: z, text: よければ sdh examine verify を打ちます。前の工程はすべて有効です。, say: よければ、エスディーエイチ、イグザミン、ベリファイを打ちます。前の工程はすべて有効です。 }
+  - { target: verify-receipt, who: z, text: 先に検証の結果です。受領証では、427 件の受入基準のうち、合格が 427 件です。 }
+  - { target: verify-receipt, who: m, text: カバレッジと静的解析は、どうなりましたか？ }
+  - { target: verify-receipt, who: z, text: どちらも受領証に入っています。画面に、その数が出ています。 }
+  - { target: verify-evidence, who: z, text: どの受入基準も、テストが確かめた実際の値を記録しています。 }
+  - { target: verify-evidence, who: z, text: 改行を含む値は、行数と末尾の改行の有無を書いてから、1 行ずつ出すようにしました。 }
+  - { target: verify-evidence, who: m, text: 前は、どう見えていたのですか？ }
+  - { target: verify-evidence, who: z, text: 改行が、バックスラッシュとエヌの 2 文字のまま、1 行に詰まっていました。 }
+  - { target: verify-evidence, who: z, text: 手元と CI の Linux で同じテストの値が 2 回出ていたのも、1 回にしました。 }
+  - { target: sheet-decide, who: z, text: ここからは決めることです。1 件あります。 }
+  - { target: q-1, who: z, text: ほかで作ったテストの結果のファイルを 2 件読んでいることです。 }
+  - { target: q-1, who: z, text: これは CI で、Windows と、本物の podman 入りの Linux で動かした結果です。同じコミットで動かしました。 }
+  - { target: q-1, who: m, text: CI の Linux の結果は、全部を使うのですか？ }
+  - { target: q-1, who: z, text: いいえ。手元で合格しなかったテストの分だけを使います。 }
+  - { target: verify-review, who: z, text: AI レビューの指摘は、すべて直しました。直さずに残した指摘はありません。 }
+  - { target: diff, who: z, text: 前回からは、テストが実際の値を出す書き方だけを変えました。判定は変えていません。 }
+  - { target: verify-receipt, who: z, text: まとめます。427 件がすべて合格し、実際の値も読める形になりました。決めることは、CI の結果の出どころの 1 件です。 }

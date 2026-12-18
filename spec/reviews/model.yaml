@@ -1,0 +1,57 @@
+format: sdh/review@1
+bundle: model
+round: 1
+at: "2026-12-18T14:16:56Z"
+tool_version: 0.4.3
+files:
+    - path: spec/contexts/engine/model.yaml
+      blob: 187752c9c225b2c51ac06891871d6092349da703
+    - path: spec/contexts/environment/model.yaml
+      blob: 43edf4776741bf6c1a0a3b86b5b406683424bfd1
+    - path: spec/contexts/profile/model.yaml
+      blob: 96f84b0e2bdb7a53ef893e0bc127cfd87593186b
+    - path: spec/contexts/update/model.yaml
+      blob: 9f4eceab623bbdaa2ebb8f0ec2a6be377fec7f39
+    - path: spec/field.yaml
+      blob: 7bcd56bf328cd6f4907da62f0dc4d5e0733b93fb
+    - path: spec/flows/FLOW-0001.yaml
+      blob: e4e1b30c7de1a75c360881d21d77d3a82c125fde
+    - path: spec/flows/FLOW-0002.yaml
+      blob: 1503513ac8601a16e688c97e4ceb91119e79e551
+    - path: spec/flows/FLOW-0003.yaml
+      blob: ed5c3d572cd9b80aae213bcf8c1412e0c29730e4
+    - path: spec/flows/FLOW-0004.yaml
+      blob: 02589f464863144d14aedd21f7c83a8782b2081d
+    - path: spec/flows/FLOW-0006.yaml
+      blob: 684bc0f8b8d2e6e568d23bf2f8fe8c3d93a87fef
+    - path: spec/flows/FLOW-0007.yaml
+      blob: f03527ff8eac375519fc6b6c726f6ed601742f9b
+    - path: spec/flows/FLOW-0008.yaml
+      blob: e97a58614a17a688c04e83cabafa8b17ff008069
+    - path: spec/flows/FLOW-0009.yaml
+      blob: b8251a8b3eaf0af530d2066fb4bb4f7812bff548
+    - path: spec/flows/FLOW-0010.yaml
+      blob: ca52a2a59975c0c044b824de4022962b6ef2cc7e
+    - path: spec/flows/FLOW-0011.yaml
+      blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
+    - path: spec/polestars.yaml
+      blob: e4ceccddb72924ff0d55f4a4e4f24e97d8497c2c
+    - path: spec/strategic/context-map.yaml
+      blob: b7034e9374c9eb0465bae917de0c9b4a2a16d3a0
+    - path: spec/strategic/glossary.yaml
+      blob: 8f9aaeb6642dc0ef33a64a10559df991823434f7
+reviews:
+    - reviewer: spec-reviewer
+      findings: []
+    - reviewer: domain-reviewer
+      findings: []
+    - reviewer: flow-reviewer
+      findings:
+          - summary: FLOW-0007 の段に、WindowsBase がビルドに届く道（REL-0002）が無い
+            at: spec/flows/FLOW-0007.yaml
+            resolution: declined
+            reason: 流れの段は一本道で、作成の経路（REL-0003・REL-0001）とビルドの経路（REL-0002）を 1 本に書けない。ビルドの経路は REL-0002 の carries に WindowsBase があり、FLOW-0007 の注釈に書いた。E2E-0021 のビルドの側は REQ-0011-03 と AC-0011-09 が確かめる
+          - summary: ContainerTarget と ContainerName が、関係で運ばれているのに、どの流れでも運ばれていない
+            at: spec/strategic/context-map.yaml
+            resolution: declined
+            reason: どちらも変換せずにそのまま渡す値で、コンテナの名前の規則は E2E-0012、ボリュームの名前は E2E-0017 の通しの約束にある。関係の carries には宣言してある

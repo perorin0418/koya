@@ -1,0 +1,43 @@
+format: sdh/resolutions@1
+bundle: verify
+entries:
+    - key: V10:verify-receipt
+      rule: V10
+      title: ""
+      how: fixed
+      note: 受入基準のテストすべてに、確かめた実際の値の出力（t.Logf の「実際:」）を足した（人が決めた 2026-12-18）。受領証の合格の根拠は 427 件中 427 件
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T09:08:50Z"
+      via: resolve
+    - key: V7:verify-receipt
+      rule: V7
+      title: ""
+      how: fixed
+      note: 受領証を go test -coverprofile で作り直し、カバレッジ（57.7%）を記録した
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T09:08:51Z"
+      via: resolve
+    - key: V8:verify-receipt
+      rule: V8
+      title: ""
+      how: fixed
+      note: 受領証を go vet -json と一緒に作り直し、静的解析（指摘 0 件）を記録した
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T09:08:52Z"
+      via: resolve
+    - key: V4:verify-review
+      rule: V4
+      title: AI レビューの指摘のうち、直さずに残したものが 2 件あります。直さないままでよいですか。
+      how: fixed
+      note: 直さずに残した指摘（同梱プロファイルの埋め込み元の名前が要求の文言と違う）は、人が「要求の文言を直す」と決め、FEAT-0003 の要求を、リポジトリの置き場所（profiles/linux・profiles/win）と埋め込んだ中の名前（旧版の profiles-linux など）の両方が分かる文言に直した（2026-12-18）
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T09:08:53Z"
+      via: resolve
+    - key: V6:verify-receipt
+      rule: V6
+      title: テストのコマンドが、ほかで作ったテストの結果のファイルを 2 件読んでいます。その結果は、どこで作られたものか確かめましたか。
+      how: accepted
+      note: 2 件は、GitHub Actions の test ワークフローが、受領証と同じコミットを Windows と podman 入りの Linux で動かした go test -json の結果で、その実行から取ってきたことを確かめた。Windows でしか動かないテストと、本物の podman が要るテストを受領証に入れるために読む。Linux の結果は、手元で合格しなかったテストの分だけを使う。
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-18T15:42:45Z"
+      via: examine

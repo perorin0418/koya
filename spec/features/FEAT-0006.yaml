@@ -1,0 +1,547 @@
+format: sdh/feature@1
+id: FEAT-0006
+title: セッション（koya run --session・--no-session）と koya attach
+purpose: 端末を閉じても隔離環境の中の作業（AI のエージェントなど）を続け、あとで戻れるようにする（人が決めた：2026-12-18）
+requirements:
+  - id: REQ-0006-01
+    ears: >-
+      koya run のオプション --session を読むとき、システムは、--session を真偽のオプションとして読まなければならない（値は「--session=<値>」の形でだけ渡せる。「--session <語>」の <語> は値ではなく位置引数（プロファイル）になる）。
+      値が無い（--session）か、ちょうど true なら「有効・名前なし」、ちょうど false なら「無効」、それ以外の値（空の値の --session=、TRUE、1 などを含む）なら「有効・その値を名前とする」にしなければならない。
+      --session を何度書いても、いちばん右に書いたものにしなければならない。
+      また、--session を値が何であれ 1 度でも書いたら（--session=false を含む）、「--session を指定した」としなければならない（REQ-0006-03 で使う）。
+      --no-session は真偽のオプションとして読まなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。名前を書かずに --session だけ付けられるようにするため、真偽のオプションとして扱う
+    touches:
+      context: environment
+      elements: [POL-0013]
+  - id: REQ-0006-02
+    ears: >-
+      koya run で、--session が「有効」（REQ-0006-01）で、かつ --no-session を付けたとき、システムは、エラー「--session と --no-session は同時に指定できません」で終わらなければならない。
+      --session が「無効」（--session=false）で --no-session を付けたときは、エラーにしてはならない。
+      このエラーと、ほかのオプションの組み合わせの検査との順は、FEAT-0004 の REQ-0004-03 の (2) のとおりとする（順の受入基準は FEAT-0004 に置く）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [POL-0015, POL-0013]
+  - id: REQ-0006-03
+    ears: >-
+      koya run で、セッションを決める手順（FEAT-0004 の手順 (11)。GPU・DooD・共有フォルダーを決め終えたらすぐ）に来たとき、システムは、次のとおりセッションを使うかを決めなければならない。
+      (1) --session が「有効」なら使う（明示）。
+      (2) --session を指定していて「無効」（いちばん右が --session=false）か、--no-session を付けたなら使わない。
+      (3) --session を指定しておらず、--no-session も付けていないときは、次の (a)〜(d) にすべて当たるときだけ使う（既定）。
+      (a) --rm を付けていない。(b) 端末から使っている（koya の標準入力と標準出力がどちらも端末）。
+      (c) 常駐の隔離環境が古いコンテナでない（古いコンテナは、目印 koya.hash が空でなく、プロファイルの今の内容のハッシュと違うもの。常駐の隔離環境が無いときは当たる）。
+      (d) エンジンに「image inspect --format {{index .Config.Labels "koya.session"}} localhost/koya/<プロファイル>:latest」を出し、成功して、出力の前後の空白を取ったもの（Go の strings.TrimSpace）が <no value> でなく、ちょうど true である（大文字・小文字を区別する。この判定は profile の INV-0115、目印の読み方は profile の INV-0110・engine の POL-0317 による）。
+      (d) の image inspect は、(a)〜(c) にすべて当たるときだけ出し、当たらないときは出してはならない。image inspect が失敗したときは使わない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。古いコンテナには tmux・psmux が無いことがあるため、ラベルは新しいイメージのものでも使わない
+    touches:
+      context: environment
+      elements: [POL-0013]
+  - id: REQ-0006-04
+    ears: >-
+      REQ-0006-03 の (1)（明示）でセッションを使うと決まったとき、システムは、--rm を付けていればエラー「--session と --rm は同時に指定できません」で、
+      そうでなく端末から使っていなければエラー「--session は端末から実行してください（ssh なら -t を付けてください）」で終わらなければならない（--rm を先に確かめる）。
+      このエラーは FEAT-0004 の手順 (11) で出すので、それより左の手順（イメージの用意、永続ホームとパッケージのキャッシュのディレクトリの作成、GPU・DooD の検出の表示、共有フォルダーのパスワードの問い合わせ）は済んでいる。
+      REQ-0006-03 の (3)（既定）で決まるときは、この 2 つのエラーにならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ラベルで有効になる場合は、使えない状況では黙ってセッションなしで動かす
+    touches:
+      context: environment
+      elements: [POL-0013]
+  - id: REQ-0006-05
+    ears: >-
+      koya run でセッションを使うとき、システムは、セッションの名前を次の (1)〜(4) の順で決めなければならない。
+      (1) --session=<名前> の名前が空でなければ、それを元の名前とする。
+      (2) 空なら、-- より右にコマンドがあれば、その最初の語から、末尾の / と \ をすべて取り、残りの最後の / か \ より右（無ければ全体）を取り、それが .exe で終わる（大文字・小文字は区別しない）なら末尾の 4 文字を取ったものを元の名前とする。コマンドが無ければ shell を元の名前とする。
+      (3) 元の名前の . と : と半角の空白を、それぞれ - に置き換える（タブ・改行・全角の空白は置き換えない）。
+      (4) (3) の結果が空なら shell とする
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。tmux のセッションの名前では . と : が使えないため
+    touches:
+      context: environment
+      elements: [INV-0014]
+  - id: REQ-0006-06
+    ears: >-
+      Linux コンテナで koya run がセッションを使うとき、システムは、コンテナに入る exec のコマンドを
+      「sh -c <新規のスクリプト（AC-0006-12 の文）> koya-session <セッションの名前> [<-- より右のコマンド…>]」に置き換えなければならない（コマンドが無ければ、koya-session <セッションの名前> で終わる）。
+      このとき、FEAT-0004 のシェルの選び方と、標準入力が端末で標準出力が端末でないときの警告は行わない。
+      置き換えたコマンドで、FEAT-0004 の手順 (14)〜(15)（コンテナが無ければ作り、あれば警告を出し stopped なら起動し、exec で入る）を、セッションを使わないときと同じに進めなければならない。
+      exec は端末から使うときにだけここに来るので、-t を付ける（FEAT-0004 の exec の引数）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。端末が切れても、コンテナの中の tmux でコマンドが動き続けるようにするため
+    touches:
+      context: environment
+      elements: [INV-0016]
+  - id: REQ-0006-07
+    ears: >-
+      Linux コンテナのセッションの新規のスクリプト（AC-0006-12 の文）を動かしたとき、システムは、コンテナの中で次の (1)〜(5) を順に行わなければならない。
+      (1) tmux が無ければ（command -v tmux が失敗すれば）、標準エラーに「koya: このイメージには tmux がないため、セッション機能を使えません（プロファイルに tmux を入れてください）」を出し、終了コード 127 で終わる。
+      (2) tput -T "$TERM" longname が失敗すれば、環境変数 TERM を xterm-256color にする。
+      (3) /etc/koya/tmux.conf がファイルとしてあれば、tmux に -f /etc/koya/tmux.conf を付ける。
+      (4) 最初の引数をセッションの名前として取り除く。
+      (5) 残りの引数が無ければ「tmux [-f /etc/koya/tmux.conf] new-session -A -D -s <名前>」、あれば「tmux [-f /etc/koya/tmux.conf] new-session -A -D -s <名前> -- <残りの引数…>」でプロセスを置き換える
+      （同じ名前のセッションがあれば、コマンドを起動し直さずにつなぎ、ほかの tmux・psmux のクライアントを切り離す）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。手元の端末の種類の定義がコンテナに無いと tmux が起動できないため。exec は手元の端末が切れてもクライアントが残るので、つなぐたびに古いクライアントを切り離す
+    touches:
+      context: environment
+      elements: [INV-0016, POL-0013, POL-0004]
+  - id: REQ-0006-08
+    ears: >-
+      Windows コンテナ（--win）で koya run がセッションを使うとき、システムは、コンテナに入る exec のコマンドを
+      「pwsh.exe -NoLogo -NoProfile -EncodedCommand <新規のスクリプト（下記）を UTF-16LE にして標準の Base64（パディングあり）にしたもの>」に置き換えなければならない。
+      以下、Windows コンテナで pwsh.exe に渡すものの部品を「処理」（共通の前処理、新規の処理、つなぐ処理）、部品をつないで pwsh.exe に渡す全体を「スクリプト」と呼ぶ。
+      新規のスクリプトは、Windows の共通の前処理（AC-0006-15 の文。末尾は改行 1 つ）、「$name = <セッションの名前を引用したもの>」、改行、「$cmd = <コマンドの配列の式>」、改行、Windows の新規の処理（AC-0006-15 の文）を、この順に、間に何も挟まずにつないだもの（空行は入らない）とする。
+      <引用したもの> は、文字列を単一引用符 ' で囲み、中の '・U+2018（‘）・U+2019（’）・U+201A（‚）・U+201B（‛）の 5 種類の文字をそれぞれ 2 つ重ねたものとする。
+      <コマンドの配列の式> は、-- より右のコマンドの各語を <引用したもの> にして「, 」でつなぎ、「@(」と「)」で囲んだもの（コマンドが無ければ @()）とする。
+      このとき、FEAT-0004 のシェルの選び方と、標準入力が端末で標準出力が端末でないときの警告は行わない。そのほかの進め方は REQ-0006-06 と同じとする。
+      コンテナに pwsh.exe が無いときは、終了コード 127 の文は出さず、exec を子のプロセスとして動かしたエンジンの CLI の終了コード（値はエンジンによる）で、koya 自身は何も出さずに終わる（FEAT-0004 の REQ-0004-33）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。pwsh -File に引数で渡すと、- で始まる引数や -- が PowerShell の引数として解釈されてしまうため、スクリプトの中に文字列として埋め込む
+    touches:
+      context: environment
+      elements: [INV-0016]
+  - id: REQ-0006-09
+    ears: >-
+      Windows コンテナのセッションの新規のスクリプトを動かしたとき、システムは、コンテナの中で次の (1)〜(4) を順に行わなければならない。
+      (1) psmux.exe がアプリケーションとして見つからなければ、標準エラーに「koya: このコンテナには psmux がないため、セッション機能を使えません（koya rm -f --win で作り直すか、プロファイルを localhost/koya/base から作ってください）」を出し、終了コード 127 で終わる。
+      (2) C:\ProgramData\koya\tmux.conf があれば、psmux に -f C:\ProgramData\koya\tmux.conf を付ける。
+      (3) コマンドが無ければ、コマンドを pwsh.exe -NoLogo にする。コマンドがあり、その最初の語が、拡張子が .exe のアプリケーションとして見つからなければ、
+      各語を単一引用符で囲み（中の '・‘・’・‚・‛ は 2 つ重ねる）空白でつないだものを「& 」と「; exit $LASTEXITCODE」で挟んだ文を、UTF-16LE にして Base64 にし、コマンドを「pwsh.exe -NoLogo -NoProfile -EncodedCommand <それ>」にする。
+      (4) 「psmux [-f C:\ProgramData\koya\tmux.conf] new-session -A -D -s <名前> -- <コマンド…>」を動かし、その終了コードで終わる
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。psmux はコマンドを .exe として直接起動するため、npm の claude（claude.cmd・claude.ps1）などは PowerShell 7 を通して起動する
+    touches:
+      context: environment
+      elements: [INV-0016, POL-0013, POL-0004]
+  - id: REQ-0006-10
+    ears: >-
+      koya attach を実行したとき、システムは、オプション --win・--linux（どちらも真偽）を FEAT-0001 の REQ-0001-07 の規則で読み、位置引数を「[プロファイル] [セッション]」として 0〜2 個受け付けなければならない。
+      ヘルプを求めたとき（-h・-help・--h・--help）は koya attach の使い方（AC-0006-17 の文）を標準出力に出して終了コード 0 で終わり、
+      読めないときは「<flag パッケージのエラーの文>」、空行、koya attach の使い方を、この順でつないだ文をエラーの文にして終わらなければならない。
+      位置引数が 3 個以上なら、koya attach の使い方の文そのものをエラーの文にして終わらなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。使い方の文は旧版のまま --linux を挙げない
+    touches:
+      context: environment
+      elements: [INV-0017, POL-0012]
+  - id: REQ-0006-11
+    ears: >-
+      koya attach の位置引数の数を確かめ終えたとき、システムは、次の (1)〜(6) の順に進め、最初に当たったエラーで終わらなければならない。
+      (1) 作業ディレクトリを、FEAT-0004 の REQ-0004-04 と同じに求める（求められなければ、同じエラーで終わる）。作業ディレクトリの検査（FEAT-0004 の REQ-0004-05 の、(1) 最上位・(2) \\ で始まる作業ディレクトリ・(3) ホームの検査）はしない。
+      (2) --win と --linux の両方があれば、エラー「--win と --linux は同時に指定できません」。
+      (3) プロファイルを決める。まず、--win でも、位置引数でプロファイルを書いても必ず、作業ディレクトリから .koya ファイル・環境変数 KOYA_PROFILE・base の順の既定（FEAT-0004 の Linux コンテナの既定）を求める（.koya ファイルを開いて読む）。
+      --win ならその結果を使わずに、環境変数 KOYA_WIN_PROFILE（空でなければ）、無ければ base にする。これは environment の POL-0001 の例外である（koya attach は --win でも .koya ファイルを読み、結果を使わない）。
+      位置引数が 1 個以上あれば 1 個目にする。プロファイルの名前の検査はしない。
+      (4) エンジンを用意する。Linux コンテナは FEAT-0001 の REQ-0001-12 のとおり探し、--win は Windows コンテナ用のエンジン（FEAT-0011 の REQ-0011-01）を使う（Windows コンテナ用のデーモンは入れも起動もせず、サービスの状態だけを調べる。FEAT-0011 の REQ-0011-07）。
+      (5) コンテナの名前（FEAT-0004 の REQ-0004-13 の規則で、作業ディレクトリとプロファイルから決まるもの）で container inspect を出し、失敗した（無い）か、状態が running でなければ、エラー「このディレクトリに起動中の <プロファイル> のコンテナはありません（koya ls で確認できます）」。
+      使い捨ての隔離環境（使い捨ての名前のもの。FEAT-0005 の REQ-0005-01）は見ない。
+      (6) 端末から使っていなければ（koya の標準入力と標準出力のどちらかが端末でなければ）、エラー「koya attach は端末から実行してください（ssh なら -t を付けてください）」
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [INV-0017, POL-0001, POL-0012, POL-0002]
+  - id: REQ-0006-12
+    ears: >-
+      koya attach が REQ-0006-11 を通ったとき、システムは、つなぐセッションの名前を次のとおり決めなければならない。
+      位置引数が 2 個なら、2 個目をそのまま使う（REQ-0006-05 の置き換えはせず、セッションの一覧も求めない）。
+      1 個以下なら、コンテナのセッションの一覧を求め、0 個ならエラー「<プロファイル> のコンテナにセッションはありません」、1 個ならその名前、
+      2 個以上ならエラー「セッションが複数あります。名前を指定してください: <一覧の順に名前を「, 」でつないだもの>」で終わる。
+      コンテナのセッションの一覧は、次のとおり求めて読む（koya ls の SESSIONS の列（FEAT-0007）も、この一覧を使う）。
+      エンジンに、Linux コンテナでは exec、<コンテナの名前>、sh、-c、「command -v tmux >/dev/null 2>&1 && tmux ls -F '#{session_name}<タブ>#{session_attached}' 2>/dev/null」の 5 つの引数
+      （<タブ> はタブ文字 1 つ。-i・-t は付けない）を、Windows コンテナでは exec、<コンテナの名前>、pwsh.exe、-NoLogo、-NoProfile、-EncodedCommand、<一覧のスクリプト（AC-0006-21 の文）を UTF-16LE にして標準の Base64（パディングあり）にしたもの> の 7 つの引数を出し、出力を受け取る。
+      exec が失敗したら（tmux が無い、セッションが無い、を含む）一覧は 0 個とする。
+      成功したら、出力の前後の空白を Go の strings.TrimSpace で取って改行（\n）で分け、各行の前後の空白を strings.TrimSpace で取ってから最初のタブで名前とつながっている数の文字列に分け、タブが無い行と名前が空の行は飛ばす。
+      各セッションは、つながっている数の文字列がちょうど 0（1 文字の 0）でなければ「つながっている」とする（00・空なども、つながっているとする）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
+    touches:
+      context: environment
+      elements: [INV-0017, INV-0014]
+  - id: REQ-0006-13
+    ears: >-
+      koya attach がつなぐセッションの名前を決めたとき、システムは、エンジンに
+      「exec -i -t [-e TERM=<ホストの環境変数 TERM の値>] -w <コンテナの中の作業ディレクトリ> <コンテナの名前> <つなぐコマンド…>」で入らなければならない
+      （-e TERM=<値> は TERM が空でなく Linux コンテナのときだけ。コンテナの中の作業ディレクトリは FEAT-0004 の REQ-0004-19（--win は FEAT-0011）と同じ。プロセスの置き換え・子プロセスとしての動かし方と終了コードは常駐の隔離環境に入るときと同じ。FEAT-0001 の REQ-0001-06）。
+      <つなぐコマンド…> は、Linux コンテナでは「sh -c <つなぐスクリプト（AC-0006-19 の文）> koya-session <セッションの名前>」、
+      Windows コンテナでは「pwsh.exe -NoLogo -NoProfile -EncodedCommand <Windows の共通の前処理、「$name = <セッションの名前を引用したもの（REQ-0006-08）>」と改行、Windows のつなぐ処理（AC-0006-20 の文）をつないだスクリプトを UTF-16LE にして Base64 にしたもの>」とする。
+      つなぐスクリプトは、コンテナの中で、セッションのソフト（tmux・psmux）が無ければ REQ-0006-07 の (1)・REQ-0006-09 の (1) と同じ文を出して終了コード 127 で終わり、
+      「has-session -t =<名前>」が失敗すれば標準エラーに「koya: セッション <名前> はありません」を出して終了コード 1 で終わり、
+      あれば「attach-session -d -t =<名前>」でつなぎ、ほかの tmux・psmux のクライアントを切り離さなければならない（設定ファイル -f は attach-session にだけ付け、has-session には付けない）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。exec は手元の端末が切れてもクライアントが残るため、つなぎ直すたびに古いクライアントを片付ける
+    touches:
+      context: environment
+      elements: [INV-0016, INV-0017, POL-0005]
+acceptance:
+  - id: AC-0006-01
+    requirement: REQ-0006-01
+    given: >-
+      セッションのオプションを読む処理の単体の検査として、koya run のオプションを読む
+    when: >-
+      --session、--session=true、--session=false、--session=、--session=TRUE、--session=work、--session=work --session=false、--session=false --session をそれぞれ読む
+    then: >-
+      順に、有効・名前なし、有効・名前なし、無効、有効・名前は空（名前なしと同じ結果）、有効・名前 TRUE、有効・名前 work、無効、有効・名前なし になり、
+      どれも「--session を指定した」になる。何も書かないときは無効で、「--session を指定した」にならない
+  - id: AC-0006-02
+    requirement: REQ-0006-01
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、claude と base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は無い。koya の標準入力と標準出力は擬似端末（pty）である
+    when: >-
+      koya run --session --no-gpu --no-pkg-cache claude を実行する
+    then: >-
+      claude はプロファイルとして扱われ（セッションの名前にはならない）、作成の run のイメージは localhost/koya/claude:latest で、
+      コンテナに入る exec のコマンドは「sh -c <新規のスクリプト> koya-session shell」である
+  - id: AC-0006-03
+    requirement: REQ-0006-02
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。PATH に偽の podman がある
+    when: >-
+      koya run --session --no-session を実行する。また、koya run --session=work --no-session を実行する
+    then: >-
+      どちらも、標準エラーに「koya: --session と --no-session は同時に指定できません」と出て、終了コードは 1 である。偽の podman には何も出ない
+  - id: AC-0006-04
+    requirement: REQ-0006-02
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は起動中で、コンテナに入る exec は成功する
+    when: >-
+      koya run --session=false --no-session --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      エラーにならず、コンテナに入る exec のコマンドは「true」である（セッションを使わない）
+  - id: AC-0006-05
+    requirement: REQ-0006-03
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、
+      目印 koya.session の image inspect は「true」と改行を返し、目印 koya.home の image inspect は空を返す。常駐の隔離環境は起動中で、目印 koya.hash は空である。koya の標準入力と標準出力は擬似端末（pty）である
+    when: >-
+      koya run --no-gpu --no-pkg-cache base を実行する
+    then: >-
+      偽の podman は「image inspect --format {{index .Config.Labels "koya.session"}} localhost/koya/base:latest」を受け取り、
+      コンテナに入る exec のコマンドは「sh -c <新規のスクリプト> koya-session shell」である（既定でセッションを使う）
+  - id: AC-0006-06
+    requirement: REQ-0006-03
+    given: >-
+      AC-0006-05 と同じ偽の podman がある
+    when: >-
+      (1) koya run --no-session --no-gpu --no-pkg-cache base、(2) koya run --session=false --no-gpu --no-pkg-cache base、(3) koya の標準出力をパイプにして koya run --no-gpu --no-pkg-cache base、
+      (4) 常駐の隔離環境の目印 koya.hash を今のハッシュと違う old にして（古いコンテナにして）koya run --no-gpu --no-pkg-cache base を、それぞれ実行する
+    then: >-
+      どれも、偽の podman は目印 koya.session の image inspect を受け取らず、コンテナに入る exec のコマンドは FEAT-0004 のシェルを起動するコマンドである（セッションを使わない）。
+      どれもエラーにならない。(4) では、FEAT-0004 のイメージの更新の知らせが出る
+  - id: AC-0006-07
+    requirement: REQ-0006-03
+    given: >-
+      AC-0006-05 と同じ偽の podman で、目印 koya.session の image inspect が、(1) 「True」、(2) 「<no value>」、(3) 失敗（終了コード 1）、を返す
+    when: >-
+      それぞれで koya run --no-gpu --no-pkg-cache base を実行する
+    then: >-
+      どれも、セッションを使わず、コンテナに入る exec のコマンドは FEAT-0004 のシェルを起動するコマンドである
+  - id: AC-0006-08
+    requirement: REQ-0006-04
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は無い。koya の標準入力と標準出力はパイプである
+    when: >-
+      koya run --session --no-gpu --no-pkg-cache base を実行する。また、koya run --session --rm --no-gpu --no-pkg-cache base を実行する
+    then: >-
+      1 つ目は、標準エラーに「koya: --session は端末から実行してください（ssh なら -t を付けてください）」と出て、終了コードは 1 である。
+      2 つ目は、端末でなくても --rm を先に確かめ、標準エラーに「koya: --session と --rm は同時に指定できません」と出て、終了コードは 1 である。
+      どちらも、偽の podman はイメージの確かめ（image inspect）を受け取るが、run（作成）も exec も受け取らない
+  - id: AC-0006-09
+    requirement: REQ-0006-04
+    given: >-
+      AC-0006-05 と同じ偽の podman（目印 koya.session は true）で、koya の標準入力と標準出力はパイプである
+    when: >-
+      koya run --no-gpu --no-pkg-cache base -- true を実行する
+    then: >-
+      エラーにならず、偽の podman は目印 koya.session の image inspect を受け取らず、セッションを使わずに、コンテナに入る exec のコマンドは「true」である
+  - id: AC-0006-10
+    requirement: REQ-0006-05
+    given: >-
+      セッションの名前を決める処理の単体の検査
+    when: >-
+      名前を書かずに、コマンド /usr/bin/、C:\tools\Claude.EXE、python3.12、「my app:x」（1 語）、/、.exe、コマンド無し、でそれぞれ決める。
+      また、名前 my.sess、名前「a<タブ>b<全角の空白>c」（コマンド無し）で決める
+    then: >-
+      順に bin、Claude、python3-12、my-app-x、shell、shell、shell になる。
+      名前を書いたものは my-sess、「a<タブ>b<全角の空白>c」（変わらない）になる
+  - id: AC-0006-11
+    requirement: REQ-0006-06
+    given: >-
+      作業ディレクトリ /tmp/x/proj（ホームでも最上位でもない）。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は無く、run・exec は成功する。
+      koya の標準入力と標準出力は擬似端末（pty）で、TERM は xterm である
+    when: >-
+      koya run --session=dev --no-gpu --no-pkg-cache base -- npm run dev を実行する
+    then: >-
+      標準エラーに「koya: コンテナ <コンテナの名前> を作成します」が出て、作成の run はコンテナの名前で出る。
+      コンテナに入る exec の引数は「exec -i -t -e TERM=xterm -w /tmp/x/proj <コンテナの名前> sh -c <新規のスクリプト> koya-session dev npm run dev」である。
+      作成の run は、セッションを使わないときと同じ形（FEAT-0004 の REQ-0004-18）で出る
+  - id: AC-0006-12
+    requirement: REQ-0006-07
+    given: >-
+      新規のスクリプトの文を確かめる単体の検査
+    when: >-
+      Linux コンテナのセッションのコマンドを、名前 claude、コマンド claude --x で作る
+    then: |
+      「sh」「-c」「<新規のスクリプト>」「koya-session」「claude」「claude」「--x」の 7 つの引数になる。<新規のスクリプト> は、改行 1 つで始まり、続けて次の行がそのまま並び、最後の行の末尾に改行 1 つが付く（空行も 1 つの改行として含む）。
+        if ! command -v tmux >/dev/null 2>&1; then
+          echo "koya: このイメージには tmux がないため、セッション機能を使えません（プロファイルに tmux を入れてください）" >&2
+          exit 127
+        fi
+        # 手元の端末の種類（TERM）の定義がコンテナにないと tmux が起動できないので、一般的なものに置き換える
+        if ! tput -T "$TERM" longname >/dev/null 2>&1; then export TERM=xterm-256color; fi
+        conf=
+        [ -f /etc/koya/tmux.conf ] && conf="-f /etc/koya/tmux.conf"
+        name=$1; shift
+
+        if [ $# -eq 0 ]; then exec tmux $conf new-session -A -D -s "$name"; fi
+        exec tmux $conf new-session -A -D -s "$name" -- "$@"
+      （行の頭の空白 2 つは字下げで、if・fi・# の行の頭に空白は無い。echo と exit 127 の行の頭は空白 2 つ）
+  - id: AC-0006-13
+    requirement: REQ-0006-07
+    given: >-
+      Linux の機械で、PATH に、渡された引数を記録する偽の tmux と、常に終了コード 1 で終わる偽の tput だけを置いた一時ディレクトリがある（/etc/koya/tmux.conf は無い）
+    when: >-
+      新規のスクリプトを「sh -c <新規のスクリプト> koya-session work」で動かす。また「sh -c <新規のスクリプト> koya-session work vim a.txt」で動かす
+    then: >-
+      1 つ目は、偽の tmux が「new-session -A -D -s work」を受け取り、そのとき環境変数 TERM は xterm-256color である。
+      2 つ目は、偽の tmux が「new-session -A -D -s work -- vim a.txt」を受け取る
+  - id: AC-0006-14
+    requirement: REQ-0006-07
+    given: >-
+      Linux の機械で、PATH に tmux が無い
+    when: >-
+      新規のスクリプトを「sh -c <新規のスクリプト> koya-session work」で動かす
+    then: >-
+      標準エラーに「koya: このイメージには tmux がないため、セッション機能を使えません（プロファイルに tmux を入れてください）」と出て、終了コードは 127 である
+  - id: AC-0006-15
+    requirement: REQ-0006-08
+    given: >-
+      Windows コンテナのセッションのコマンドを作る処理の単体の検査
+    when: >-
+      名前 a'b、コマンド claude と「x‘y」（2 語）で作る
+    then: |
+      「pwsh.exe」「-NoLogo」「-NoProfile」「-EncodedCommand」「<Base64>」の 5 つの引数になる。<Base64> を Base64 から戻して UTF-16LE として読んだスクリプトは、次の行がそのまま並び、最後の行の末尾に改行 1 つが付く。
+      1〜8 行目が Windows の共通の前処理、9〜10 行目が名前とコマンドの配列、11 行目からが Windows の新規の処理である。
+        $exe = Get-Command psmux.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $exe) {
+          [Console]::Error.WriteLine('koya: このコンテナには psmux がないため、セッション機能を使えません（koya rm -f --win で作り直すか、プロファイルを localhost/koya/base から作ってください）')
+          exit 127
+        }
+        $exe = $exe.Source
+        $conf = @()
+        if (Test-Path -LiteralPath 'C:\ProgramData\koya\tmux.conf') { $conf = @('-f', 'C:\ProgramData\koya\tmux.conf') }
+        $name = 'a''b'
+        $cmd = @('claude', 'x‘‘y')
+        if ($cmd.Count -eq 0) {
+          $cmd = @('pwsh.exe', '-NoLogo')
+        } else {
+          $app = Get-Command -Name $cmd[0] -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not ($app -and $app.Extension -eq '.exe')) {
+            $q = foreach ($a in $cmd) { "'" + ($a -replace "['‘’‚‛]", '$0$0') + "'" }
+            $inner = '& ' + ($q -join ' ') + '; exit $LASTEXITCODE'
+            $cmd = @('pwsh.exe', '-NoLogo', '-NoProfile', '-EncodedCommand', [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($inner)))
+          }
+        }
+        & $exe @conf new-session -A -D -s $name -- @cmd
+        exit $LASTEXITCODE
+      （行の頭の空白 2 つは字下げで、字下げの深さは、上のとおり 0・2・4 の空白）
+  - id: AC-0006-16
+    requirement: REQ-0006-08
+    given: >-
+      AC-0006-15 と同じ単体の検査
+    when: >-
+      名前 shell、コマンド無しで作る
+    then: >-
+      戻したスクリプトの $name の行は「$name = 'shell'」、$cmd の行は「$cmd = @()」で、ほかの行は AC-0006-15 と同じである
+  - id: AC-0006-17
+    requirement: REQ-0006-10
+    given: >-
+      作業ディレクトリはホームでも最上位でもない。PATH に偽の podman がある
+    when: >-
+      koya attach -h を実行する。また、koya attach --help を実行する
+    then: |
+      どちらも、標準出力に次の文がそのまま出て（末尾は改行 1 つ）、終了コードは 0 である。偽の podman には何も出ない。
+        使い方: koya attach [--win] [プロファイル] [セッション]
+
+        このディレクトリのコンテナのセッションにつなぎ直します。
+        セッションを省略したときは、セッションが1つだけならそれにつなぎます。
+        --win を付けると Windows コンテナのセッションにつなぎます。
+  - id: AC-0006-18
+    requirement: REQ-0006-10
+    given: >-
+      PATH に偽の podman がある
+    when: >-
+      koya attach -x を実行する。また、koya attach a b c を実行する
+    then: |
+      1 つ目は、標準エラーに次の文が出て、終了コードは 1 である（最後の行の後に、使い方の末尾の改行と、エラーの行の改行の 2 つが続く）。
+        koya: flag provided but not defined: -x
+
+        使い方: koya attach [--win] [プロファイル] [セッション]
+
+        このディレクトリのコンテナのセッションにつなぎ直します。
+        セッションを省略したときは、セッションが1つだけならそれにつなぎます。
+        --win を付けると Windows コンテナのセッションにつなぎます。
+      2 つ目は、標準エラーに「koya: 」に続けて AC-0006-17 の使い方の文がそのまま出て（最後の行の後に改行が 2 つ続く）、終了コードは 1 である。どちらも偽の podman には何も出ない
+  - id: AC-0006-19
+    requirement: REQ-0006-13
+    given: >-
+      作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、常駐の隔離環境 <コンテナの名前>（プロファイル base）は起動中である。koya の標準入力と標準出力は擬似端末（pty）で、TERM は xterm である
+    when: >-
+      koya attach base work を実行する
+    then: |
+      偽の podman は、container inspect のあとに、koya のプロセスを置き換えて「exec -i -t -e TERM=xterm -w /tmp/x/proj <コンテナの名前> sh -c <つなぐスクリプト> koya-session work」を受け取る（セッションの一覧の exec は出ない）。
+      プロセスを置き換えることの確かめ方：偽の podman は exec -i -t を受け取ったときに自分のプロセス ID（$$）を記録し、テストはそれが koya のプロセス ID と同じであることを確かめる。
+      <つなぐスクリプト> は、改行 1 つで始まり、AC-0006-12 の <新規のスクリプト> の 1〜9 行目（name=$1; shift まで）と空行に続けて、次の行がそのまま並び、最後の行の末尾に改行 1 つが付く。
+        if ! tmux has-session -t "=$name" 2>/dev/null; then
+          echo "koya: セッション $name はありません" >&2
+          exit 1
+        fi
+        exec tmux $conf attach-session -d -t "=$name"
+  - id: AC-0006-20
+    requirement: REQ-0006-13
+    given: >-
+      Windows コンテナのつなぐコマンドを作る処理の単体の検査
+    when: >-
+      名前 s で作る
+    then: |
+      「pwsh.exe」「-NoLogo」「-NoProfile」「-EncodedCommand」「<Base64>」の 5 つの引数になる。戻したスクリプトは、AC-0006-15 の共通の前処理の 8 行、「$name = 's'」の行に続けて、次の行がそのまま並び、最後の行の末尾に改行 1 つが付く。
+        & $exe has-session -t "=$name" 2>$null
+        if ($LASTEXITCODE -ne 0) {
+          [Console]::Error.WriteLine("koya: セッション $name はありません")
+          exit 1
+        }
+        & $exe @conf attach-session -d -t "=$name"
+        exit $LASTEXITCODE
+  - id: AC-0006-21
+    requirement: REQ-0006-12
+    given: >-
+      Windows コンテナのセッションの一覧を求める処理の単体の検査。Windows コンテナ用のエンジン（偽物）があり、コンテナ c がある
+    when: >-
+      コンテナ c のセッションの一覧を求める
+    then: |
+      エンジンに「exec c pwsh.exe -NoLogo -NoProfile -EncodedCommand <Base64>」を出す。<Base64> を戻したスクリプトは、次の 3 行がそのまま並び、最後の行の末尾に改行 1 つが付く（`t は PowerShell のタブの書き方で、バッククォートと t の 2 文字）。
+        $exe = Get-Command psmux.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($exe) { & $exe.Source ls -F "#{session_name}`t#{session_attached}" 2>$null }
+        exit 0
+  - id: AC-0006-22
+    requirement: REQ-0006-12
+    given: >-
+      作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、常駐の隔離環境（プロファイル base）は起動中である。koya の標準入力と標準出力は擬似端末（pty）である。
+      セッションの一覧の exec（exec <コンテナの名前> sh -c …）は、(1) 「  main<タブ>1  」と改行、空行、「bad」と改行 を出して成功する、(2) 「a<タブ>0」「b<タブ>1」の 2 行を出して成功する、(3) 終了コード 1 で終わる
+    when: >-
+      それぞれで koya attach base を実行する
+    then: >-
+      (1) は、セッション main につなぎ、最後の exec のコマンドは「sh -c <つなぐスクリプト> koya-session main」である。
+      (2) は、標準エラーに「koya: セッションが複数あります。名前を指定してください: a, b」と出て、終了コードは 1 である。
+      (3) は、標準エラーに「koya: base のコンテナにセッションはありません」と出て、終了コードは 1 である。
+      どれも、セッションの一覧の exec の引数は「exec <コンテナの名前> sh -c command -v tmux >/dev/null 2>&1 && tmux ls -F '#{session_name}<タブ>#{session_attached}' 2>/dev/null」（sh -c の後ろは 1 つの引数）で、-i も -t も付かない
+  - id: AC-0006-23
+    requirement: REQ-0006-11
+    given: >-
+      作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、プロファイル base の常駐の隔離環境の container inspect は、(1) 失敗する、(2) 状態 exited を返す。koya の標準入力と標準出力はパイプである
+    when: >-
+      それぞれで koya attach base を実行する
+    then: >-
+      どちらも、標準エラーに「koya: このディレクトリに起動中の base のコンテナはありません（koya ls で確認できます）」と出て、終了コードは 1 である（端末の検査より先に、コンテナを確かめる）
+  - id: AC-0006-24
+    requirement: REQ-0006-11
+    given: >-
+      作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、常駐の隔離環境（プロファイル base）は起動中である。koya の標準入力はパイプ、標準出力は擬似端末（pty）である
+    when: >-
+      koya attach base を実行する
+    then: >-
+      標準エラーに「koya: koya attach は端末から実行してください（ssh なら -t を付けてください）」と出て、終了コードは 1 である。セッションの一覧の exec は出ない
+  - id: AC-0006-25
+    requirement: REQ-0006-11
+    given: >-
+      作業ディレクトリ /tmp/x/proj に、1 行目が「# comment」、2 行目が「  web  」の .koya ファイルがある。環境変数 KOYA_PROFILE は python である。PATH に偽の podman があり、container inspect は失敗する
+    when: >-
+      koya attach を実行する。また、koya attach node を実行する
+    then: >-
+      1 つ目は、プロファイル web のコンテナの名前（koya-web-proj-<8 文字>）で container inspect を出し、標準エラーに「koya: このディレクトリに起動中の web のコンテナはありません（koya ls で確認できます）」と出る。
+      2 つ目は、プロファイル node のコンテナの名前で container inspect を出し、「koya: このディレクトリに起動中の node のコンテナはありません（koya ls で確認できます）」と出る。どちらも終了コードは 1 である
+  - id: AC-0006-26
+    requirement: REQ-0006-11
+    given: >-
+      作業ディレクトリはホームディレクトリそのものである。PATH に偽の podman があり、container inspect は失敗する
+    when: >-
+      koya attach base を実行する。また、koya attach --win --linux を実行する
+    then: >-
+      1 つ目は、作業ディレクトリの検査のエラーにならず、container inspect を出して「koya: このディレクトリに起動中の base のコンテナはありません（koya ls で確認できます）」で終わる。
+      2 つ目は、標準エラーに「koya: --win と --linux は同時に指定できません」と出て、終了コードは 1 で、偽の podman には何も出ない
+  - id: AC-0006-27
+    requirement: REQ-0006-13
+    given: >-
+      Linux の機械で、PATH に、has-session では終了コード 1 で終わり、ほかは引数を記録する偽の tmux を置いた一時ディレクトリがある（tput は成功する）
+    when: >-
+      つなぐスクリプトを「sh -c <つなぐスクリプト> koya-session work」で動かす。また、偽の tmux の has-session を成功させて、同じく動かす
+    then: >-
+      1 つ目は、標準エラーに「koya: セッション work はありません」と出て、終了コードは 1 である。
+      2 つ目は、偽の tmux が「has-session -t =work」と「attach-session -d -t =work」を受け取る（/etc/koya/tmux.conf があるときは、attach-session にだけ -f /etc/koya/tmux.conf が付く）
+  - id: AC-0006-29
+    requirement: REQ-0006-11
+    given: >-
+      koya attach の処理をプロセスの中で動かす単体の検査で、エンジンを用意する処理（REQ-0006-11 の (4)）を、Windows コンテナ用のエンジン（偽物。受け取った引数を記録し、container inspect は失敗する）を返すものに差し替える（Linux の機械で動かせる）。
+      作業ディレクトリ /tmp/x/proj に、1 行目が web の .koya ファイルがある。環境変数 KOYA_WIN_PROFILE は winp、KOYA_PROFILE は python である
+    when: >-
+      koya attach --win を実行する。また、koya attach --win other を実行する
+    then: >-
+      1 つ目は、Windows コンテナ用のエンジン（偽物）が、プロファイル winp のコンテナの名前（koya-winp-proj-<8 文字>）で container inspect を受け取り、エラーの文は「このディレクトリに起動中の winp のコンテナはありません（koya ls で確認できます）」である（.koya ファイルの web も KOYA_PROFILE の python も使わない）。
+      2 つ目は、プロファイル other のコンテナの名前で container inspect を受け取る
+  - id: AC-0006-30
+    requirement: REQ-0006-10
+    given: >-
+      作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、常駐の隔離環境（プロファイル base）は起動中で、セッションの一覧の exec は「main<タブ>0」を出して成功する。koya の標準入力と標準出力は擬似端末（pty）である
+    when: >-
+      koya attach --linux base を実行する
+    then: >-
+      --linux を受け付け、Linux コンテナ用のエンジン（偽の podman）に「exec -i -t … <コンテナの名前> sh -c <つなぐスクリプト> koya-session main」を出す
+  - id: AC-0006-31
+    requirement: REQ-0006-12
+    given: >-
+      AC-0006-22 と同じ偽の podman で、セッションの一覧の exec は、何も出さずに（空白と改行だけを出して）成功する
+    when: >-
+      koya attach base を実行する
+    then: >-
+      一覧は 0 個で、標準エラーに「koya: base のコンテナにセッションはありません」と出て、終了コードは 1 である
+  - id: AC-0006-32
+    requirement: REQ-0006-12
+    given: >-
+      作業ディレクトリ /tmp/x/proj。PATH に、受け取った引数を記録する偽の podman があり、常駐の隔離環境（プロファイル base）は起動中である。koya の標準入力と標準出力は擬似端末（pty）である
+    when: >-
+      koya attach base my.sess を実行する
+    then: >-
+      偽の podman はセッションの一覧の exec（exec <コンテナの名前> sh -c …）を受け取らず、最後の exec のコマンドは「sh -c <つなぐスクリプト> koya-session my.sess」である（. を - に置き換えない）
+  - id: AC-0006-33
+    requirement: REQ-0006-12
+    given: >-
+      セッションの一覧を求めて読む処理の単体の検査。エンジン（偽物）は、セッションの一覧の exec に、「a<タブ>0」「b<タブ>1」「c<タブ>00」「d<タブ> 0」「e<タブ>」の 5 行を出して成功する
+    when: >-
+      コンテナのセッションの一覧を求める
+    then: >-
+      一覧は a、b、c、d の 4 つで、この順に並び、つながっているのは b、c、d である（a だけがつながっていない）。
+      e は、行の前後の空白を取ると末尾のタブも取れてタブが無い行になるので、一覧に入らない
+
+  - id: AC-0006-34
+    requirement: REQ-0006-09
+    given: >-
+      Windows で、PowerShell 7（pwsh.exe）があり、C:\ProgramData\koya\tmux.conf は無い（もとからあれば、利用者の設定を上書きしないよう、このテストは動かさない）。
+      偽の psmux.exe（テストの中で Go でビルドした本物の .exe。渡された引数を 1 行に 1 つずつファイルに記録し、終了コード 3 で終わる）を置いたフォルダー <F> を用意する。
+      スクリプトを動かすときの PATH は、(a)(b)(d) では <F> と C:\Windows\System32 だけ、(c) では C:\Windows\System32 だけにする（claude はアプリケーションとして見つからない）
+    when: >-
+      AC-0006-15 と同じ処理で、名前 a'b のスクリプトを作り、pwsh.exe -NoProfile -EncodedCommand で動かす。
+      (a) 偽の psmux.exe のフォルダーを PATH の先頭に置き、コマンドを cmd.exe と /c（2 語）にする。
+      (b) 同じく PATH に置き、コマンドを claude と「x‘y」（2 語。claude はアプリケーションとして見つからない）にする。
+      (c) 偽の psmux.exe を PATH に置かず、コマンドを cmd.exe にする。
+      (d) C:\ProgramData\koya\tmux.conf を置き（テストの終わりに消す）、(a) と同じに動かす
+    then: |
+      (a) 偽の psmux.exe に、new-session、-A、-D、-s、a'b、--、cmd.exe、/c の 8 つの引数がこの順で渡り（-f は付かない）、スクリプトは終了コード 3 で終わる。
+      (b) 偽の psmux.exe に、new-session、-A、-D、-s、a'b、--、pwsh.exe、-NoLogo、-NoProfile、-EncodedCommand、<B> の 11 個の引数がこの順で渡り、
+        <B> を Base64 から戻して UTF-16LE として読むと「& 'claude' 'x‘‘y'; exit $LASTEXITCODE」である。スクリプトは終了コード 3 で終わる。
+      (c) 標準エラーに AC-0006-15 の 3 行目の文と改行が出て、スクリプトは終了コード 127 で終わる。
+      (d) 偽の psmux.exe に、-f、C:\ProgramData\koya\tmux.conf に続けて (a) と同じ 8 つの引数がこの順で渡る。
+      pwsh.exe が無い環境（Windows 以外）では、この受入基準のテストは動かさない（結果は Windows の CI で得る）

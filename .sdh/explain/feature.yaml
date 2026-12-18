@@ -1,0 +1,19 @@
+format: sdh/explain@1
+bundle: feature
+fingerprint: 1f19a7eb29f56131
+voices:
+  z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
+  m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
+steps:
+  - { target: page-top, who: z, text: 結論から言います。機能仕様の承認で決めることは 4 件です。前回の 7 件から減りました。 }
+  - { target: sheet-point, who: z, text: 中身は設計書にあります。よければ sdh approve feature を打ちます。, say: 中身は設計書にあります。よければ、エスディーエイチ、アプルーブ、フィーチャーを打ちます。 }
+  - { target: sheet-decide, who: z, text: ここからは決めることです。4 件あります。 }
+  - { target: q-1, who: z, text: 1 番は、権限を広げる設定や、隔離を外す設定を含む要求が 8 件あることです。 }
+  - { target: q-1, who: m, text: それは前回、このままにすると決めましたよね？ }
+  - { target: q-1, who: z, text: そうです。今回は、組み合わせても受け入れる理由を、各要求に書き足しました。その理由でよいかを見ます。 }
+  - { target: q-2, who: z, text: 2 番は、要求 181 件を、旧版と同じにするという共通の理由でまとめて決めていることです。 }
+  - { target: q-3, who: z, text: 3 番は、9 件に、共通の理由とは別の決定を補足として書き足していることです。 }
+  - { target: q-3, who: z, text: 前回の 2 件に、今回の権限の理由を書き足した要求が加わりました。 }
+  - { target: q-4, who: z, text: 4 番は、1 件の要求が、共通の理由に ADR-0003 を足した理由で決めていることです。, say: 4 番は、1 件の要求が、共通の理由に、エーディーアール、ぜろぜろぜろさんを足した理由で決めていることです。 }
+  - { target: diff, who: z, text: 前回からは、機能の目的、受入基準 2 件、流れとの結び付きを足し、埋め込みの文言を直しました。 }
+  - { target: page-top, who: z, text: まとめます。先に見るのは、権限の理由と、補足に書いた別の決定です。 }

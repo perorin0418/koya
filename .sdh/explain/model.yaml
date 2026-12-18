@@ -1,0 +1,18 @@
+format: sdh/explain@1
+bundle: model
+fingerprint: 98ba5dd66ad748ae
+voices:
+  z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
+  m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
+steps:
+  - { target: page-top, who: z, text: 結論から言います。戦術設計の承認で決めることは 3 件です。気になる所が 1 件あります。 }
+  - { target: sheet-point, who: z, text: ほかは、まとめて引き受けるものと、確かめるものが 1 件ずつです。中身は設計書にあります。 }
+  - { target: sheet-point, who: z, text: よければ sdh approve model を打ちます。視野と戦略設計が有効になってから記録できます。, say: よければ、エスディーエイチ、アプルーブ、モデルを打ちます。視野と戦略設計が有効になってから記録できます。 }
+  - { target: sheet-decide, who: z, text: ここからは決めることです。3 件あります。 }
+  - { target: q-1, who: z, text: 1 番は、93 件の要素を、旧版と同じにするという共通の理由でまとめて決めていることです。 }
+  - { target: q-2, who: z, text: 2 番は気になる所です。5 件に、共通の理由とは別の決定を、補足として書き足しています。 }
+  - { target: q-2, who: m, text: 前回は 4 件でしたね。増えた 1 件は何ですか？ }
+  - { target: q-2, who: z, text: 流れから移した、リリースのタグと版の約束です。流れでなく、本体の更新の方針にすると決めたことを、補足に書きました。 }
+  - { target: q-3, who: z, text: 3 番は、2 件の不変条件が、共通の理由に ADR-0003 を足した理由で決めていることです。, say: 3 番は、2 件の不変条件が、共通の理由に、エーディーアール、ぜろぜろぜろさんを足した理由で決めていることです。 }
+  - { target: diff, who: z, text: 前回からは、本体の更新の方針を 1 件足し、流れを 1 本消しました。 }
+  - { target: page-top, who: z, text: まとめます。先に見るのは、補足に書いた別の決定 5 件です。 }

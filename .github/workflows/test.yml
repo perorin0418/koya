@@ -1,0 +1,48 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # 受入基準の中には、本物の podman があることを前提にするもの（AC-0004-47 など）があるので、必ず入れる
+      - name: install podman
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman
+          podman --version
+      - name: go vet
+        run: go vet ./...
+      # 結果は go test -json で残し、手元の sdh attest に読ませる（Windows・podman の受入基準を受領証に入れるため）
+      - name: go test
+        run: go test -json ./... > go-test-linux.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: go-test-linux
+          path: go-test-linux.json
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        shell: bash
+        run: go test -json ./... > go-test-windows.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: go-test-windows
+          path: go-test-windows.json

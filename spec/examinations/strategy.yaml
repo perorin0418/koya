@@ -1,0 +1,33 @@
+format: sdh/signoff@1
+kind: examination
+bundle: strategy
+by: 16815485+perorin0418@users.noreply.github.com
+at: "2026-12-18T15:42:43Z"
+tool_version: 0.4.4
+files:
+    - path: spec/flows/FLOW-0001.yaml
+      blob: e4e1b30c7de1a75c360881d21d77d3a82c125fde
+    - path: spec/flows/FLOW-0002.yaml
+      blob: 1503513ac8601a16e688c97e4ceb91119e79e551
+    - path: spec/flows/FLOW-0003.yaml
+      blob: ed5c3d572cd9b80aae213bcf8c1412e0c29730e4
+    - path: spec/flows/FLOW-0004.yaml
+      blob: 02589f464863144d14aedd21f7c83a8782b2081d
+    - path: spec/flows/FLOW-0006.yaml
+      blob: 684bc0f8b8d2e6e568d23bf2f8fe8c3d93a87fef
+    - path: spec/flows/FLOW-0007.yaml
+      blob: f03527ff8eac375519fc6b6c726f6ed601742f9b
+    - path: spec/flows/FLOW-0008.yaml
+      blob: e97a58614a17a688c04e83cabafa8b17ff008069
+    - path: spec/flows/FLOW-0009.yaml
+      blob: b8251a8b3eaf0af530d2066fb4bb4f7812bff548
+    - path: spec/flows/FLOW-0010.yaml
+      blob: ca52a2a59975c0c044b824de4022962b6ef2cc7e
+    - path: spec/flows/FLOW-0011.yaml
+      blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
+    - path: spec/strategic/context-map.yaml
+      blob: b7034e9374c9eb0465bae917de0c9b4a2a16d3a0
+    - path: spec/strategic/glossary.yaml
+      blob: 8f9aaeb6642dc0ef33a64a10559df991823434f7
+round: 1
+epoch: 0

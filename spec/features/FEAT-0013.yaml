@@ -1,0 +1,134 @@
+format: sdh/feature@1
+id: FEAT-0013
+title: リリースのスクリプト（scripts/build-release.sh）
+purpose: 配布する人が、各 OS・CPU 向けの配布物と checksums.txt を、本体の更新が探す形で取り違えずに作れるようにする（人が決めた：2026-12-18）
+requirements:
+  - id: REQ-0013-01
+    ears: >-
+      リリースのスクリプト scripts/build-release.sh を実行したとき（bash scripts/build-release.sh … と、先頭行 #!/usr/bin/env bash による直接の実行 scripts/build-release.sh … のどちらでも同じ）、システムは、最初の引数を、実行ファイルに埋め込む版（例：v0.3.0。以下「版」。形は確かめない）として受け取らなければならない。
+      版の形（v で始まるか、数と . の並びか）は確かめず、2.0.0 や vv3 もそのまま受け取らなければならない。2 つ目とそれより右の引数は無視しなければならない。
+      スクリプトの中身は、旧版（コミット abf29d8）の scripts/build-release.sh とバイト単位で同じ（SHA-256 は cf2888cb51e12f45c449464d91c11b3b217137786ad104bcf261cb966840289e）にし、リポジトリには実行の権限を付けて置く（git のモード 100755）。
+      このため、版を受け取る version=${1:?…} の行は 6 行目にある。
+      スクリプトは set -euo pipefail で動く。次のコマンドのどれかが 0 以外の終了コードで終わったら、システムは、そこで止まって、その終了コードで終わらなければならない（できかけの dist/ はそのまま残る）：
+      リポジトリの最上位へ移る cd、dist を消す rm -rf、dist・dist/<フォルダーの名前> を作る mkdir -p、go build、README.md を写す cp、zip を作る ( cd dist && python3 … ) と tar.gz を作る tar、dist/<フォルダーの名前> を消す rm -r、( cd dist && sha256sum … ) と、ls -l dist。
+      Windows かを確かめる [ "$os" = windows ] && bin=koya.exe の [ … ] が偽になるのは、&& の左側なので止まらない。
+      版が無いか空なら、システムは、何も作らず消さずに（dist も、その中身も、そのまま残る）、bash の ${1:?…} の書き方で、標準エラーに「<スクリプトのパス>: line 6: 1: 使い方: <スクリプトのパス> <バージョン（例: v0.3.0）>」と改行を出し、終了コード 1 で終わらなければならない。
+      <スクリプトのパス> は、実行したときのパス（$0。例：scripts/build-release.sh）
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。スクリプトは koya の実行ファイルの一部ではないので、どの規則に従うかは、配布物の規則（update の Release の INV-0401）と版の規則（INV-0402）に寄せる。
+      バイト単位で同じにするのは、エラーの文の行番号（line 6）を含めて、旧版と同じ振る舞いにするため
+    touches:
+      context: update
+      elements: [INV-0401, INV-0402, POL-0403]
+  - id: REQ-0013-02
+    ears: >-
+      版を受け取ったとき、システムは、今のディレクトリによらず、cd "$(dirname "$0")/.."（スクリプトのパス $0 の dirname に /.. を付けた先。リポジトリの最上位）に移り、dist を中身ごと消し（無くてもよい）、空の dist を作らなければならない。
+      続けて、次の OS・CPU の組を、この順に 1 つずつ処理しなければならない：linux/amd64、linux/arm64、darwin/amd64、darwin/arm64、windows/amd64、windows/arm64。
+      組ごとに、(1) フォルダーの名前を koya_<版の先頭の v を 1 つ除いたもの>_<OS>_<CPU>（vv1.0.0 なら v1.0.0。v で始まらなければ版のまま。update の INV-0401・POL-0403 と同じ）、実行ファイルを Windows なら koya.exe、それ以外なら koya とし、
+      (2) dist/<フォルダーの名前> を作り、
+      (3) 環境変数 CGO_ENABLED=0・GOOS=<OS>・GOARCH=<CPU> を付けて、go build -trimpath -ldflags "-s -w -X main.version=<版>" -o dist/<フォルダーの名前>/<実行ファイル> ./cmd/koya を実行し（版は v を除かず、受け取ったまま埋め込む。update の INV-0402 の埋め込んだ値）、
+      (4) リポジトリの最上位の README.md を dist/<フォルダーの名前>/ に写し、
+      (5) Windows なら dist の中で python3 -m zipfile -c <フォルダーの名前>.zip <フォルダーの名前> を実行して配布物 dist/<フォルダーの名前>.zip を作り、それ以外なら tar -C dist -czf dist/<フォルダーの名前>.tar.gz <フォルダーの名前> を実行して配布物 dist/<フォルダーの名前>.tar.gz を作り（どちらもフォルダー <フォルダーの名前>/ ごと入る）、
+      (6) dist/<フォルダーの名前> を消す、を (1)〜(6) の順に行わなければならない
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。配布物の名前は、本体の更新が探す名前（update の INV-0401・POL-0403）と一致させる。CGO_ENABLED=0 で、C のライブラリに頼らない実行ファイルにする
+    touches:
+      context: update
+      elements: [INV-0401, INV-0402, POL-0403]
+  - id: REQ-0013-03
+    ears: >-
+      6 つの組をすべて処理し終えたとき、システムは、dist の中で sha256sum koya_* を実行して、その標準出力（配布物ごとに「<SHA-256 の 16 進 64 文字>  <配布物の名前>」の行。行は koya_* のシェルの展開の順）を dist/checksums.txt に書き、
+      続けて ls -l dist を実行して、その出力を標準出力に出し、終了コード 0 で終わらなければならない。
+      この機能仕様で配布物と呼ぶのは、REQ-0013-02 の (5) で作るアーカイブだけで、checksums.txt は配布物に含めない（koya_* に当たらないので、checksums.txt 自身の行も無い）。
+      配布物の名前は、フォルダーの名前の末尾へ拡張子 .zip か .tar.gz を足したもの
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。本体の更新が、配布物を checksums.txt の SHA-256 で照合するため
+    touches:
+      context: update
+      elements: [INV-0401, POL-0403]
+acceptance:
+  - id: AC-0013-01
+    requirement: REQ-0013-01
+    given: >-
+      一時ディレクトリ <R> に、このリポジトリの scripts/build-release.sh を、実行の権限を保ったまま <R>/scripts/build-release.sh に写し、README.md を置いた。<R>/dist/old というディレクトリがある
+    when: >-
+      <R> で bash scripts/build-release.sh を実行する。また、bash scripts/build-release.sh "" と、直接の実行 scripts/build-release.sh を実行する
+    then: >-
+      どれも、標準エラーに「scripts/build-release.sh: line 6: 1: 使い方: scripts/build-release.sh <バージョン（例: v0.3.0）>」と改行が出て、終了コードは 1 である。<R>/dist/old は残り、<R>/dist にほかのものは作られない
+  - id: AC-0013-02
+    requirement: REQ-0013-02
+    given: >-
+      一時ディレクトリ <R> に、このリポジトリの scripts/build-release.sh を、実行の権限を保ったまま <R>/scripts/build-release.sh に写し、中身が「readme」と改行の README.md を置いた。<R>/dist/old というディレクトリがある。
+      PATH の先頭に偽の go があり、呼ばれるたびに「CGO_ENABLED=<値> GOOS=<値> GOARCH=<値> <引数を空白でつないだもの>」の 1 行をログに足し、-o の次の引数のパスに「bin」と改行を書いて、終了コード 0 で終わる。
+      python3・tar・sha256sum は本物がある
+    when: >-
+      <R> とは別のディレクトリで bash <R>/scripts/build-release.sh v1.2.3 extra を実行する（2 つ目の引数 extra は無視される）。また、続けて、ログを空にし、<R>/dist/old を作り直してから、直接の実行 <R>/scripts/build-release.sh v1.2.3 を実行する
+    then: |
+      どちらも同じ結果になる。
+      終了コードは 0 で、ログは次の 6 行である（この順）。
+        CGO_ENABLED=0 GOOS=linux GOARCH=amd64 build -trimpath -ldflags -s -w -X main.version=v1.2.3 -o dist/koya_1.2.3_linux_amd64/koya ./cmd/koya
+        CGO_ENABLED=0 GOOS=linux GOARCH=arm64 build -trimpath -ldflags -s -w -X main.version=v1.2.3 -o dist/koya_1.2.3_linux_arm64/koya ./cmd/koya
+        CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 build -trimpath -ldflags -s -w -X main.version=v1.2.3 -o dist/koya_1.2.3_darwin_amd64/koya ./cmd/koya
+        CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 build -trimpath -ldflags -s -w -X main.version=v1.2.3 -o dist/koya_1.2.3_darwin_arm64/koya ./cmd/koya
+        CGO_ENABLED=0 GOOS=windows GOARCH=amd64 build -trimpath -ldflags -s -w -X main.version=v1.2.3 -o dist/koya_1.2.3_windows_amd64/koya.exe ./cmd/koya
+        CGO_ENABLED=0 GOOS=windows GOARCH=arm64 build -trimpath -ldflags -s -w -X main.version=v1.2.3 -o dist/koya_1.2.3_windows_arm64/koya.exe ./cmd/koya
+      偽の go が受け取った -ldflags の値は「-s -w -X main.version=v1.2.3」の 1 つの引数である（ログでは空白でつないだので分かれて見える）。go は <R> を今のディレクトリとして呼ばれる。
+      <R>/dist の中身は、ちょうど次の 7 つのファイルで、<R>/dist/old も、<フォルダーの名前> のフォルダーも残っていない。
+        checksums.txt
+        koya_1.2.3_darwin_amd64.tar.gz
+        koya_1.2.3_darwin_arm64.tar.gz
+        koya_1.2.3_linux_amd64.tar.gz
+        koya_1.2.3_linux_arm64.tar.gz
+        koya_1.2.3_windows_amd64.zip
+        koya_1.2.3_windows_arm64.zip
+      koya_1.2.3_linux_amd64.tar.gz の中身は、ちょうど koya_1.2.3_linux_amd64/、koya_1.2.3_linux_amd64/koya（中身は「bin」と改行）、koya_1.2.3_linux_amd64/README.md（中身は「readme」と改行）の 3 つである（ほかの .tar.gz も、名前と実行ファイルが違うだけで同じ形）。
+      koya_1.2.3_windows_amd64.zip の中身は、ちょうど koya_1.2.3_windows_amd64/、koya_1.2.3_windows_amd64/README.md、koya_1.2.3_windows_amd64/koya.exe の 3 つである（ほかの .zip も同じ形）
+  - id: AC-0013-03
+    requirement: REQ-0013-02
+    given: >-
+      AC-0013-02 と同じ環境である
+    when: >-
+      bash <R>/scripts/build-release.sh 2.0.0 を実行する。また、bash <R>/scripts/build-release.sh vv3 を実行する
+    then: >-
+      1 つ目は、配布物の名前が koya_2.0.0_<OS>_<CPU>.tar.gz（Windows は .zip）で、偽の go が受け取る -ldflags の値は「-s -w -X main.version=2.0.0」である。
+      2 つ目は、配布物の名前が koya_v3_<OS>_<CPU>.tar.gz（Windows は .zip。先頭の v を 1 つだけ除く）で、-ldflags の値は「-s -w -X main.version=vv3」である
+  - id: AC-0013-04
+    requirement: REQ-0013-01
+    given: >-
+      AC-0013-02 と同じ環境で、偽の go は GOOS が windows のときだけ、ログの 1 行は足し、-o のファイルは書かずに、終了コード 3 で終わる
+    when: >-
+      bash <R>/scripts/build-release.sh v1.2.3 を実行する
+    then: >-
+      終了コードは 3 である。ログは 5 行（windows/amd64 まで）で、windows/arm64 の go build は呼ばれない。
+      <R>/dist には linux・darwin の 4 つの .tar.gz とフォルダー koya_1.2.3_windows_amd64 が残り、checksums.txt は作られない
+  - id: AC-0013-05
+    requirement: REQ-0013-03
+    given: >-
+      AC-0013-02 と同じ環境で、環境変数 LC_ALL が C である
+    when: >-
+      bash <R>/scripts/build-release.sh v1.2.3 を実行する
+    then: >-
+      <R>/dist/checksums.txt は 6 行で、上から koya_1.2.3_darwin_amd64.tar.gz、koya_1.2.3_darwin_arm64.tar.gz、koya_1.2.3_linux_amd64.tar.gz、koya_1.2.3_linux_arm64.tar.gz、koya_1.2.3_windows_amd64.zip、koya_1.2.3_windows_arm64.zip の順に、
+      各行が「<そのファイルの SHA-256 の小文字の 16 進 64 文字>」、空白 2 つ、ファイルの名前である（checksums.txt 自身は含まない）。
+      標準出力は「total 」で始まる行に続けて、dist の 7 つのファイルを ls -l の形で並べたものである
+  - id: AC-0013-06
+    requirement: REQ-0013-01
+    given: >-
+      このリポジトリを git で取り出した作業ツリーがある
+    when: >-
+      このリポジトリの scripts/build-release.sh の SHA-256 と git のモードを求める（git ls-files -s）
+    then: >-
+      SHA-256 は cf2888cb51e12f45c449464d91c11b3b217137786ad104bcf261cb966840289e（旧版の scripts/build-release.sh と同じ）で、git のモードは 100755 である。
+      6 行目は「version=${1:?使い方: $0 <バージョン（例: v0.3.0）>}」である
+  - id: AC-0013-07
+    requirement: REQ-0013-02
+    given: >-
+      Linux で go・python3・sha256sum がある。このリポジトリの作業ツリーを一時フォルダーに写し、そこで scripts/build-release.sh v9.9.9 を実行して dist/ を作る（リポジトリの dist/ には触れない）。
+      偽の API のサーバー（Go の net/http/httptest で立てたもの）は、/repos/perorin0418/koya/releases/latest に、tag_name が v9.9.9 で、
+      dist/ の各ファイル（配布物 6 つと checksums.txt）を、ファイル名を name、偽の API のサーバーの上の取得先を browser_download_url にした添付として返し、各取得先で dist/ のそのファイルを返す。
+      koya を -ldflags "-X main.version=v1.0.0 -X main.apiBase=<偽の API のサーバーの URL>/" でビルドした実行ファイルを、一時フォルダーに置く
+    when: >-
+      その実行ファイルで koya self-update を実行し、続けて、入れ替わった同じパスの実行ファイルで koya version を実行する
+    then: >-
+      self-update は、今の OS・CPU 向けの配布物（koya_9.9.9_linux_<CPU>.tar.gz）と、checksums.txt のその配布物の行を見つけ、チェックサムが合って、終了コード 0 で終わる。
+      koya version は標準出力に「koya v9.9.9」と改行を出す（リリースのスクリプトが埋め込んだ版と、リリースのタグが同じ文字列で、本体の更新が探す名前・読む形と一致する。update の POL-0403）

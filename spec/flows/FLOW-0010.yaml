@@ -1,0 +1,26 @@
+format: sdh/flow@1
+id: FLOW-0010
+title: コンテナに目印を記録し、読み戻して koya のコンテナを見分ける
+carries: Labels
+steps:
+  - context: environment
+    produces: ContainerSpec      # 作成の要求に目印（koya.managed・koya.profile・koya.workdir・koya.hash・koya.opts、使い捨てなら koya.oneshot）を入れる（environment の INV-0002・INV-0012）
+  - context: engine
+    via: REL-0001                # 作るときに、目印を --label <キー>=<値> でコンテナに記録する（engine の POL-0303・POL-0305）
+  - context: environment
+    via: REL-0005                # 目印をコンテナの状態（ContainerState）として読み戻し、koya ls・koya stop・koya rm・koya image rm で koya のコンテナを見分ける（environment の POL-0009・POL-0010。engine の POL-0310・POL-0317）
+end_to_end:
+  - id: E2E-0026
+    statement: >-
+      目印のキーと値は旧版と同じにする：koya.managed=true、koya.profile=<プロファイル>、koya.workdir=<ホストの作業ディレクトリの絶対パス（今のディレクトリを Go の filepath.Abs にしたもの）>、
+      koya.hash=<内容のハッシュ>、koya.opts=<作成時の設定の文字列>、使い捨てならさらに koya.oneshot=true。
+      そのため、旧版で作ったコンテナも、koya ls・koya stop・koya rm・koya image rm の対象になる。
+      読み戻しと見分け方は次のとおり。
+      一覧は、エンジンに ps -a -q --filter label=koya.managed=true を出し（koya ls・koya stop・koya rm は今の作業ディレクトリで label=koya.workdir=<作業ディレクトリ> も足す。koya ls -a は足さない。koya image rm は label=koya.profile=<プロファイル> を足す）、
+      出た ID をまとめて inspect して、名前（先頭の / を除く）・koya.profile・koya.workdir・状態・koya.hash・koya.opts を読む（engine の POL-0317）。絞り込みは、目印の値と文字列としてちょうど同じかで、エンジンが行う。
+      koya stop・koya rm でプロファイルを書いたときは、読み戻した koya.profile と書いた名前がちょうど同じものを、koya が選ぶ。
+      見分けたコンテナの操作（stop・rm -f）は、読み戻した名前で行う。koya.oneshot は記録するだけで、読み戻しにも見分けにも使わない（使い捨てのコンテナも同じく対象になる）。
+      koya run・koya attach は目印でなく、コンテナの名前の規則（E2E-0012）で inspect して、そのコンテナを見つける（見つけた後に koya.hash・koya.opts を比べるのは koya run だけで、koya attach は、あることと起動中であることを見るだけで比べない）
+    tolerance: 0
+    rationale: >-
+      人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。目印を変えると、koya を新しくしたときに、旧版で作ったコンテナが koya ls・stop・rm で見えなくなり、消せなくなるため
