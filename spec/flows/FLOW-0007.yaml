@@ -8,7 +8,7 @@ steps:
   - context: environment
     via: REL-0003                # タグと分離方式を受け取り、分離方式をコンテナの作成の要求（ContainerSpec）に入れる（koya build のビルドの経路は REL-0002 で、プロファイルからエンジンへ直接渡す。koya run では、受け取ったタグと分離方式を変えずに TargetSettings に組んでプロファイルへ戻し、プロファイルがビルドに使う）
   - context: engine
-    via: REL-0001                # コンテナの作成の --isolation に渡す。デーモンを使える状態にするとき（engine の INV-0310）は、隔離環境がプロファイルの型のままエンジンの型に移して渡す
+    via: REL-0001                # コンテナの作成の --isolation に渡す。デーモンを使える状態にするとき（engine の INV-0310）は、隔離環境がプロファイルの型のままエンジンの型に移して渡す（エンジンは決まっているかだけを確かめ、値は使わない）
 end_to_end:
   - id: E2E-0021
     statement: >-

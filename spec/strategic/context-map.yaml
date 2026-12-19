@@ -67,10 +67,10 @@ relations:
   # 人が決めた：DooD の結果は、作ったコンテナ 1 つについての結果で、エンジンの性質ではないため、DoodResult として分けて運ぶ。
   # environment と engine は、両方向の関係にする（REL-0001 は隔離環境が決めた値がエンジンへ進む向き、REL-0005 は engine の型を隔離環境が使う向き）。
   # 隔離環境は、自分のドメイン層の型（ContainerSpec・ContainerName など）で決めた値を、アプリケーション層でエンジンのドメイン層の型に移してエンジンを呼ぶ。
-  # WindowsBase は、koya run で 2 つの経路を通る。デーモンを使える状態にするとき（engine の INV-0310）は、プロファイルから受け取った型（REL-0003）のまま、エンジンの型に移す（隔離環境の型を通らない）。
+  # WindowsBase は、koya run で、エンジンへ届く経路が 2 つある（このほか、TargetSettings に組んでプロファイルへ戻す経路がある。REL-0003）。デーモンを使える状態にするとき（engine の INV-0310）は、プロファイルから受け取った型（REL-0003）のまま、エンジンの型に移す（隔離環境の型を通らない）。
   # コンテナの作成では、分離方式だけを隔離環境の作成の要求（ContainerSpec の Isolation）に入れ、エンジンの ContainerSpec に移す。
-  # エンジンの型を使うのは隔離環境の側なので、型の名前を書いて使うもの（EngineTraits を除く 14 個：DoodResult・ContainerState・WorkDir・ContentHash・CreationOptions・ContainerUser・Labels・ContainerName・ContainerSpec・WindowsBase・ContainerTarget・VolumeMount・GpuDevices・UncShare）は REL-0005 で運ぶ（CARRIES-TYPE）。
-  # このうち ContainerName・ContainerSpec・WindowsBase・ContainerTarget・VolumeMount・GpuDevices・UncShare は、型の持ち主を示すために並べる。この向き（エンジンから隔離環境へ）には値が流れないので、流れの段では REL-0005 でこれらを運ばない（値は REL-0001 で進む）。
+  # エンジンの型を使うのは隔離環境の側なので、型の名前を書いて使うもの（14 個：DoodResult・ContainerState・WorkDir・ContentHash・CreationOptions・ContainerUser・Labels・ContainerName・ContainerSpec・WindowsBase・ContainerTarget・VolumeMount・GpuDevices・UncShare）は REL-0005 で運ぶ（CARRIES-TYPE）。EngineTraits は、名前を書かずに値を受け取るもので、値がこの向きに流れるので運ぶ。
+  # このうち ContainerSpec・WindowsBase・ContainerTarget・VolumeMount・GpuDevices・UncShare は、型の持ち主を示すために並べる。この向き（エンジンから隔離環境へ）には値が流れないので、流れの段では REL-0005 でこれらを運ばない（値は REL-0001 で進む）。ContainerName は、読み戻したコンテナの状態（ContainerState の Name）として、この向きにも流れる（FLOW-0010）。
   # 共有フォルダーのボリューム（エンジンの集約 UncVolume）は、隔離環境がエンジンのドメイン層の関数（NewUncVolume）で組み、型の名前を書かずに渡す。
   # engine だけを上流にした片方向の関係にすると、隔離環境が決めた値（パス・ユーザー・作成時の設定）がエンジンへ進む流れ（FLOW-0001・0002・0004）を宣言できないため。
   - id: REL-0005
