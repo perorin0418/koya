@@ -147,7 +147,7 @@ terms:
       - context: profile
         definition: Windows コンテナのプロファイルの土台にするイメージのタグ（ltsc2025・ltsc2022・ltsc2019）と分離方式（process・hyperv）。ホストの Windows のビルド番号から決める
       - context: environment
-        definition: Windows コンテナのベースイメージのタグと分離方式のうち、コンテナを動かすときに --isolation に渡す分離方式
+        definition: プロファイルから受け取る、Windows コンテナのベースイメージのタグと分離方式。分離方式はコンテナを作るときに --isolation に渡す。koya run では、タグと分離方式を変えずに TargetSettings に組んでプロファイルへ戻す（ビルドの引数 BASE_TAG と --isolation）
       - context: engine
         definition: ビルドとコンテナの作成に --isolation として渡す分離方式
   - term: 古いイメージ
