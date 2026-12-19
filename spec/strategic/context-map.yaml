@@ -31,9 +31,10 @@ relations:
     upstream: environment
     downstream: engine
     pattern: conformist
-    carries: [ContainerSpec, WorkDir, ContainerUser, CreationOptions, ContentHash, WindowsBase, ContainerName, Labels, ContainerTarget, DoodResult]
+    carries: [ContainerSpec, WorkDir, ContainerUser, CreationOptions, ContentHash, WindowsBase, ContainerName, Labels, ContainerTarget, DoodResult, VolumeMount, GpuDevices, UncShare]
   # プロファイルが、イメージの作り方（Dockerfile・ビルドの引数・目印）と、イメージの一覧・削除・掃除を頼み、エンジンが実行する。
   # koya build・koya image ls・koya image prune・koya profiles は、プロファイルが受け持つ。
+  # エンジンの表示層（koya win）は、プロファイルの WindowsBase（BaseFor）を使うので、WindowsBase は REL-0002 で運ぶ（CARRIES-TYPE）。
   - id: REL-0002
     upstream: profile
     downstream: engine
@@ -62,7 +63,8 @@ relations:
   # 人が決めた：DooD の結果は、作ったコンテナ 1 つについての結果で、エンジンの性質ではないため、DoodResult として分けて運ぶ。
   # environment と engine は、両方向の関係にする（REL-0001 は隔離環境が決めた値がエンジンへ進む向き、REL-0005 は engine の型を隔離環境が使う向き）。
   # 隔離環境は、自分のドメイン層の型（ContainerSpec・ContainerName など）で決めた値を、アプリケーション層でエンジンのドメイン層の型に移してエンジンを呼ぶ。
-  # エンジンの型を使うのは隔離環境の側なので、その型（ContainerName・ContainerSpec・WindowsBase・ContainerTarget・VolumeMount・GpuDevices・UncShare）は REL-0005 で運ぶ（CARRIES-TYPE）。
+  # エンジンの型を使うのは隔離環境の側なので、型の名前を書いて使うもの（ContainerName・ContainerSpec・WindowsBase・ContainerTarget・VolumeMount・GpuDevices・UncShare）は REL-0005 で運ぶ（CARRIES-TYPE）。
+  # 共有フォルダーのボリューム（エンジンの集約 UncVolume）は、隔離環境がエンジンのドメイン層の関数（NewUncVolume）で組み、型の名前を書かずに渡す。
   # engine だけを上流にした片方向の関係にすると、隔離環境が決めた値（パス・ユーザー・作成時の設定）がエンジンへ進む流れ（FLOW-0001・0002・0004）を宣言できないため。
   - id: REL-0005
     upstream: engine
