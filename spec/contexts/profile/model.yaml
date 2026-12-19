@@ -17,6 +17,9 @@ value_objects:
     convention: { format: linux-or-windows }
   - name: ImageState
     convention: { format: koya-image-state }
+  # 系統ごとのビルドの設定（対象・ビルドの引数・--isolation。REQ-0003-14）。隔離環境が、系統ごとのプロファイルの置き場所を開くときに渡す（REL-0003 の carries。CARRIES-TYPE）。
+  - name: TargetSettings
+    convention: { format: koya-target-settings }
 aggregates:
   - name: Profile
     root: Profile

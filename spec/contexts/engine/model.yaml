@@ -26,6 +26,16 @@ value_objects:
     convention: { format: tag-isolation }
   - name: ContainerTarget
     convention: { format: linux-or-windows }
+  # コンテナの作り方（ContainerSpec）の部品で、隔離環境が決めた値をエンジンの型に移して渡すもの（REL-0005 の carries。CARRIES-TYPE）。
+  # VolumeMount は利用者の -v の 1 つ（共有フォルダーとしてつなぐときはボリュームの名前・マウント先・オプションも持つ）、
+  # GpuDevices は隔離環境が見つけた GPU のデバイスと所有 GID（environment の POL-0006）、
+  # UncShare は共有フォルダーとしてつなぐもの 1 つの資格情報（environment の POL-0008）。
+  - name: VolumeMount
+    convention: { format: koya-volume-mount }
+  - name: GpuDevices
+    convention: { format: koya-gpu-devices }
+  - name: UncShare
+    convention: { format: koya-unc-share }
   # 下流（隔離環境・プロファイル）に差し出すもの（REL-0005・REL-0006）。
   # ContentHash（目印 koya.hash）・CreationOptions（目印 koya.opts）・WorkDir（目印 koya.workdir）は、読み戻すときは、
   # コンテナの状態（ContainerState）かイメージの状態（ImageState）の部品として差し出す。
