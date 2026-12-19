@@ -27,26 +27,32 @@ relations:
   # 目印（koya.managed・koya.profile・koya.workdir・koya.opts・koya.hash・koya.oneshot）はエンジンが記録し、読み戻して koya のコンテナを見分ける（FLOW-0010）。
   # koya run で入るときは koya.hash・koya.opts を比べる。koya attach は、あることと起動中であることを見るだけで、比べない。koya.oneshot は記録するだけ。
   # DooD の結果（DoodResult）：隔離環境は中身を決めず、エンジンから受け取った DooD の結果をそのまま作成の要求に添えて渡す。ソケットの引数を組むのはエンジン（environment の INV-0005・engine の POL-0307・POL-0308）。
+  # 人が決めた：型はエンジンのドメイン層が持ち、隔離環境がそれに移して渡す（REL-0005）。この関係は値の向き（隔離環境が決めた値がエンジンへ進む）だけを表すので、customer-supplier にする。
   - id: REL-0001
     upstream: environment
     downstream: engine
-    pattern: conformist
-    carries: [ContainerSpec, WorkDir, ContainerUser, CreationOptions, ContentHash, WindowsBase, ContainerName, Labels, ContainerTarget, DoodResult]
+    pattern: customer-supplier
+    carries: [ContainerSpec, WorkDir, ContainerUser, CreationOptions, ContentHash, WindowsBase, ContainerName, Labels, ContainerTarget, DoodResult, VolumeMount, GpuDevices, UncShare]
   # プロファイルが、イメージの作り方（Dockerfile・ビルドの引数・目印）と、イメージの一覧・削除・掃除を頼み、エンジンが実行する。
   # koya build・koya image ls・koya image prune・koya profiles は、プロファイルが受け持つ。
+  # エンジンの表示層（koya win）は、プロファイルの WindowsBase（BaseFor）を使うので、WindowsBase は REL-0002 で運ぶ（CARRIES-TYPE）。
+  # 人が決めた：型はエンジンのドメイン層が持ち、プロファイルがそれに移して渡す（REL-0006）。この関係は値の向き（プロファイルが決めた値がエンジンへ進む）だけを表すので、customer-supplier にする。
   - id: REL-0002
     upstream: profile
     downstream: engine
-    pattern: conformist
+    pattern: customer-supplier
     carries: [BuildSpec, WindowsBase, ContentHash, Labels, ContainerTarget]
   # プロファイルが、イメージとその既定（永続ホーム・セッションを使うか）を差し出し、隔離環境がコンテナを作るのに使う。
   # koya image rm は、受け持ちを書き分ける。消すプロファイルの決め方（-a か名前か）とイメージの削除（やり直しを含む）はプロファイル（profile の POL-0104）、
   # 消すプロファイルのコンテナの確認と削除（共有フォルダーのボリュームを含む）は隔離環境（environment の POL-0010）が行う。
+  # 隔離環境は、系統ごとのプロファイルの置き場所を開くときに、プロファイルの型 TargetSettings（系統ごとのビルドの設定）を渡すので、REL-0003 で運ぶ（CARRIES-TYPE）。
+  # 人が決めた：koya run では、隔離環境は受け取った WindowsBase を変えずに TargetSettings に組み、プロファイルへ戻す（値はプロファイルが決めたもの。FLOW-0007）。
+  # 値を決め直さないので、隔離環境からプロファイルへの関係は立てない。
   - id: REL-0003
     upstream: profile
     downstream: environment
     pattern: customer-supplier
-    carries: [ContentHash, ProfileDefaults, WindowsBase]
+    carries: [ContentHash, ProfileDefaults, WindowsBase, TargetSettings]
   # 本体の更新が、新しい版のお知らせを差し出し、入口（隔離環境の表示層）が起動のたびに出す。
   # 入口は、起動のたびに古い実行ファイルの片付けを本体の更新に頼み、version・self-update のサブコマンドを本体の更新の表示層に任せる（区切りをまたぐ値は運ばない）。
   # 人が決めた：新しい版のお知らせは流れにしない。UpdateNotice は 1 行を表示するだけで、値を変換しないため。
@@ -59,18 +65,23 @@ relations:
   # DooD の結果（作るコンテナ 1 つについての結果で、作る前（ソケット・GID・nerdctl の置き場所・警告）と作った後（要るコマンドがあるか・案内するパッケージ）の 2 回に分けて差し出す）と、
   # inspect で読み戻したコンテナの状態と目印を差し出し、隔離環境がそれで判断する（作成の要求の向きは REL-0001）。
   # 人が決めた：DooD の結果は、作ったコンテナ 1 つについての結果で、エンジンの性質ではないため、DoodResult として分けて運ぶ。
-  # environment と engine は、型を持つ側を上流とする両方向の関係にする（REL-0001 は environment の型 ContainerSpec、REL-0005 は engine の型 EngineTraits・DoodResult・ContainerState）。
+  # environment と engine は、両方向の関係にする（REL-0001 は隔離環境が決めた値がエンジンへ進む向き、REL-0005 は engine の型を隔離環境が使う向き）。
+  # 隔離環境は、自分のドメイン層の型（ContainerSpec・ContainerName など）で決めた値を、アプリケーション層でエンジンのドメイン層の型に移してエンジンを呼ぶ。
+  # ただし WindowsBase は、プロファイルから受け取った型（REL-0003）のまま、エンジンの型に移す（隔離環境の型を通らない）。
+  # エンジンの型を使うのは隔離環境の側なので、型の名前を書いて使うもの（ContainerName・ContainerSpec・WindowsBase・ContainerTarget・VolumeMount・GpuDevices・UncShare）は REL-0005 で運ぶ（CARRIES-TYPE）。
+  # 共有フォルダーのボリューム（エンジンの集約 UncVolume）は、隔離環境がエンジンのドメイン層の関数（NewUncVolume）で組み、型の名前を書かずに渡す。
   # engine だけを上流にした片方向の関係にすると、隔離環境が決めた値（パス・ユーザー・作成時の設定）がエンジンへ進む流れ（FLOW-0001・0002・0004）を宣言できないため。
   - id: REL-0005
     upstream: engine
     downstream: environment
     pattern: open-host-service
-    carries: [EngineTraits, DoodResult, ContainerState, WorkDir, ContentHash, CreationOptions, ContainerUser, Labels]
+    carries: [EngineTraits, DoodResult, ContainerState, WorkDir, ContentHash, CreationOptions, ContainerUser, Labels, ContainerName, ContainerSpec, WindowsBase, ContainerTarget, VolumeMount, GpuDevices, UncShare]
   # コンテナエンジンが、読み戻したイメージの目印（koya.hash・koya.home・koya.session）と、目印 koya.managed=true で絞ったイメージの一覧（絞るかは engine の POL-0309）を差し出し、プロファイルがそれで判断する（ビルドの要求の向きは REL-0002）。
-  # profile と engine も、型を持つ側を上流とする両方向の関係にする（REL-0002 は profile の型 BuildSpec、REL-0006 は engine の型 ImageState）。
+  # profile と engine も、両方向の関係にする（REL-0002 はプロファイルが決めた値がエンジンへ進む向き、REL-0006 は engine の型をプロファイルが使う向き）。
+  # プロファイルは、自分のドメイン層の型（BuildSpec・WindowsBase）で決めた値を、アプリケーション層・表示層でエンジンのドメイン層の型に移してエンジンを呼ぶので、その型は REL-0006 で運ぶ（CARRIES-TYPE）。
   # engine だけを上流にすると、プロファイルが決めた値（内容のハッシュ・ベースイメージ）がエンジンへ進む流れ（FLOW-0003）を宣言できないため。
   - id: REL-0006
     upstream: engine
     downstream: profile
     pattern: open-host-service
-    carries: [ImageState, ContentHash, ProfileDefaults, Labels]
+    carries: [ImageState, ContentHash, ProfileDefaults, Labels, BuildSpec, WindowsBase]

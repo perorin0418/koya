@@ -3,9 +3,14 @@ context: engine
 # 業務の規則だけを書く。コマンドの引数の解釈・出力の形式・エラーの文言は、機能仕様（工程 4）で書く。
 # rationale の「人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。」の後ろは、旧版のコードとコメントにある理由。
 value_objects:
-  # 上流（隔離環境・プロファイル）から受け取るもの。規約は上流と同じにする（変換しない）。
-  # WorkDir・ContainerUser・CreationOptions・ContentHash・ContainerName・Labels・WindowsBase・ContainerTarget は、関係の carries には並べるが、
-  # 運ぶときはコンテナの作り方（ContainerSpec。REL-0001）か、イメージの作り方（BuildSpec。REL-0002）の部品として受け取る。
+  # 隔離環境・プロファイルが値を決めて渡すもの（REL-0001・REL-0002）。規約は上流と同じにする（変換しない）。
+  # 型はエンジンのドメイン層が持ち、隔離環境・プロファイルが、自分の型で決めた値をアプリケーション層・表示層でこの型に移して渡す。
+  # そのため、隔離環境・プロファイルが使うエンジンの型は、REL-0005・REL-0006 の carries にも並べる（CARRIES-TYPE）。
+  # ContainerUser・ContainerName・ContainerTarget・Labels・CreationOptions・ContentHash は、コンテナの作り方（ContainerSpec。REL-0001）の部品として受け取る。
+  # ContainerName と WorkDir は、コンテナの確かめ・止める・消す・一覧などでは、単独でも受け取る。WorkDir は、共有フォルダーのボリュームを作るときも単独で受け取る。
+  # ContainerUser は、エンジンの性質の判定（POL-0301）・DooD の確かめ・共有フォルダーのボリュームの作成でも、単独で受け取る。
+  # WindowsBase は、デーモンを使える状態にするとき（INV-0310）と、koya win status で状態を表示するとき（ビルド番号から決めた値）に単独で受け取る。ContainerSpec・BuildSpec には、その分離方式（--isolation）だけが入る。
+  # koya run では、隔離環境はプロファイルの型の WindowsBase（REL-0003）を、自分の型に移さずに、そのままこの型に移して渡す。
   - name: ContainerSpec
     convention: { format: koya-container-spec }
   - name: BuildSpec
@@ -26,6 +31,17 @@ value_objects:
     convention: { format: tag-isolation }
   - name: ContainerTarget
     convention: { format: linux-or-windows }
+  # 隔離環境が決めた値をエンジンの型に移して渡すもの（REL-0001・REL-0005 の carries。CARRIES-TYPE）。
+  # VolumeMount（利用者の -v の 1 つ。共有フォルダーとしてつなぐときはボリュームの名前・マウント先・オプションも持つ）と、
+  # GpuDevices（隔離環境が見つけた GPU のデバイスと所有 GID。environment の POL-0006）は、コンテナの作り方（ContainerSpec）の部品。
+  # UncShare（共有フォルダーとしてつなぐもの 1 つの、つなぎ先（IP アドレス・共有・共有の下のパス）と資格情報（ユーザー・ドメイン・パスワード）。environment の POL-0008）は、
+  # WorkDir・ContainerUser と並べて、共有フォルダーのボリューム（UncVolume）を組む部品。
+  - name: VolumeMount
+    convention: { format: koya-volume-mount }
+  - name: GpuDevices
+    convention: { format: koya-gpu-devices }
+  - name: UncShare
+    convention: { format: koya-unc-share }
   # 下流（隔離環境・プロファイル）に差し出すもの（REL-0005・REL-0006）。
   # ContentHash（目印 koya.hash）・CreationOptions（目印 koya.opts）・WorkDir（目印 koya.workdir）は、読み戻すときは、
   # コンテナの状態（ContainerState）かイメージの状態（ImageState）の部品として差し出す。
@@ -111,7 +127,7 @@ aggregates:
           人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Docker の静的バイナリは Apache 2.0 で再配布・利用の制約がない。podman は Windows コンテナに対応しておらず、Rancher Desktop も Windows コンテナに対応していないため、koya 専用のデーモンを別に動かす。
       - id: INV-0310
         statement: >-
-          デーモンを使える状態にする前に、プロファイルから受け取るベースイメージと分離方式（WindowsBase。REL-0002）が決まっていること（決め方は profile の INV-0112。エンジンでは判定し直さない）と、
+          デーモンを使える状態にする前に、受け取るベースイメージと分離方式（WindowsBase。koya build --win はプロファイルから REL-0002、koya win setup はエンジンの表示層がプロファイルの BaseFor で決めたもの（REL-0002）、koya run は隔離環境から REL-0001）が決まっていること（決め方は profile の INV-0112。エンジンでは判定し直さない）と、
           Windows の「コンテナー」機能が有効であること（サービス vmcompute があること）を、この順に確かめ、どちらかが駄目ならエラーにする
         rationale: >-
           人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。
