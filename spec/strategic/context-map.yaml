@@ -27,23 +27,27 @@ relations:
   # 目印（koya.managed・koya.profile・koya.workdir・koya.opts・koya.hash・koya.oneshot）はエンジンが記録し、読み戻して koya のコンテナを見分ける（FLOW-0010）。
   # koya run で入るときは koya.hash・koya.opts を比べる。koya attach は、あることと起動中であることを見るだけで、比べない。koya.oneshot は記録するだけ。
   # DooD の結果（DoodResult）：隔離環境は中身を決めず、エンジンから受け取った DooD の結果をそのまま作成の要求に添えて渡す。ソケットの引数を組むのはエンジン（environment の INV-0005・engine の POL-0307・POL-0308）。
+  # 人が決めた：型はエンジンのドメイン層が持ち、隔離環境がそれに移して渡す（REL-0005）。この関係は値の向き（隔離環境が決めた値がエンジンへ進む）だけを表すので、customer-supplier にする。
   - id: REL-0001
     upstream: environment
     downstream: engine
-    pattern: conformist
+    pattern: customer-supplier
     carries: [ContainerSpec, WorkDir, ContainerUser, CreationOptions, ContentHash, WindowsBase, ContainerName, Labels, ContainerTarget, DoodResult, VolumeMount, GpuDevices, UncShare]
   # プロファイルが、イメージの作り方（Dockerfile・ビルドの引数・目印）と、イメージの一覧・削除・掃除を頼み、エンジンが実行する。
   # koya build・koya image ls・koya image prune・koya profiles は、プロファイルが受け持つ。
   # エンジンの表示層（koya win）は、プロファイルの WindowsBase（BaseFor）を使うので、WindowsBase は REL-0002 で運ぶ（CARRIES-TYPE）。
+  # 人が決めた：型はエンジンのドメイン層が持ち、プロファイルがそれに移して渡す（REL-0006）。この関係は値の向き（プロファイルが決めた値がエンジンへ進む）だけを表すので、customer-supplier にする。
   - id: REL-0002
     upstream: profile
     downstream: engine
-    pattern: conformist
+    pattern: customer-supplier
     carries: [BuildSpec, WindowsBase, ContentHash, Labels, ContainerTarget]
   # プロファイルが、イメージとその既定（永続ホーム・セッションを使うか）を差し出し、隔離環境がコンテナを作るのに使う。
   # koya image rm は、受け持ちを書き分ける。消すプロファイルの決め方（-a か名前か）とイメージの削除（やり直しを含む）はプロファイル（profile の POL-0104）、
   # 消すプロファイルのコンテナの確認と削除（共有フォルダーのボリュームを含む）は隔離環境（environment の POL-0010）が行う。
   # 隔離環境は、系統ごとのプロファイルの置き場所を開くときに、プロファイルの型 TargetSettings（系統ごとのビルドの設定）を渡すので、REL-0003 で運ぶ（CARRIES-TYPE）。
+  # 人が決めた：koya run では、隔離環境は受け取った WindowsBase を変えずに TargetSettings に組み、プロファイルへ戻す（値はプロファイルが決めたもの。FLOW-0007）。
+  # 値を決め直さないので、隔離環境からプロファイルへの関係は立てない。
   - id: REL-0003
     upstream: profile
     downstream: environment
