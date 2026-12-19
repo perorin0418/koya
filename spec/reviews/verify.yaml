@@ -1,15 +1,15 @@
 format: sdh/review@1
 bundle: verify
 round: 1
-at: "2026-12-18T10:07:33Z"
-tool_version: 0.4.2
+at: "2026-12-19T12:20:50Z"
+tool_version: 0.4.0
 files:
     - path: spec/contexts/engine/model.yaml
-      blob: 187752c9c225b2c51ac06891871d6092349da703
+      blob: 1b233d62588ceeab4335542415e2fe26359c170c
     - path: spec/contexts/environment/model.yaml
-      blob: 43edf4776741bf6c1a0a3b86b5b406683424bfd1
+      blob: f6733fd43c6a9dcb5c108daaf7279703775a680c
     - path: spec/contexts/profile/model.yaml
-      blob: 96f84b0e2bdb7a53ef893e0bc127cfd87593186b
+      blob: 285bb93e41c0e243780abbb502d11ac1bfdcdc81
     - path: spec/contexts/update/model.yaml
       blob: 9f4eceab623bbdaa2ebb8f0ec2a6be377fec7f39
     - path: spec/features/FEAT-0001.yaml
@@ -49,7 +49,7 @@ files:
     - path: spec/flows/FLOW-0006.yaml
       blob: 684bc0f8b8d2e6e568d23bf2f8fe8c3d93a87fef
     - path: spec/flows/FLOW-0007.yaml
-      blob: f03527ff8eac375519fc6b6c726f6ed601742f9b
+      blob: 4fe816a2de5c4c947ef3285eb5c62e15f6b2dd03
     - path: spec/flows/FLOW-0008.yaml
       blob: e97a58614a17a688c04e83cabafa8b17ff008069
     - path: spec/flows/FLOW-0009.yaml

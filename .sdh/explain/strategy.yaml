@@ -1,6 +1,6 @@
 format: sdh/explain@1
 bundle: strategy
-fingerprint: 1409ed4267fd5bcb
+fingerprint: d54eb1ac52ab314a
 voices:
   z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
   m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
@@ -12,6 +12,12 @@ steps:
   - { target: q-1, who: z, text: 1 番は、10 本の流れの約束 26 件を、旧版と同じにするという共通の理由でまとめて決めていることです。 }
   - { target: q-2, who: z, text: 2 番は、16 語がコンテキストによって意味が違うことです。気になる言葉だけ読めば足ります。 }
   - { target: q-3, who: z, text: 3 番は、4 つのコンテキストと、6 件の関係の向きが、業務の実態どおりかです。 }
-  - { target: diff, who: m, text: 前回の気になる所は、どうなりましたか？ }
-  - { target: diff, who: z, text: システムの目的と背景を書きました。中だけを通る流れは、本体の更新の不変条件に移して消しました。 }
-  - { target: page-top, who: z, text: まとめます。今回は、3 件とも中身が前回の判断のとおりかを確かめれば足ります。 }
+  - { target: diff, who: m, text: 前回から、何が変わりましたか？ }
+  - { target: diff, who: z, text: エスディーエイチの新しい版が、用語集とコードの型の名前を照らし合わせるようになりました。, say: エスディーエイチの新しい版が、用語集とコードの型の名前を照らし合わせるようになりました。 }
+  - { target: diff, who: z, text: そこで、同じ名前の型がコードに無い言葉から、コードでの名前を外しました。 }
+  - { target: diff, who: z, text: 新しい版は、別のコンテキストの型を使うとき、関係の運ぶ値にその型があるかも見ます。 }
+  - { target: diff, who: z, text: そこで、エンジンの型を使う 2 件の関係と、プロファイルの型を使う 1 件の関係に、運ぶ値を足しました。 }
+  - { target: diff, who: m, text: 型を持つのは、エンジンの側なのですね。 }
+  - { target: diff, who: z, text: そうです。そのため、エンジンへ値を渡す 2 件の関係を、エンジンが従う形から、頼む側と応じる側の形に変えました。 }
+  - { target: diff, who: z, text: コードは変えていません。今のコードの作りに、仕様の書き方を合わせました。 }
+  - { target: page-top, who: z, text: まとめます。今回は、3 件の判断は前回と同じで、変わったのは関係の運ぶ値と型です。 }
