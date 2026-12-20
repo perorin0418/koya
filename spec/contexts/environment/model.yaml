@@ -21,7 +21,8 @@ value_objects:
     convention: { hash: sha256-hex16 }
   - name: ProfileDefaults
     convention: { format: image-labels }
-  # この WindowsBase は、プロファイルから受け取る値（REL-0003）を指す。koya run では、プロファイルの型のまま受け取り、エンジンの型に移して渡す（隔離環境のドメイン層に同じ名前の型があるが、koya run の流れでは通らない）。
+  # この WindowsBase は、プロファイルから受け取る値（REL-0003）を指す。値は、プロファイルの型で受け取り、デーモンを使える状態にするときはエンジンの型に、TargetSettings に組むときはプロファイルの型のまま渡す（REL-0005 の注釈）。
+  # 隔離環境のドメイン層にも同じ名前の型があるが、どこからも使わない（値はこの型を通らない）。
   - name: WindowsBase
     convention: { format: tag-isolation }
   - name: UpdateNotice
