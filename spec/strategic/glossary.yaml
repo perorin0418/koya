@@ -75,7 +75,7 @@ terms:
       - context: environment
         definition: >-
           隔離環境がエンジンに渡す、コンテナの作り方と操作の要求。作り方は、名前・イメージ・マウント（コンテナの中のパスまで決めたもの）・ユーザー・作成時の設定・目印・ホスト名・koya が入れる環境変数・
-          Windows コンテナの分離方式（WindowsBase）・GPU のデバイスとその所有 GID・DooD を使うかと、エンジンから受け取った DooD の結果（DoodResult。隔離環境は中身を決めず、そのまま添える）・共有フォルダーのボリューム。
+          Windows コンテナの分離方式（プロファイルから受け取った WindowsBase のうち、分離方式だけ）・GPU のデバイスとその所有 GID・DooD を使うかと、エンジンから受け取った DooD の結果（DoodResult。隔離環境は中身を決めず、そのまま添える）・共有フォルダーのボリューム。
           操作は、コンテナの起動・停止・削除・exec（ユーザーの登録の exec を含む）・一覧・状態の読み戻し
       - context: engine
         definition: 受け取ったコンテナの作り方と操作（起動・停止・削除・exec・一覧・状態の読み戻し）の要求。エンジンの種類ごとの引数に移して実行する
@@ -149,7 +149,7 @@ terms:
       - context: environment
         definition: プロファイルから受け取る、Windows コンテナのベースイメージのタグと分離方式。分離方式はコンテナを作るときに --isolation に渡す。koya run では、タグと分離方式を変えずに TargetSettings に組んでプロファイルへ戻す（ビルドの引数 BASE_TAG と --isolation）
       - context: engine
-        definition: ビルドとコンテナの作成に --isolation として渡す分離方式
+        definition: プロファイルが決めた、Windows のベースイメージのタグと分離方式。デーモンを使える状態にする前に決まっていることを確かめ（engine の INV-0310）、koya win status で表示する。ビルドとコンテナの作成には、ビルドの要求・作成の要求に入れた分離方式だけが --isolation として届く
   - term: 古いイメージ
     meanings:
       - context: profile
@@ -287,6 +287,28 @@ terms:
     meanings:
       - context: environment
         definition: Windows のホストの \\server\share\… の形のネットワーク上のパス。WSL のパス（サーバー名が大文字・小文字を区別せず wsl$ か wsl.localhost のもの）は含めない。共有フォルダーのボリュームでマウントする
+  - term: -v のマウント
+    code_name: VolumeMount
+    meanings:
+      - context: environment
+        definition: 利用者が -v で書いたマウント 1 つ。共有フォルダーとしてつなぐときは、共有フォルダーのボリュームの名前・マウント先・オプションも持つ（environment の POL-0008）。作成の要求の部品
+      - context: engine
+        definition: 受け取った -v のマウント 1 つ。-v の引数にする。利用者が書いたままの値を渡し、Linux コンテナで共有フォルダーとしてつなぐときは <ボリュームの名前>:<マウント先>[:<オプション>] に置き換える（REQ-0010-10。:z は足さない）
+  - term: GPU のデバイス
+    code_name: GpuDevices
+    meanings:
+      - context: engine
+        definition: コンテナに渡す GPU のデバイスと、その所有 GID。隔離環境が見つけたもの（environment の POL-0006）を、作成の要求の部品として受け取り、--device・--group-add に移す（engine の POL-0306）。隔離環境は、自分の型（GpuDetection）で見つけた値を、この型で組んで渡す
+  - term: 共有フォルダーのつなぎ先
+    code_name: UncShare
+    meanings:
+      - context: engine
+        definition: 共有フォルダー 1 つの、つなぎ先（IP アドレス・共有・共有の下のパス）と資格情報（ユーザー・ドメイン・パスワード）。共有フォルダーのボリューム（UncVolume）を組む部品で、隔離環境が決めた値（environment の POL-0008）を受け取る。共有フォルダー（ホストのパス）や、それをマウントするボリュームそのものとは別のもの
+  - term: 系統ごとのビルドの設定
+    code_name: TargetSettings
+    meanings:
+      - context: profile
+        definition: 系統（Linux コンテナ用か Windows コンテナ用か）ごとの、プロファイルのビルドの設定（対象・ビルドの引数 BASE_TAG・--isolation）。Windows コンテナ用はベースイメージ（WindowsBase）から組む。koya run では、隔離環境が受け取った WindowsBase を変えずに組んで渡す（REL-0003）
   - term: エンジンが動くマシン
     meanings:
       - context: engine
