@@ -10,7 +10,7 @@ value_objects:
   # ContainerName と WorkDir は、コンテナの確かめ・止める・消す・一覧などでは、単独でも受け取る。WorkDir は、共有フォルダーのボリュームを作るときも単独で受け取る。
   # ContainerUser は、エンジンの性質の判定（POL-0301）・DooD の確かめ・共有フォルダーのボリュームの作成でも、単独で受け取る。
   # WindowsBase は、デーモンを使える状態にするとき（INV-0310）と、koya win status で状態を表示するとき（ビルド番号から決めた値）に単独で受け取る。ContainerSpec・BuildSpec には、その分離方式（--isolation）だけが入る。
-  # koya run では、隔離環境から 2 つの経路で届く（REL-0001）。デーモンを使える状態にするときは、隔離環境がプロファイルの型の WindowsBase（REL-0003）を、自分の型に移さずに、そのままこの型に移して渡す。
+  # koya run では、隔離環境から 2 つの経路で届く（REL-0001）。デーモンを使える状態にするときは、隔離環境がプロファイルの型の WindowsBase（REL-0003）を、隔離環境の型を通さずに、この型へ直接移して渡す。
   # コンテナの作成では、隔離環境が分離方式だけを自分の作成の要求に入れ、ContainerSpec に移して渡す。
   - name: ContainerSpec
     convention: { format: koya-container-spec }

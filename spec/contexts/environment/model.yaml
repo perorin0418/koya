@@ -22,9 +22,14 @@ value_objects:
   - name: ProfileDefaults
     convention: { format: image-labels }
   # この WindowsBase は、プロファイルから受け取る値（REL-0003）を指す。値は、プロファイルの型で受け取り、デーモンを使える状態にするときはエンジンの型に、TargetSettings に組むときはプロファイルの型のまま渡す（REL-0005 の注釈）。
-  # 隔離環境のドメイン層にも同じ名前の型があるが、どこからも使わない（値はこの型を通らない）。
+  # 隔離環境のドメイン層にも同じ名前の型がある。用語集の WindowsBase に隔離環境の意味があるので、その名前の型として残している（GLOSSARY-CODE-NAME）。値はこの型を通らない。
   - name: WindowsBase
     convention: { format: tag-isolation }
+  # 利用者の -v の 1 つ（共有フォルダーとしてつなぐときは、ボリュームの名前・マウント先・オプションも持つ）。作成の要求（ContainerSpec）の部品で、エンジンの VolumeMount に移して渡す（REL-0001）。
+  # GPU のデバイス（GpuDevices）と共有フォルダーのつなぎ先（UncShare）は、隔離環境に同じ名前の型を持たず、見つけた値・決めた値でエンジンの型を直接組んで渡す（REL-0001）。
+  # 系統ごとのビルドの設定（TargetSettings）も、隔離環境の型を持たず、プロファイルの型で組んで渡す（REL-0003）。
+  - name: VolumeMount
+    convention: { format: koya-volume-mount }
   - name: UpdateNotice
     convention: { format: koya-update-notice }
   - name: ContainerTarget
@@ -314,7 +319,7 @@ policies:
     name: RunOrder
     statement: >-
       koya run は、次の順に進める。(1) オプションの組み合わせの検査（POL-0015）、作業ディレクトリの検査（POL-0002）、--win と --linux の検査（POL-0012）、プロファイルの決定（POL-0001）。(2) 設定ファイルを読む（POL-0014）。(3) ホストのユーザーを決める（FLOW-0002）。
-      (4) エンジンを用意する（Windows コンテナならデーモンを入れて起動する。engine の INV-0313）。(5) プロファイルのイメージを用意する（コンテナの有無によらず毎回。E2E-0008）。
+      (4) エンジンを用意する（Windows コンテナなら、プロファイルがベースイメージのタグと分離方式を決め（profile の INV-0112）、エンジンが決まっていることを確かめてから、デーモンを使える状態にする。engine の INV-0310・INV-0313。受け取ったタグと分離方式は、(5) のビルドの設定（TargetSettings）と、(13)・(14) の作成の分離方式に、変えずに使う。FLOW-0007）。(5) プロファイルのイメージを用意する（コンテナの有無によらず毎回。E2E-0008）。
       (6) プロファイルの内容のハッシュを求める。(7) 永続ホームを決め、ディレクトリを作る（E2E-0015・INV-0008。POL-0014 のとおり、home.enable で使うと決まっていなければ、--home・--no-home を付けても image inspect でイメージの目印 koya.home を読む）。(8) パッケージのキャッシュを決め、ディレクトリを作る（E2E-0016・INV-0020）。
       (9) コンテナの名前を決め、エンジンから状態を読み戻す。(10) GPU・DooD・共有フォルダーを決める（POL-0006・POL-0007・POL-0008）。(11) セッションを決める（POL-0013）。(12) コマンドが無ければシェルにする（POL-0004）。
       (13) --rm なら使い捨てを作って入る（INV-0012）。(14) そうでなければ、無ければ作り、あれば作成時の設定と古さの警告を出し（INV-0019）、stopped なら起動する。(15) exec で入る（POL-0005）。
