@@ -185,7 +185,7 @@ aggregates:
       - name: create
         # koya run で、常駐のコンテナが無いとき。作って起動し、入る（最初の状態は running）
       - name: create_failed_left_stopped
-        # 作成の途中の失敗でコンテナが残る道（INV-0009 の後始末に当たらないとき）。共有フォルダーを使わないときに、
+        # 作成の途中の失敗でコンテナが残る道（INV-0009 の後始末に当たらないとき、または後始末の rm -f も失敗したとき）。共有フォルダーを使わないときに、
         # エンジンの run（-d）が、コンテナを作った後の起動で失敗すると、何も消さずにエラーで終わり、作成済みで止まったコンテナが残ることがある。
         # または、共有フォルダーを使うときに run が失敗し、後始末の rm -f も失敗したときも、止まったコンテナが残る。
         # 次の koya run は stopped として読み戻し、既存のコンテナとして start して入る（ユーザーの登録は一度も済んでいないことがあり、当てない。INV-0011）。
@@ -229,7 +229,8 @@ aggregates:
         to: removed
       - name: force_remove
         # koya rm -f、koya image rm -f。running でも消す
-        # 作成の途中の失敗の後始末（INV-0009・INV-0010）で消えたときも、この遷移に当たる（作ってすぐの running か、起動の失敗で止まった stopped から消える）。後始末の rm -f に失敗したときは、この遷移ではなく create_failed_left_stopped・create_failed_left_running に当たる
+        # 作成の途中の失敗の後始末（INV-0009・INV-0010）で消えたときも、この遷移に当たる。遷移の上では、最初の状態（running）から removed へ移る扱いにする（エンジンの上では、起動に失敗して止まっていることがある）。
+        # コンテナが残ったまま後始末の rm -f に失敗したときは、この遷移ではなく、止まったまま残れば create_failed_left_stopped、running のまま残れば create_failed_left_running に当たる（コンテナを作る前に失敗したときは、集約は作られない）
         from: [running, stopped]
         to: removed
   - name: OneShotEnvironment
@@ -292,7 +293,8 @@ aggregates:
         to: removed
       - name: force_remove
         # 別の端末の koya rm -f、koya image rm -f
-        # 作成の途中の失敗の後始末（INV-0009・INV-0010）で消えたときも、この遷移に当たる（作ってすぐの running か、起動の失敗で止まった stopped から消える）。後始末の rm -f に失敗したときは、この遷移ではなく create_failed_left_stopped・create_failed_left_running に当たる
+        # 作成の途中の失敗の後始末（INV-0009・INV-0010）で消えたときも、この遷移に当たる。遷移の上では、最初の状態（running）から removed へ移る扱いにする（エンジンの上では、起動に失敗して止まっていることがある）。
+        # コンテナが残ったまま後始末の rm -f に失敗したときは、この遷移ではなく、止まったまま残れば create_failed_left_stopped、running のまま残れば create_failed_left_running に当たる（コンテナを作る前に失敗したときは、集約は作られない）
         from: [running, stopped]
         to: removed
       - name: finish
