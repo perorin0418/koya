@@ -1,6 +1,6 @@
 format: sdh/explain@1
 bundle: strategy
-fingerprint: 4c64a7b9ce9bb23c
+fingerprint: f42ba45b2e42ba7e
 voices:
   z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
   m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
@@ -23,5 +23,10 @@ steps:
   - { target: diff, who: m, text: koya run では、どこを通るのですか？, say: コヤ、ランでは、どこを通るのですか？ }
   - { target: diff, who: z, text: 隔離環境は、プロファイルが決めたタグと分離方式を、変えずにプロファイルへ戻してビルドに使います。 }
   - { target: diff, who: z, text: コンテナを作るときは、分離方式だけを、隔離環境の作成の要求に入れてエンジンへ渡します。 }
+  - { target: diff, who: z, text: 用語集では、エンジンの側のベースイメージを、タグと分離方式の組だと直しました。 }
+  - { target: diff, who: m, text: 前は、分離方式だけと書いていたのですか？ }
+  - { target: diff, who: z, text: そうです。エンジンは、デーモンを用意する前と、状態の表示で、タグも使います。 }
+  - { target: diff, who: z, text: 関係で運ぶのに言葉の無かった 4 つの型にも、言葉を足しました。 }
+  - { target: diff, who: z, text: マウント、GPU のデバイス、共有フォルダーのつなぎ先、系統ごとのビルドの設定です。, say: マウント、ジーピーユーのデバイス、共有フォルダーのつなぎ先、系統ごとのビルドの設定です。 }
   - { target: diff, who: z, text: コードは変えていません。今のコードの作りに、仕様の書き方を合わせました。 }
   - { target: page-top, who: z, text: まとめます。今回は、3 件の判断は前回と同じで、変わったのは関係の運ぶ値と型です。 }
