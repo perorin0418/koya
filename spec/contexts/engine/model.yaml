@@ -128,8 +128,9 @@ aggregates:
           人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Docker の静的バイナリは Apache 2.0 で再配布・利用の制約がない。podman は Windows コンテナに対応しておらず、Rancher Desktop も Windows コンテナに対応していないため、koya 専用のデーモンを別に動かす。
       - id: INV-0310
         statement: >-
-          デーモンを使える状態にする前に、受け取るベースイメージと分離方式（WindowsBase。koya build --win はプロファイルから REL-0002、koya win setup はエンジンの表示層がプロファイルの BaseFor で決めたもの（REL-0002）、koya run は隔離環境から REL-0001）が決まっていること（決め方は profile の INV-0112。エンジンでは判定し直さない）と、
-          Windows の「コンテナー」機能が有効であること（サービス vmcompute があること）を、この順に確かめ、どちらかが駄目ならエラーにする
+          デーモンを使える状態にする前に、受け取るベースイメージのタグと分離方式（WindowsBase。koya build --win はプロファイルから REL-0002、koya win setup はエンジンの表示層がプロファイルの BaseFor で決めたもの（REL-0002）、koya run は隔離環境から REL-0001）が決まっていること（決め方は profile の INV-0112。エンジンでは判定し直さない）と、
+          Windows の「コンテナー」機能が有効であること（サービス vmcompute があること）を、この順に確かめ、どちらかが駄目ならエラーにする。
+          どの経路でも、タグと分離方式が決まらなければ profile の INV-0112 が先にエラーにするので、1 つ目の確かめは守りのためのもの（空の値を渡す単体の検査で確かめる）
         rationale: >-
           人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。
       - id: INV-0311
@@ -150,7 +151,7 @@ aggregates:
           koya run --win・koya build --win・koya win setup だけが、デーモンを入れたり起動したりする。
           koya ls・koya stop・koya rm・koya attach・koya container（ls・stop・rm）・koya image（ls・rm・prune）・koya profiles に --win を付けたときは入れも起動もせず、
           サービス koya-docker の有無と状態の値だけを見る（docker.exe の有無は見ない）。サービスが無ければエラー、状態の値が 4 でなければエラーにする。この経路では、応答を待たない。
-          koya profiles --win では、デーモンを見る前に、ベースイメージ（WindowsBase）が決まることを確かめ、決まらなければ一覧を出す前にエラーにする（profile の INV-0112）。
+          koya profiles --win では、デーモンを見る前に、プロファイルがベースイメージのタグと分離方式（WindowsBase）を決める（profile の POL-0107・INV-0112）。
           koya profiles --win がデーモンのエラーを受けたときの扱いは、プロファイルが決める（profile の POL-0107）
         rationale: >-
           人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。
