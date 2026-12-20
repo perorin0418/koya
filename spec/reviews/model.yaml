@@ -1,15 +1,15 @@
 format: sdh/review@1
 bundle: model
 round: 1
-at: "2026-12-18T14:16:56Z"
-tool_version: 0.4.3
+at: "2026-12-20T07:44:51Z"
+tool_version: 0.5.1
 files:
     - path: spec/contexts/engine/model.yaml
-      blob: 187752c9c225b2c51ac06891871d6092349da703
+      blob: 416db183bfd2a4e9743f4e558cfb47007d33dc85
     - path: spec/contexts/environment/model.yaml
-      blob: 43edf4776741bf6c1a0a3b86b5b406683424bfd1
+      blob: ac79c949b11603b825094da80933f2365417132b
     - path: spec/contexts/profile/model.yaml
-      blob: 96f84b0e2bdb7a53ef893e0bc127cfd87593186b
+      blob: 4927ab5d22d2b95a37971ab52d4cd0c86e8c6e0a
     - path: spec/contexts/update/model.yaml
       blob: 9f4eceab623bbdaa2ebb8f0ec2a6be377fec7f39
     - path: spec/field.yaml
@@ -25,7 +25,7 @@ files:
     - path: spec/flows/FLOW-0006.yaml
       blob: 684bc0f8b8d2e6e568d23bf2f8fe8c3d93a87fef
     - path: spec/flows/FLOW-0007.yaml
-      blob: f03527ff8eac375519fc6b6c726f6ed601742f9b
+      blob: e847d40fdd3d8a6e180ec1faed582020b3e8ac24
     - path: spec/flows/FLOW-0008.yaml
       blob: e97a58614a17a688c04e83cabafa8b17ff008069
     - path: spec/flows/FLOW-0009.yaml
@@ -37,21 +37,29 @@ files:
     - path: spec/polestars.yaml
       blob: e4ceccddb72924ff0d55f4a4e4f24e97d8497c2c
     - path: spec/strategic/context-map.yaml
-      blob: b7034e9374c9eb0465bae917de0c9b4a2a16d3a0
+      blob: 117c045dc985c729c6bd5767f97cf3b5469c6568
     - path: spec/strategic/glossary.yaml
-      blob: 8f9aaeb6642dc0ef33a64a10559df991823434f7
+      blob: 5d398c369cfa2745f6cd32612795c5cc1d624196
 reviews:
     - reviewer: spec-reviewer
-      findings: []
+      findings:
+          - summary: 用語集の「-v のマウント」（environment）が、ボリュームの名前・マウント先の決め方を POL-0008 に任せているが、名前の規則は FLOW-0004 の E2E-0017 にある
+            at: spec/strategic/glossary.yaml
+            resolution: declined
+            reason: 用語集は人が審査した strategy で、POL-0008 は共有フォルダーとしてつなぐかとつなぎ先を決めるので誤りではない。model の VolumeMount の注釈に POL-0008 と E2E-0017 の両方の参照を足した
     - reviewer: domain-reviewer
       findings: []
     - reviewer: flow-reviewer
       findings:
-          - summary: FLOW-0007 の段に、WindowsBase がビルドに届く道（REL-0002）が無い
+          - summary: FLOW-0003 の E2E-0011 は環境変数が「あれば」置き換えると書き、INV-0112 とコードの「空でなければ」と食い違う
+            at: spec/flows/FLOW-0003.yaml
+            resolution: declined
+            reason: 流れは人が審査した strategy。正確な規則は profile の INV-0112（空でなければ置き換える）にあり、機能仕様とテストもそれに従う
+          - summary: E2E-0021 の rationale に、ビルドと作成の分離方式をそろえる理由が無い
             at: spec/flows/FLOW-0007.yaml
             resolution: declined
-            reason: 流れの段は一本道で、作成の経路（REL-0003・REL-0001）とビルドの経路（REL-0002）を 1 本に書けない。ビルドの経路は REL-0002 の carries に WindowsBase があり、FLOW-0007 の注釈に書いた。E2E-0021 のビルドの側は REQ-0011-03 と AC-0011-09 が確かめる
-          - summary: ContainerTarget と ContainerName が、関係で運ばれているのに、どの流れでも運ばれていない
-            at: spec/strategic/context-map.yaml
+            reason: 人が決めた（旧版とまったく同じ仕様にする。ADR-0001）。流れは人が審査した strategy で、理由はこれで足りると人が確かめた
+          - summary: E2E-0021 の範囲の外（実行をまたいで分離方式が変わってもビルドし直さない）が書かれていない
+            at: spec/flows/FLOW-0007.yaml
             resolution: declined
-            reason: どちらも変換せずにそのまま渡す値で、コンテナの名前の規則は E2E-0012、ボリュームの名前は E2E-0017 の通しの約束にある。関係の carries には宣言してある
+            reason: 約束は「1 回の koya の実行の中」と範囲を明記している。分離方式がハッシュに入らないことは E2E-0011 と profile の INV-0112（タグだけをハッシュに入れる）から決まる
