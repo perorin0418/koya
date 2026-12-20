@@ -1,18 +1,32 @@
 format: sdh/explain@1
 bundle: model
-fingerprint: 98ba5dd66ad748ae
+fingerprint: a4009ab8fad0f68b
 voices:
   z: { name: ミル, speaker: 2, credit: "VOICEVOX:四国めたん", image: "sdh:miru" }
   m: { name: トイ, speaker: 3, credit: "VOICEVOX:ずんだもん", image: "sdh:toi" }
 steps:
-  - { target: page-top, who: z, text: 結論から言います。戦術設計の承認で決めることは 3 件です。気になる所が 1 件あります。 }
+  - { target: page-top, who: z, text: 結論から言います。戦術設計で決めることは 3 件で、前回と同じ 3 件です。気になる所が 1 件あります。 }
+  - { target: page-top, who: z, text: 今回の直しは、Windows のベースイメージのタグと分離方式が、koya run の中でどこへ届くかを書きそろえたものです。, say: 今回の直しは、ウィンドウズのベースイメージのタグと分離方式が、コヤ ランの中でどこへ届くかを書きそろえたものです。 }
   - { target: sheet-point, who: z, text: ほかは、まとめて引き受けるものと、確かめるものが 1 件ずつです。中身は設計書にあります。 }
-  - { target: sheet-point, who: z, text: よければ sdh approve model を打ちます。視野と戦略設計が有効になってから記録できます。, say: よければ、エスディーエイチ、アプルーブ、モデルを打ちます。視野と戦略設計が有効になってから記録できます。 }
+  - { target: sheet-point, who: z, text: よければ、画面にあるコマンドを端末で打って記録します。 }
   - { target: sheet-decide, who: z, text: ここからは決めることです。3 件あります。 }
   - { target: q-1, who: z, text: 1 番は、93 件の要素を、旧版と同じにするという共通の理由でまとめて決めていることです。 }
+  - { target: q-1, who: m, text: 前回はそのまま認めましたね。今回の直しで、この 93 件の中身は変わったのですか？ }
+  - { target: q-1, who: z, text: 共通の理由は変わっていません。変えた要素は、下の前回から変わったものに並べています。 }
   - { target: q-2, who: z, text: 2 番は気になる所です。5 件に、共通の理由とは別の決定を、補足として書き足しています。 }
-  - { target: q-2, who: m, text: 前回は 4 件でしたね。増えた 1 件は何ですか？ }
-  - { target: q-2, who: z, text: 流れから移した、リリースのタグと版の約束です。流れでなく、本体の更新の方針にすると決めたことを、補足に書きました。 }
+  - { target: q-2, who: z, text: 5 件は前回と同じです。たとえば、リリースのタグを、本体の更新の方針として書くと決めたものです。 }
   - { target: q-3, who: z, text: 3 番は、2 件の不変条件が、共通の理由に ADR-0003 を足した理由で決めていることです。, say: 3 番は、2 件の不変条件が、共通の理由に、エーディーアール、ぜろぜろぜろさんを足した理由で決めていることです。 }
-  - { target: diff, who: z, text: 前回からは、本体の更新の方針を 1 件足し、流れを 1 本消しました。 }
-  - { target: page-top, who: z, text: まとめます。先に見るのは、補足に書いた別の決定 5 件です。 }
+  - { target: q-3, who: z, text: 同梱のプロファイルのファイルを、旧版から 1 文字も変えずに持ち込む決定です。 }
+  - { target: diff, who: z, text: ここからは前回から変わったものです。足したものが 6 件、変えたものが 31 件です。 }
+  - { target: diff, who: m, text: 31 件は多いですね。全部読み直すのですか？ }
+  - { target: diff, who: z, text: 多くは、戦略設計で直した言葉と関係の再掲です。戦略設計の審査で、もう確かめています。 }
+  - { target: diff, who: z, text: 足したのは、-v のマウントの値と、境界をまたぐ型の言葉です。, say: 足したのは、ブイオプションのマウントのあたいと、境界をまたぐ型の言葉です。 }
+  - { target: diff, who: z, text: 戦術設計で直したのは、不変条件 3 件と方針 2 件です。 }
+  - { target: diff, who: m, text: その 5 件は、何を直したのですか？ }
+  - { target: diff, who: z, text: koya run の順番の 4 番目に、タグと分離方式の行き先を書きました。, say: コヤ ランの順番の よばんめに、タグと分離方式の行き先を書きました。 }
+  - { target: diff, who: z, text: タグはビルドとハッシュに、分離方式はビルドとコンテナの作成に、変えずに使います。 }
+  - { target: diff, who: m, text: Windows 以外で --win を付けたときは、どうなりますか？, say: ウィンドウズ以外で、ウィンオプションを付けたときは、どうなりますか？ }
+  - { target: diff, who: z, text: タグを決める段で、エンジンの決めた --win のエラーにします。前は、どちらのエラーかが 2 か所で分かれていました。, say: タグを決める段で、エンジンの決めた、ウィンオプションのエラーにします。前は、どちらのエラーかが 2 か所で分かれていました。 }
+  - { target: diff, who: z, text: セッションの既定では、コンテナがまだ無いときは、古くないとみなすと書き足しました。 }
+  - { target: page-top, who: z, text: まとめます。決めることは 3 件で、先に見るのは補足に書いた別の決定 5 件です。 }
+  - { target: page-top, who: z, text: 変えた要素は、前回から変わったものの一覧で、変える前と並べて読めます。 }
