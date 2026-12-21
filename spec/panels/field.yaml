@@ -1,0 +1,61 @@
+format: sdh/panel@1
+bundle: field
+story: STORY-0001-ISOLATED-ENV
+delegation: "2026-12-21T15:52:26Z"
+round: 1
+result: approved
+at: "2026-12-21T16:00:04Z"
+tool_version: 0.9.3
+files:
+    - path: spec/field.yaml
+      blob: a74439109a74d7d7f2c5495ce092b1ebf2441eff
+votes:
+    - panelist: advocate-1
+      stance: advocate
+      vote: approve
+      reason: ストーリーの「何をしたい」（今いるディレクトリをマウントした隔離環境を、用途ごとのプロファイルからコマンド一つで起動して入る）は、environment・profile・engine の 3 つのコンテキストに割り当てられ、そのコード（cmd/・internal/・profiles/）がすべて視野に入っています。「なぜなら」（ホストを汚さない、AI に任せても壊されない）に関わる、マウント・権限などの koya がエンジンへ渡す引数も検査の対象として残っています。sdh check のエラーは戦略設計の工程のもの（CARRIES-TYPE・GLOSSARY-CODE-NAME）だけで、視野のエラーは無いため、次の工程へ進めてよいと判断します。
+      concerns:
+          - 「ホストを壊されない」という保証の最後の部分（エンジンが引数どおりに隔離するか、rootless・SELinux の設定）は視野外で、実機の動作確認に任されています。理由は妥当です。ただし後の工程（機能仕様・検証）で、koya が渡す引数（マウントの範囲、読み取り専用か、特権を付けないか）を受入基準で必ず押さえ、実機で確かめる項目を検証の計画に残してほしいです。
+          - update（本体の更新）は、ストーリーとのつながりが間接的です（起動のたびに入口が使う、という説明だけ）。旧版から持ち込む機能なので、視野に入れるのは妥当と見ますが、ストーリーに無いものを足しすぎていないかは、戦略設計で確かめ直してください。
+          - SIGNOFF-STALE は、最初からやり直しているための警告で、この合議が通れば消える見込みです。CARRIES-TYPE（14 件）と GLOSSARY-CODE-NAME（12 件）は、strategy の工程で必ず直す前提で進めます。
+          - 「未観測 16 件、仮定 1 件」の中身は材料に無く、確かめていません。視野に関わるものが無いことは、中立・反対派の確認に任せます。
+    - panelist: advocate-2
+      stance: advocate
+      vote: approve
+      reason: spec/field.yaml が検査する 4 つのコンテキストは、ストーリーの want にそのまま対応している。「隔離環境に入る」は environment、「用途ごとのプロファイル」は profile、「コマンド一つで起動」は engine、起動のたびに使う版の更新は update が受け持つ。so_that の「ホストを汚さない」に関わるコード（エンジンへ渡す引数・マウント・GPU・Windows の分離）は、すべて視野の中で検査され、外部ソフト・OS・利用者環境の振る舞いだけが実機の確認として視野外に出ている。人の答え（審査は AI の合議に任せる）とも食い違わず、sdh check のエラーはすべて strategy の工程のもの（CARRIES-TYPE・GLOSSARY-CODE-NAME）で、視野のエラーは無い。
+      concerns:
+          - internal/environment/presentation/ には今は Go のファイルが無い（現物で確かめた）。割り当てが空振りしているだけで害は無いが、表示層は cmd/koya/ が担っている。戦略設計・戦術設計でこの対応を読み違えないよう、つながりを意識しておきたい。
+          - 'Dockerfile の読み方は extensions: [dockerfile] で、実物のファイル名は「Dockerfile」（大文字始まりで拡張子なし）。sdh check で読み方の当たらないファイルは指摘されていないので当たっていると見るが、目視の記録（.sdh/visual）で同梱プロファイルの Dockerfile が全部読まれているかは、次の工程で確かめるとよい。'
+          - SIGNOFF-STALE は、やり直しで記録が失効したという警告。この合議の後に sdh examine field で記録し直せば消える見込み。
+          - ADR-0004 で、正式版の番号が前の正式版より大きいことを、ワークフローも sdh も確かめず、人の手順に頼っている。ストーリーの中心からは外れるので、止める理由にはしない。
+    - panelist: neutral-1
+      stance: neutral
+      vote: approve
+      reason: 視野は 4 つのコンテキストを持ちます。ストーリーの want のうち、「隔離環境を起動して入る」を environment、「用途ごとのプロファイル」を profile、「コマンド一つで」コンテナを作るところを engine が受け持ちます。リポジトリの cmd/・internal/・profiles/・scripts/ にあるファイルは、すべてどれかの読み方が当たり、どのコンテキストと層かも決まっています（jsonv1 の LICENSE だけは検査しないと detail に書いてあります）。so_that の「ホストを壊されない」を最後に決めるのはコンテナエンジンと OS で、これは koya のソースに無いので視野外にしています。それぞれ実機でどう確かめるかが書いてあるので、次の工程（strategy）は迷わずに進められます。
+      concerns:
+          - so_that の「AI に権限の確認なしで任せても、ホストのファイルや設定を壊されない」が守られるかの大部分は、視野外の 3 つ（コンテナエンジンの内部、Windows の OS、利用者の環境の rootless・SELinux など）に頼ります。後の工程（feature と verify）では、koya がエンジンへ渡す値を受入基準で押さえ、実機の動作確認を、どの環境で何をするかまで具体的に書く必要があります。
+          - update（本体の更新）は、ストーリーの want に直接は出てきません。「入口が起動のたびに使う」という理由は通りますが、ストーリーに無いものを足しすぎないよう、strategy でも update の範囲を広げすぎないでください。
+          - sdh check のエラー（CARRIES-TYPE 14 件、GLOSSARY-CODE-NAME 13 件）は strategy の工程のものです。視野の割り当ては、environment から engine・profile の型を直接使っていることを正しく見つけているので、視野の問題ではありません。ただ、件数が多いので strategy の工程で必ず片付けてください。
+          - 「未観測 16 件、仮定 1 件」の中身は渡された材料に無く、視野に関わるものか私は確かめていません。
+          - 検査しない範囲が 2 つ残ります。jsonv1 の LICENSE と、リポジトリの直下の .gitignore です。.gitignore はどの視野外の項目にも入っていませんが、koya の振る舞いを変えないので、進めるうえでの支障はないと判断しました。
+    - panelist: skeptic-1
+      stance: skeptic
+      vote: approve
+      reason: ストーリーの want（今いるディレクトリをマウントした隔離環境を、プロファイルからコマンド一つで起動して入る）は、environment・profile・engine の 3 つのコンテキストに当てられています。so_that（ホストを汚さない・AI に任せてもホストを壊されない）の要は、隔離の実際の効き目です。これはコンテナエンジンと OS の側の話なので、視野外に置かれ、「koya が渡す引数までは検査し、その先は実機で確かめる」という確かめ方が書かれています。リポジトリの実物（cmd・internal の 4 コンテキスト・profiles・scripts・.github の 2 本のワークフロー・直下の go.mod / .gitattributes / README.md）と照らしても、どこにも割り当てられていないコードは見当たらず、次の戦略設計の工程は迷わず進められます。
+      concerns:
+          - update（本体の更新）はストーリーの want に直接は出てこない。detail の理由は「利用者が koya を新しい版に保つため・入口が起動のたびに使う」だけで弱い。既にあるコードを検査し続けるために視野に入れるのは妥当だが、ストーリーからの足しすぎにならないよう、戦略設計では update がストーリーのどこ（ホストを汚さない配布・更新のしかた、など）に応えるのかを一言で書いておくとよい。
+          - so_that の「権限の確認なしで任せてもホストを壊されない」がどこで確かめられるかを、視野の文書では明示していない。分離の効き目はエンジン・OS・利用者の環境（rootless・SELinux）に依るので、視野外の 1・3・10 件目に分かれて入っている。後の工程（機能仕様・検証）で、マウントするのは今いるディレクトリだけであること、特権やホストのソケットを渡す場合（DooD・GPU）の扱いを、受入基準で必ず押さえること。今の視野の工程で止める問題ではない。
+          - jsonv1 の LICENSE と、直下の .gitignore には読み方も視野外の記載も無い。detail が LICENSE を「検査しない」と書いているとおり振る舞いには関わらないので、止める理由ではない。
+          - sdh check の結果は fail だが、エラーは CARRIES-TYPE と GLOSSARY-CODE-NAME で、どちらも戦略設計（関係の carries・用語集）の工程のもの。視野のエラーは 0 件。SIGNOFF-STALE はやり直しで記録が失効したことを示す警告で、進めてよい。未観測 16 件・仮定 1 件は、中身を見ていない。そのため、視野に関わるものが無いかは確かめていない。
+          - 前に直した F7:field-out-5（決まりを ADR-0004 へ移した）は、視野外の 5 件目が短くなり ADR-0004 を指す形になっていて、直っている。
+    - panelist: skeptic-2
+      stance: skeptic
+      vote: approve
+      reason: ストーリーの「今いるディレクトリをマウントした隔離環境を、プロファイルからコマンド一つで起動して入る」は、検査するコンテキスト 4 つ（environment・profile・engine・update）と、cmd/・internal/・profiles/・scripts/ の全コードで覆えています。リポジトリの実際の置き場所と割り当てを突き合わせると、internal/ の下はすべて 4 コンテキスト × 4 層の形で、どの割り当てにも当たらないコードはありません。視野外 10 件は、どれも「なぜ検査できないか」と「代わりにどこで確かめるか」が書いてあります。「なぜなら」（ホストを壊されない）を確かめられない形にもなっていないので、止める理由はありません。
+      concerns:
+          - ストーリーの「なぜなら」（ホストを壊されない）の要は、隔離が効いていることです。ところが、隔離そのもの（マウントの範囲・権限）はエンジン側の振る舞いとして視野外（1 件目）に置かれ、確かめ方は「各エンジンでの実機の動作確認」と書いてあるだけです。機能仕様より後の工程では、koya が渡す引数（マウントは今いるディレクトリだけ・特権を付けない など）を受入基準で必ず検査してください。実機の確認の項目にも「コンテナからホストの他のファイルに書けないこと」を明記するよう求めます。視野の工程で止めるほどではありません。
+          - DooD（koya run --dood。ホストのエンジンのソケットをコンテナに渡す）は、使うとストーリーの「ホストを壊されない」と正面から食い違います。視野としては environment と engine の中にあり検査されるので問題ありません。戦略設計・機能仕様では、DooD が明示したときだけ有効になること、使うと隔離が弱まることの案内を、受入基準で押さえてください。
+          - cmd/koya/** を environment の presentation 層に置くと、テスト（cli_selfupdate_unix_test.go・cli_profile_unix_test.go・cli_win_unix_test.go など）が他のコンテキストの振る舞いを試していても、すべて environment のコードとして数えられます。main.go が engine・profile・update の presentation を import するので、environment からその 3 つへの依存として観測されます。今の check で視野由来のエラーは出ていませんが、戦略設計で context-map の関係（presentation 同士の振り分け）がこの割り当てに合っているかを見直してください。
+          - scripts/build-release.sh は実行時のコードではなく、ビルドの道具です。update の infrastructure 層に置く理由（配布物の名前と checksums.txt の約束を self-update と共有する）は通りますが、update の層の法則（依存の向きなど）がシェルの目視でどこまで当たるかは、次の工程で意識してください。
+          - .gitignore と .sdh/ は視野外に書いてありませんが、どちらも koya の振る舞いを変えないので、止めるほどではありません。
+          - readers の extensions：[dockerfile]（点が無く、実際のファイル名は Dockerfile）は、.sdh/visual に Dockerfile の目視の記録が 54 件あり、読めていると判断しました。
