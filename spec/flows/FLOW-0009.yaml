@@ -1,7 +1,7 @@
 format: sdh/flow@1
 id: FLOW-0009
 title: ホストの GPU のデバイスと所有 GID を、コンテナに渡す
-carries: ContainerSpec
+carries: GpuDevices
 steps:
   - context: environment
     produces: ContainerSpec      # GPU の方式で渡すと決めたら、デバイスと所有 GID を探して作成の要求に入れる（environment の POL-0006）
