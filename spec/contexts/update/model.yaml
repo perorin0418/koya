@@ -8,7 +8,7 @@ value_objects:
   - name: UpdateNotice
     convention: { format: koya-update-notice }
   - name: Version
-    # 読み方は SelfUpdate の INV-0402・INV-0403（dev・疑似版・- と + 以降の扱いを含む）。
+    # 読み方は、この値オブジェクトの規則で、SelfUpdate の INV-0402・INV-0403 に書く（dev・疑似版・- と + 以降の扱いを含む。値オブジェクトには不変条件を書けないので、使う集約に置く）。
     convention: { format: koya-version }
 aggregates:
   - name: Release
@@ -25,7 +25,7 @@ aggregates:
           人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。本体の更新が探す名前（POL-0403）と一致させるため。
   - name: SelfUpdate
     root: SelfUpdate
-    # 版の読み方（INV-0402・INV-0403）は、本体の更新（POL-0401）と起動時のお知らせ（UpdateCheck の POL-0402）の両方が使う。
+    # 版の読み方（INV-0402・INV-0403）は、本体の更新（POL-0401）と起動時のお知らせ（POL-0402）の両方が使う。
     # リリース（配布物の組）の規則ではないので、Release には置かない。
     invariants:
       - id: INV-0402

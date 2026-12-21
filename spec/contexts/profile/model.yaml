@@ -1,6 +1,7 @@
 format: sdh/model@1
 context: profile
-# ID の割り当て：environment は INV-0001〜0099・POL-0001〜0099、profile は INV-0101〜・POL-0101〜。
+# ID の割り当て：environment は INV-0001〜0099・POL-0001〜0099、profile は INV-0101〜・POL-0101〜、engine は INV-0301〜・POL-0301〜、update は INV-0401〜・POL-0401〜。
+# 「文字列の順」は、バイト列としての昇順（Go の sort.Strings）を指す（ロケールによらない。FLOW-0003 の E2E-0010 と同じ）。
 value_objects:
   # 区切りをまたぐ値の規約は、相手の区切りと同じキー・値にする（変換しない）。ただし ProfileDefaults は、エンジンの目印の文字列（規約 image-label-strings）を、使うかの真偽値（image-labels）に変える（REL-0006 の TR-0001-PROFILE-DEFAULTS。INV-0110・INV-0115）。
   - name: ContentHash

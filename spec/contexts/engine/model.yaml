@@ -6,7 +6,7 @@ value_objects:
   # 隔離環境・プロファイルが値を決めて渡すもの（REL-0001・REL-0002）。規約は上流と同じにする（変換しない）。エンジンが差し出す ProfileDefaults（イメージの目印の文字列）は、プロファイルが真偽値に変える（REL-0006 の TR-0001-PROFILE-DEFAULTS）。
   # 型はエンジンのドメイン層が持ち、隔離環境・プロファイルが、自分の型で決めた値をアプリケーション層・表示層でこの型に移して渡す。
   # そのため、隔離環境・プロファイルが使うエンジンの型は、REL-0005・REL-0006 の carries にも並べる（CARRIES-TYPE）。
-  # ContainerUser・ContainerName・ContainerTarget・Labels・CreationOptions・ContentHash は、コンテナの作り方（ContainerSpec。REL-0001）の部品として受け取る。
+  # ContainerUser・ContainerName・ContainerTarget・Labels・ContentHash は、作成の要求（ContainerSpec。REL-0001）の部品として受け取る。CreationOptions は、目印 koya.opts（Labels）として作成の要求に入る。
   # ContainerName と WorkDir は、コンテナの確かめ・止める・消す・一覧などでは、単独でも受け取る。WorkDir は、共有フォルダーのボリュームを作るときも単独で受け取る。
   # ContainerUser は、エンジンの性質の判定（POL-0301）・DooD の確かめ・共有フォルダーのボリュームの作成でも、単独で受け取る。
   # WindowsBase は、デーモンを使える状態にするとき（INV-0310）と、koya win status で状態を表示するとき（ビルド番号から決めた値）に単独で受け取る。ContainerSpec・BuildSpec には、その分離方式（--isolation）だけが入る。
@@ -34,7 +34,7 @@ value_objects:
     convention: { format: linux-or-windows }
   # 隔離環境が決めた値をエンジンの型に移して渡すもの（REL-0001・REL-0005 の carries。CARRIES-TYPE）。
   # VolumeMount（利用者の -v の 1 つ。共有フォルダーとしてつなぐときはボリュームの名前・マウント先・オプションも持つ）と、
-  # GpuDevices（隔離環境が見つけた GPU のデバイスと所有 GID。environment の POL-0006）は、コンテナの作り方（ContainerSpec）の部品。
+  # GpuDevices（隔離環境が見つけた GPU のデバイスと所有 GID。environment の POL-0006）は、作成の要求（ContainerSpec）の部品。
   # UncShare（共有フォルダーとしてつなぐもの 1 つの、つなぎ先（IP アドレス・共有・共有の下のパス）と資格情報（ユーザー・ドメイン・パスワード）。environment の POL-0008）は、
   # WorkDir・ContainerUser と並べて、共有フォルダーのボリューム（UncVolume）を組む部品。
   - name: VolumeMount
@@ -298,7 +298,7 @@ policies:
     statement: >-
       Linux コンテナは、run --init -d --name <名前> --entrypoint sleep [追加の目印] <作成の引数> <イメージ> infinity で作り、常駐させる。
       作成の引数は次の順に並べる。
-      (1) 目印（値は environment の INV-0002。追加の目印 koya.oneshot=true は INV-0012）を --label で。
+      (1) 目印（値は environment の INV-0002）を --label で。使い捨てのコンテナの追加の目印 koya.oneshot=true（environment の INV-0012）は、--entrypoint の直後、作成の引数より前に --label で付ける（POL-0305 の Windows コンテナでも同じ位置）。
       (2) --hostname <ホスト名>（environment の INV-0002）。
       (3) 環境変数（environment の INV-0005 の KOYA_PROFILE・HOME・USER・LOGNAME）を -e で。
       (4) 永続ホームを使うとき、そのマウント（作業ディレクトリより先。下に重ねるため）。
@@ -426,7 +426,7 @@ policies:
     statement: >-
       エンジンは、次の値を下流に差し出す。
       エンジンの性質（EngineTraits。REL-0005）：エンジン（とホストのユーザー）で決まり、作るコンテナごとには変わらない事実だけ。エンジンの種類（POL-0313。DooD の種類もこれ）、rootless か（POL-0314）、Windows コンテナ用のデーモンか、
-      コンテナの中で UID 0 として動かすか（POL-0301 の (1)。REL-0001 で受け取ったコンテナの作り方のユーザー（ContainerUser）の、ホストの UID も使って判定する）、共有フォルダーのボリュームを作れるか（INV-0306）。
+      コンテナの中で UID 0 として動かすか（POL-0301 の (1)。REL-0001 で受け取った作成の要求のユーザー（ContainerUser）の、ホストの UID も使って判定する）、共有フォルダーのボリュームを作れるか（INV-0306）。
       DooD の結果（DoodResult。REL-0005）：作るコンテナ 1 つについての結果で、作る前（ソケット・GID・nerdctl の置き場所・警告）と作った後（要るコマンドがあるか・案内するパッケージ）の 2 回に分けて差し出す。--dood でコンテナを作るときだけ値があり、既存のコンテナに入るときは値が無く、隔離環境は何もしない。
       作る前は、作成の引数に要る値（ソケットのマウント元のパスとコンテナの中の場所、ソケットの GID（--group-add に使う。補助グループが要り、調べられたときだけ）、nerdctl では nerdctl の置き場所（名前空間・スナップショッター・スナップショットの置き場所・データの置き場所・CNI の設定とプラグイン・本体のパス・パスの前に付ける /）。POL-0307・POL-0308）と警告（POL-0307）。
       作る前の値は一度だけ調べ、隔離環境が作成の要求に添えて戻す（警告は作成の要求には入れない）。作った後は、コンテナの中に要るコマンド（podman・docker ではクライアント、nerdctl では iptables）があるか・無いときに案内するパッケージ（POL-0307・POL-0308）。
