@@ -3,7 +3,7 @@ context: engine
 # 業務の規則だけを書く。コマンドの引数の解釈・出力の形式・エラーの文言は、機能仕様（工程 4）で書く。
 # rationale の「人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。」の後ろは、旧版のコードとコメントにある理由。
 value_objects:
-  # 隔離環境・プロファイルが値を決めて渡すもの（REL-0001・REL-0002）。規約は上流と同じにする（変換しない）。
+  # 隔離環境・プロファイルが値を決めて渡すもの（REL-0001・REL-0002）。規約は上流と同じにする（変換しない）。エンジンが差し出す ProfileDefaults（イメージの目印の文字列）は、プロファイルが真偽値に変える（REL-0006 の TR-0001-PROFILE-DEFAULTS）。
   # 型はエンジンのドメイン層が持ち、隔離環境・プロファイルが、自分の型で決めた値をアプリケーション層・表示層でこの型に移して渡す。
   # そのため、隔離環境・プロファイルが使うエンジンの型は、REL-0005・REL-0006 の carries にも並べる（CARRIES-TYPE）。
   # ContainerUser・ContainerName・ContainerTarget・Labels・CreationOptions・ContentHash は、コンテナの作り方（ContainerSpec。REL-0001）の部品として受け取る。
@@ -59,7 +59,7 @@ value_objects:
     convention: { format: koya-container-state }
   - name: ImageState
     convention: { format: koya-image-state }
-  # エンジンが読み戻すイメージの目印 koya.home・koya.session。イメージの状態（ImageState）の部品で、プロファイルが決める既定（profile の ProfileDefaults）の元になる。中身は目印の文字列そのもので、プロファイル・隔離環境の ProfileDefaults（使うかの真偽値。規約 image-labels）とは違う。文字列を真偽値に変えるのはプロファイル（profile の INV-0115。FLOW-0006 の E2E-0020）。
+  # エンジンが読み戻すイメージの目印 koya.home・koya.session。イメージの状態（ImageState）の部品で、プロファイルが決める既定（profile の ProfileDefaults）の元になる。中身は、前後の空白を取り、読めないときと <no value> のときは空にした目印の文字列（POL-0317）で、プロファイル・隔離環境の ProfileDefaults（使うかの真偽値。規約 image-labels）とは違う。文字列を真偽値に変えるのはプロファイル（profile の INV-0115。FLOW-0006 の E2E-0020）。
   - name: ProfileDefaults
     convention: { format: image-label-strings }
 aggregates:

@@ -2,7 +2,7 @@ format: sdh/model@1
 context: profile
 # ID の割り当て：environment は INV-0001〜0099・POL-0001〜0099、profile は INV-0101〜・POL-0101〜。
 value_objects:
-  # 区切りをまたぐ値の規約は、相手の区切りと同じキー・値にする（変換しない）。
+  # 区切りをまたぐ値の規約は、相手の区切りと同じキー・値にする（変換しない）。ただし ProfileDefaults は、エンジンの目印の文字列（規約 image-label-strings）を、使うかの真偽値（image-labels）に変える（REL-0006 の TR-0001-PROFILE-DEFAULTS。INV-0110・INV-0115）。
   - name: ContentHash
     convention: { hash: sha256-hex16 }
   - name: ProfileDefaults
