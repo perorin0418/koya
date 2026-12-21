@@ -49,8 +49,11 @@ out_of_field:
     reason: GitHub Actions（外部のサービス）の上で動き、koya 自体の振る舞いを変えない。配布物の名前・中身と checksums.txt の約束は、ワークフローが呼ぶリリースのスクリプト（FEAT-0013）の受入基準で検査する。
       ワークフローそのものは、タグを push したあと、実行が成功で終わること、リリースの添付が配布物と checksums.txt であること、self-update がそのタグへ更新できることを実機で確かめる（ADR-0004 の結果）
   - item: テストを走らせる GitHub Actions のワークフロー（.github/workflows/test.yml）と、GitHub のランナー（ubuntu-latest・windows-latest。ubuntu では apt で podman を入れる）の振る舞い
-    reason: GitHub Actions（外部のサービス）の上で動き、koya のソースに無い。ワークフローは go test -json を走らせて結果を残すだけで、判定は sdh attest が受領証に読み込むときに行う。
+    reason: ワークフローのファイルはリポジトリにあるが、GitHub Actions（外部のサービス）の上で動くので、sdh コマンドは検査しない。ランナーは koya のソースに無い。Go は、リリースと同じく go.mod の系統の最新の修正版を使う（check-latest）。ワークフローは go test -json を走らせて結果を残すだけで、判定は sdh attest が受領証に読み込むときに行う。
       確かめ方は、Actions の実行が成功で終わったことと、受領証に読み込んだ go-test-linux.json・go-test-windows.json が、受領証と同じコミットの実行から取ったものであること
+  - item: リポジトリの直下の設定（go.mod の go の行、.gitattributes の改行の扱い、配布物に入れる README.md）
+    reason: sdh コマンドは読まない（望遠鏡が読むのは Go のコード、目視は code.include の中だけ）。go.mod の go の行は、変えるときに目視で見る（ADR-0004 の結果）。
+      .gitattributes（* -text）は、同梱プロファイルとリリースのスクリプトを旧版とバイト単位で同じに保ち、内容のハッシュを OS で変えないためのもので、変えるときに目視で見る。README.md は利用者向けの説明で、koya の振る舞いを変えない
   - item: Docker の静的バイナリの配布元（download.docker.com）が、koya に固定した版を提供しているか
     reason: 外部のサービスで、koya のソースに無い。固定した版と SHA-256 は検査するが、取得できるかは Windows の実機でのインストールで確かめる
   - item: 同梱イメージに入るパッケージ（Fedora のパッケージ・Claude Code・各言語のツールなど）の中身と版
