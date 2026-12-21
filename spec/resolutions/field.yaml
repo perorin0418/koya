@@ -1,0 +1,11 @@
+format: sdh/resolutions@1
+bundle: field
+entries:
+    - key: F7:field-out-5
+      rule: F7
+      title: ""
+      how: fixed
+      note: 視野外の 5 件目（リリースのワークフロー）に入っていた決まり（タグ名の形で公開のしかたを分ける、正式版の番号、Go の版など）を ADR-0004 に移し、視野外には検査しないものと確かめ方だけを残した
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-21T15:53:29Z"
+      via: resolve
