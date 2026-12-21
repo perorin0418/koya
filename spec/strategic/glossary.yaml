@@ -12,16 +12,17 @@ terms:
       - context: environment
         definition: >-
           作業ディレクトリとプロファイルの組ごとに 1 つ作るコンテナ（エンジンがコンテナを置く先（デーモン・ストア）ごと。コンテナの名前には対象もエンジンも入らないので、Linux コンテナ用と Windows コンテナ用、別のエンジン、podman の rootless と rootful では、同じ名前のコンテナが別々にありうる。environment の INV-0001）。koya rm で消すまで残り、入れたパッケージやファイルも次に入ったときに残る。
-          仕様の文では「コンテナ」「常駐のコンテナ」「常駐の隔離環境」とも書く。--rm で毎回作って消すものは、使い捨ての隔離環境（使い捨てのコンテナ）と呼んで区別する
+          仕様の文では「コンテナ」「常駐のコンテナ」「常駐の隔離環境」とも書く。--rm で毎回作って消すものは、使い捨ての隔離環境（使い捨てのコンテナ）と呼んで区別する。
+          目的（context-map の purpose）とストーリーでは、常駐と使い捨ての両方をまとめた総称として使う。関係・流れの注釈で「隔離環境が決める」「隔離環境が渡す」と書くときは、コンテキスト（environment）を指す
   - term: 対象
     code_name: ContainerTarget
     meanings:
       - context: environment
         definition: Linux コンテナか Windows コンテナか。利用者が --linux（省略時の既定）か --win で選び、両方付けたらエラーにする。既定のプロファイルの決め方とコンテナの作り方が、対象ごとに分かれる
       - context: profile
-        definition: プロファイルの系統。Linux コンテナ用と Windows コンテナ用は別の系統で、koya build・koya image・koya profiles も --linux・--win で選ぶ
+        definition: プロファイルの系統。Linux コンテナ用と Windows コンテナ用は別の系統で、koya build・koya image・koya profiles も --linux・--win で選ぶ。仕様の文では「系統」とも書く
       - context: engine
-        definition: 使うエンジンの選び分け。Linux コンテナは podman・docker・nerdctl、Windows コンテナは koya が入れる dockerd を使う
+        definition: Linux コンテナか Windows コンテナか。これで使うエンジンを選び分ける（Linux コンテナは podman・docker・nerdctl、Windows コンテナは koya が入れる dockerd）
   - term: 入口
     meanings:
       - context: environment
@@ -74,19 +75,19 @@ terms:
     meanings:
       - context: environment
         definition: >-
-          隔離環境がエンジンに渡す、コンテナの作り方と操作の要求。作り方は、名前・イメージ・マウント（コンテナの中のパスまで決めたもの）・ユーザー・作成時の設定・目印・ホスト名・koya が入れる環境変数・
+          隔離環境がエンジンに渡す、コンテナの作り方。名前・イメージ・マウント（コンテナの中のパスまで決めたもの）・ユーザー・作成時の設定・目印・ホスト名・koya が入れる環境変数・
           Windows コンテナの分離方式（プロファイルから受け取った WindowsBase のうち、分離方式だけ）・GPU のデバイスとその所有 GID・DooD を使うかと、エンジンから受け取った DooD の結果（DoodResult。隔離環境は中身を決めず、そのまま添える）・共有フォルダーのボリューム。
-          操作は、コンテナの起動・停止・削除・exec（ユーザーの登録の exec を含む）・一覧・状態の読み戻し
+          コンテナの起動・停止・削除・exec（ユーザーの登録の exec を含む）・一覧・状態の読み戻しの依頼は、作成の要求に含めない（REL-0001 の注釈の「操作の依頼」）
       - context: engine
-        definition: 受け取ったコンテナの作り方と操作（起動・停止・削除・exec・一覧・状態の読み戻し）の要求。エンジンの種類ごとの引数に移して実行する
+        definition: 受け取ったコンテナの作り方。エンジンの種類ごとの作成の引数に移して実行する（起動・停止・削除・exec・一覧・状態の読み戻しは、別の操作の依頼として受ける）
   - term: 設定ファイル
     code_name: Config
     meanings:
       - context: environment
         definition: >-
-          「キー = 値」の形のファイル。置き場所は $XDG_CONFIG_HOME/koya/config、XDG_CONFIG_HOME が無ければ、Linux・macOS は ~/.config/koya/config、Windows は %APPDATA%\koya\config（詳しい決め方は environment の POL-0014）。
+          「キー = 値」の形のファイル。置き場所は $XDG_CONFIG_HOME/koya/config、XDG_CONFIG_HOME が空なら、Linux・macOS は ~/.config/koya/config、Windows は %APPDATA%\koya\config（詳しい決め方は environment の POL-0014）。
           キーは home.linux.dir（旧名 home.dir。既定は $XDG_DATA_HOME/koya/home、無ければ Linux・macOS は ~/.local/share/koya/home、Windows は %LOCALAPPDATA%\koya\home。Windows で LOCALAPPDATA も空なら ~/.local/share/koya/home）、
-          home.win.dir（既定は、home.linux.dir の値を整えて末尾の区切り文字を取ったもの（Go の filepath.Clean）に -win を付けたもの）、home.enable（既定は無し）、home.scope（既定は shared）、gpu（auto・on・off。既定は auto）、
+          home.win.dir（既定は、Linux コンテナの置き場所（home.linux.dir。書いていなければその既定）を整えて末尾の区切り文字を取ったもの（Go の filepath.Clean）に -win を付けたもの）、home.enable（既定は無し）、home.scope（既定は shared）、gpu（auto・on・off。既定は auto）、
           pkg-cache（on・off。既定は on）、pkg-cache.linux.dir（既定は OS のキャッシュの置き場所の下の koya/pkg-cache。Linux は $XDG_CACHE_HOME/koya/pkg-cache（XDG_CACHE_HOME が空なら ~/.cache/koya/pkg-cache）、macOS は ~/Library/Caches/koya/pkg-cache、Windows は %LOCALAPPDATA%\koya\pkg-cache）
   - term: 永続ホーム
     meanings:
@@ -100,7 +101,7 @@ terms:
     code_name: UncVolume
     meanings:
       - context: environment
-        definition: Windows のネットワーク上のパス（\\サーバー\共有\...）をマウントするために作る、CIFS のボリューム。隔離環境は「この共有フォルダーをこのパスにマウントする」と要求し、コンテナと一緒に消すことを決める。パスワードを含む
+        definition: Windows のネットワーク上のパス（\\サーバー\共有\...）をマウントするために作る、CIFS のボリューム。隔離環境は、つなぎ先（UncShare）を決め、エンジンのドメイン層の関数（NewUncVolume）でボリュームを組んで作成の要求に添え、コンテナと一緒に消すことを決める。組むときの規則（CIFS のオプション・uid と gid）はエンジンが持つ。パスワードを含む
       - context: engine
         definition: 共有フォルダーをマウントする要求を受けて作る、docker の local ドライバーの CIFS のボリューム。作れるのは docker の Linux コンテナだけ
   - term: セッション
@@ -131,7 +132,7 @@ terms:
       - context: profile
         definition: プロファイルからビルドしたイメージ。内容のハッシュ（親を含むプロファイルのファイルと、ビルドの引数（すべて）から計算する）を目印 koya.hash に持ち、内容が変わったらビルドし直す
       - context: environment
-        definition: コンテナを作るもとになるイメージ。コンテナが古い内容のイメージから作られたかを、内容のハッシュで見分ける
+        definition: コンテナを作るもとにするイメージ。koya run でコンテナを作る前に、プロファイルにイメージの用意（要ればビルドし直し）を頼む（FLOW-0003 の E2E-0008）。コンテナが古いかは、古いコンテナ（コンテナの目印 koya.hash と内容のハッシュの比較）で見分ける
   - term: プロファイルが決める既定
     code_name: ProfileDefaults
     meanings:
@@ -140,7 +141,7 @@ terms:
       - context: environment
         definition: オプション・設定ファイルで決まらないときに使う、永続ホーム・セッションの既定
       - context: engine
-        definition: 読み戻したイメージの目印 koya.home・koya.session の値そのもの（イメージの状態 ImageState の一部）。使うか使わないかは決めない（profile の INV-0115 が決める）
+        definition: 読み戻したイメージの目印 koya.home・koya.session の文字列そのもの（イメージの状態 ImageState の一部）。profile・environment の真偽値（使うか）とは中身が違い、文字列を真偽値に変えるのはプロファイル（profile の INV-0115。FLOW-0006 の E2E-0020）
   - term: Windows のベースイメージ
     code_name: WindowsBase
     meanings:
@@ -158,9 +159,9 @@ terms:
     code_name: BuildSpec
     meanings:
       - context: profile
-        definition: プロファイルがエンジンに渡す、イメージの作り方（Dockerfile のフォルダー・イメージの名前・ビルドに渡す引数（Dockerfile が ARG で宣言したもの）・目印・キャッシュを使うか）と、イメージの一覧・削除・掃除の要求
+        definition: プロファイルがエンジンに渡す、イメージの作り方（Dockerfile のフォルダー・イメージの名前・ビルドに渡す引数（Dockerfile が ARG で宣言したもの）・目印・キャッシュを使うか）。イメージの一覧・削除・掃除の依頼は、ビルドの要求に含めない（REL-0002 の注釈の「操作の依頼」）
       - context: engine
-        definition: 受け取ったイメージの作り方と、イメージの一覧・削除・掃除の要求。エンジンの種類ごとの引数に移して実行する
+        definition: 受け取ったイメージの作り方。エンジンの種類ごとのビルドの引数に移して実行する（イメージの一覧・削除・掃除は、別の操作の依頼として受ける）
   - term: コンテナエンジン
     code_name: Engine
     meanings:
@@ -227,7 +228,7 @@ terms:
           DooD の結果は、作るコンテナ 1 つについての結果なので含めない（DooD の結果 DoodResult）。
           コンテナの中で UID 0 として動かすかは、作成の要求（REL-0001）で受け取ったホストのユーザー（ContainerUser）の UID も使って判定する項目で、エンジンの性質に含める
       - context: environment
-        definition: 隔離環境が使う、エンジンの性質。ユーザーの登録の仕方（コンテナの中で UID 0 として動かすか）、共有フォルダーのボリュームを作れるか、エンジンの種類。隔離環境はエンジンの種類で振る舞いを分けない（DooD の表示と案内の文を選ぶのに使うだけ）
+        definition: 隔離環境が使う、エンジンの性質。エンジンの種類、rootless か、Windows コンテナ用のデーモンか（対象を読み戻すのに使う）、ユーザーの登録の仕方（コンテナの中で UID 0 として動かすか）、共有フォルダーのボリュームを作れるか。隔離環境はエンジンの種類で振る舞いを分けない（DooD の表示と案内の文を選ぶのに使うだけ）
   - term: DooD の結果
     code_name: DoodResult
     meanings:

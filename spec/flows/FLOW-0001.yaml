@@ -4,11 +4,11 @@ title: 作業ディレクトリと追加のマウントを、コンテナの中�
 carries: WorkDir
 steps:
   - context: environment
-    produces: ContainerSpec      # コンテナの中のパスまで決めたマウント（共有フォルダーは「共有フォルダーをマウントする」という要求）
+    produces: ContainerSpec      # コンテナの中のパスまで決めたマウント（共有フォルダーは、作る前に受け取ったエンジンの性質で、ボリュームを作れるかを判定してから組む。E2E-0004）
   - context: engine
     via: REL-0001                # エンジンが、共有フォルダーの CIFS のボリュームを作り、エンジンごとのマウントの書き方に移す。作業ディレクトリを目印 koya.workdir に記録する
   - context: environment
-    via: REL-0005                # エンジンの性質（共有フォルダーのボリュームを作れるか）と、読み戻した目印 koya.workdir を受け取る（E2E-0004・E2E-0019）
+    via: REL-0005                # 読み戻した目印 koya.workdir を受け取る（E2E-0019）
 end_to_end:
   - id: E2E-0019
     statement: >-

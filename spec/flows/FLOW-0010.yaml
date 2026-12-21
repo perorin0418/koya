@@ -12,7 +12,7 @@ steps:
 end_to_end:
   - id: E2E-0026
     statement: >-
-      目印のキーと値は旧版と同じにする：koya.managed=true、koya.profile=<プロファイル>、koya.workdir=<ホストの作業ディレクトリの絶対パス（今のディレクトリを Go の filepath.Abs にしたもの）>、
+      目印のキーと値は旧版と同じにする：koya.managed=true、koya.profile=<プロファイル>、koya.workdir=<ホストの作業ディレクトリの絶対パス（FLOW-0001 の E2E-0019 で決めた作業ディレクトリの文字列）>、
       koya.hash=<内容のハッシュ>、koya.opts=<作成時の設定の文字列>、使い捨てならさらに koya.oneshot=true。
       そのため、旧版で作ったコンテナも、koya ls・koya stop・koya rm・koya image rm の対象になる。
       読み戻しと見分け方は次のとおり。
