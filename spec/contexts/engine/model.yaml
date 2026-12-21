@@ -6,7 +6,7 @@ value_objects:
   # 隔離環境・プロファイルが値を決めて渡すもの（REL-0001・REL-0002）。規約は上流と同じにする（変換しない）。エンジンが差し出す ProfileDefaults（イメージの目印の文字列）は、プロファイルが真偽値に変える（REL-0006 の TR-0001-PROFILE-DEFAULTS）。
   # 型はエンジンのドメイン層が持ち、隔離環境・プロファイルが、自分の型で決めた値をアプリケーション層・表示層でこの型に移して渡す。
   # そのため、隔離環境・プロファイルが使うエンジンの型は、REL-0005・REL-0006 の carries にも並べる（CARRIES-TYPE）。
-  # ContainerUser・ContainerName・ContainerTarget・Labels・ContentHash は、作成の要求（ContainerSpec。REL-0001）の部品として受け取る。CreationOptions は、目印 koya.opts（Labels）として作成の要求に入る。
+  # ContainerUser・ContainerName・ContainerTarget・Labels・ContentHash は、作成の要求（ContainerSpec。REL-0001）の部品として受け取る。CreationOptions は、その中身（ネットワーク・環境変数・ポート・追加のマウント・永続ホーム・パッケージのキャッシュなど）が作成の要求の項目として作成の引数になり、あわせて目印 koya.opts（Labels）にも記録される。
   # ContainerName と WorkDir は、コンテナの確かめ・止める・消す・一覧などでは、単独でも受け取る。WorkDir は、共有フォルダーのボリュームを作るときも単独で受け取る。
   # ContainerUser は、エンジンの性質の判定（POL-0301）・DooD の確かめ・共有フォルダーのボリュームの作成でも、単独で受け取る。
   # WindowsBase は、デーモンを使える状態にするとき（INV-0310）と、koya win status で状態を表示するとき（ビルド番号から決めた値）に単独で受け取る。ContainerSpec・BuildSpec には、その分離方式（--isolation）だけが入る。
