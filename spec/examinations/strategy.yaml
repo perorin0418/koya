@@ -2,17 +2,17 @@ format: sdh/signoff@1
 kind: examination
 bundle: strategy
 by: ai-panel
-at: "2026-12-21T16:22:05Z"
+at: "2026-12-21T22:24:40Z"
 tool_version: 0.9.3
 files:
     - path: spec/flows/FLOW-0001.yaml
-      blob: dd9ef96048da5579686ad793d666a1559e034b74
+      blob: 6d8357de1154b636478288161604dd099011c55f
     - path: spec/flows/FLOW-0002.yaml
       blob: 507c8d9ad4c807ce3fcbb5b32425b749da90aaf5
     - path: spec/flows/FLOW-0003.yaml
-      blob: 709936216879d2791d04830b7873599c50b8a8a5
+      blob: 1e579c99a0d358ff7effdcb644bb144a36bb4780
     - path: spec/flows/FLOW-0004.yaml
-      blob: 14dc73a1ba64d7baada360588c9bcc3de91feb96
+      blob: 03bc84788bf81bffe9d9828b1927517fc1cfe230
     - path: spec/flows/FLOW-0006.yaml
       blob: efc78ce12510bf40f80c9e0a67f7ded43277a725
     - path: spec/flows/FLOW-0007.yaml
@@ -26,8 +26,8 @@ files:
     - path: spec/flows/FLOW-0011.yaml
       blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
     - path: spec/strategic/context-map.yaml
-      blob: dce9f8b247fc829c037ccdd8d8b066ff972a0d98
+      blob: 92a8eedfb37f6d2c413d26dfd7e971f5e9633496
     - path: spec/strategic/glossary.yaml
-      blob: d6b6615f598dd4ee54f89856e454764f66b125b7
-round: 2
+      blob: 278a9220e851058dcca1acac45c1e700b26e2e4a
+round: 3
 epoch: 1

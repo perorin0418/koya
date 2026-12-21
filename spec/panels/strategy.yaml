@@ -4,17 +4,17 @@ story: STORY-0001-ISOLATED-ENV
 delegation: "2026-12-21T15:52:26Z"
 round: 1
 result: approved
-at: "2026-12-21T16:22:05Z"
+at: "2026-12-21T22:24:40Z"
 tool_version: 0.9.3
 files:
     - path: spec/flows/FLOW-0001.yaml
-      blob: dd9ef96048da5579686ad793d666a1559e034b74
+      blob: 6d8357de1154b636478288161604dd099011c55f
     - path: spec/flows/FLOW-0002.yaml
       blob: 507c8d9ad4c807ce3fcbb5b32425b749da90aaf5
     - path: spec/flows/FLOW-0003.yaml
-      blob: 709936216879d2791d04830b7873599c50b8a8a5
+      blob: 1e579c99a0d358ff7effdcb644bb144a36bb4780
     - path: spec/flows/FLOW-0004.yaml
-      blob: 14dc73a1ba64d7baada360588c9bcc3de91feb96
+      blob: 03bc84788bf81bffe9d9828b1927517fc1cfe230
     - path: spec/flows/FLOW-0006.yaml
       blob: efc78ce12510bf40f80c9e0a67f7ded43277a725
     - path: spec/flows/FLOW-0007.yaml
@@ -28,52 +28,53 @@ files:
     - path: spec/flows/FLOW-0011.yaml
       blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
     - path: spec/strategic/context-map.yaml
-      blob: dce9f8b247fc829c037ccdd8d8b066ff972a0d98
+      blob: 92a8eedfb37f6d2c413d26dfd7e971f5e9633496
     - path: spec/strategic/glossary.yaml
-      blob: d6b6615f598dd4ee54f89856e454764f66b125b7
+      blob: 278a9220e851058dcca1acac45c1e700b26e2e4a
 votes:
     - panelist: advocate-1
       stance: advocate
       vote: approve
-      reason: ストーリーの want（今いるディレクトリをマウントし、用途ごとのプロファイルからコマンド一つで隔離環境に入る）に照らしました。それを運ぶ関係（REL-0001・REL-0003・REL-0005）に、運ぶ型として VolumeMount（-v・共有フォルダー）、GpuDevices（GPU のデバイスと所有 GID）、UncShare（共有フォルダーのつなぎ先）、TargetSettings（系統ごとのビルドの設定）が正しく載りました。1 回目の全員の気がかりだった CARRIES-TYPE 4 件は 0 件になり、sdh check のエラーも 0 件です。 so_that（ホストを壊されない。既定でつなぐ GPU を含めた約束の内）と、questions の答え（旧版のまま）にも食い違いは無く、戦術設計・機能仕様へ迷わず進めます。
+      reason: ストーリーの「なぜなら」にある「ホストのファイルや設定を壊されない」の約束を、人の 3 つ目の答え（設定ファイルで既定から変えたもの（home.enable・置き場所の変更・gpu = on）は、オプションと同じく約束の外）のとおりに、context-map の background（17 行目）と environment の INV-0003 の rationale へ食い違いなく入れています。 ほかの差分は、用語集の部品の足し漏れと、通しの約束の書き方を、旧版のコードと各 model（profile の INV-0112、update の INV-0409、environment の INV-0019）に合わせて正確にしたものです。振る舞いは変わらないので、「want」（プロファイルからコマンド一つで起動して入る）は崩れていません。 sdh check のエラーは 0 件です。残る警告は、この差分による審査の失効と詳細の古さだけで、戦略設計を前へ進めるのを止めるものではありません。
       concerns:
-          - FLOW-0009 は carries を GpuDevices に替えましたが、environment の段の produces は ContainerSpec のままです。 GpuDevices は ContainerSpec の部品（engine/model.yaml の 37 行目）なので、矛盾はありません。ただ、流れの読み手が「GpuDevices が ContainerSpec に入って運ばれる」と読み取れるよう、段の注釈に一言あると親切です（直さなくても進めてよい程度）。
-          - TR-0001-PROFILE-DEFAULTS の理由は、engine の POL-0317（目印の値は前後の空白を取り、<no value> なら空）と、profile の INV-0110・INV-0115（ちょうど true のときだけ「使う」、大文字・小文字を区別）に、それぞれ一致していることを確かめました。flow-reviewer の指摘（空白を取る係の取り違え）は、正しく直っています。
-          - SIGNOFF-STALE の警告は、feature・model・verify にも出ています。戦略設計の後に、これらの工程の確かめ直しが要ることは忘れないでください（戦略設計を止める理由ではありません）。
-          - 1 回目のほかの合議役の気がかり（home.enable は AI の補足であること、FLOW-0007 の koya run の経路）は、environment の INV-0003 の理由と受入基準のテストで扱う方針のままで、この差分で悪化はしていません。
+          - 境目の一覧を、environment の INV-0003（戦術設計の側）に置いています。戦略設計の background からは参照しているだけなので、今後 INV-0003 を直すときは、background の言い回しと一緒に確かめる必要があります。
+          - E2E-0016 の「置き場所が決まらない」条件は、例として「HOME が空、など」と書いています。update の INV-0409 と同じ規則だとしていますが、言い回しがそろっていません（INV-0409 の書き方は「$XDG_CACHE_HOME が相対パスなら決まらない」）。仕様としての食い違いではありませんが、機能仕様で受入基準にするときは、Go の os.UserCacheDir がエラーを返す条件として 1 か所にまとめるとよいです。
+          - check の警告にある model・feature・verify の審査の失効と DETAIL-STALE（spec/detail/field.md）は、後の工程で確かめ直す必要があります。この合議の範囲の外として書き留めます。
     - panelist: advocate-2
       stance: advocate
       vote: approve
-      reason: 差分は、1 回目の合議で全員が気にしていた CARRIES-TYPE の 4 件（VolumeMount・GpuDevices・UncShare・TargetSettings）を carries に足して 0 件にしたものです。engine とプロファイルの間で隠れていた ProfileDefaults の変換も、TR-0001-PROFILE-DEFAULTS として見える形にしました。ストーリーの want（用途ごとのプロファイルからコマンド一つで起動して入る）の経路の宣言が正しくなっただけで、新しい振る舞いは足していません。questions の答え（既定の隔離環境に限る、既定でつなぐ GPU のデバイスは約束の内、振る舞いは旧版のまま）とも食い違いません。sdh check はエラー 0 件で、strategy の SIGNOFF-STALE は今回の確かめ直しで解消する警告です。
+      reason: 'ストーリーの so_that「ホストのファイルや設定を壊されない」と、questions の 3 つ目の答え（stage: model）に照らしました。 設定ファイルで既定から変えたもの（home.enable・置き場所の変更・gpu = on）を約束の外とする答えは、context-map の background（人が決めた、日付と出どころ付き）と environment の INV-0003 の rationale（約束の内と外の一覧）に、食い違いなく入っています。 残りの差分（E2E-0004/0011/0013/0016/0017、用語集、REL のコメント）は書き方を正確にしただけで、want「プロファイルからコマンド一つで起動」の振る舞いは旧版のまま（ADR-0001）なので、次の工程は迷わず進めます。'
       concerns:
-          - feature・model・verify の SIGNOFF-STALE が残っています。今回、FLOW-0001〜0010 と各コンテキストの model.yaml も変わっているので、strategy を通した後に、この 3 工程も確かめ直してから先へ進む必要があります（strategy を止める理由ではありません）。
-          - FLOW-0009 は carries が GpuDevices で、environment の段は produces が ContainerSpec です。GpuDevices が ContainerSpec の部品として運ばれる意味なら筋は通ります。ただ、流れの注釈に「GpuDevices は ContainerSpec の中で運ぶ」と 1 行あると、後の工程で迷いにくくなります（好みの範囲です）。
-          - 未観測 19 件・仮定 1 件の中身は、この材料では見ていません。strategy に関わるものがあれば、中立や反対派の確かめに委ねます。
-          - 1 回目の気がかり（home.enable などは AI の補足であること、FLOW-0007 の koya run の経路は受入基準のテストで確かめること）は、引き続き実装と検証の工程で確かめる必要があります。
+          - context-map の background で、2 つ目の答えへの AI の補足に続けて、人の決定「設定ファイルで既定から変えたものは約束の外」が並んでいます。 人の決定のほうは「人が決めた（2026-12-21）」と書き分けてあるので、出どころは区別できます。合議を止める理由にはしません。
+          - E2E-0013 が「値の中の ; はエスケープしない（読み戻し方は environment の INV-0019）」と書いています。 一方、INV-0019 の本文で ; を含む値の扱いが読み取れるかは、今回の範囲では確かめていません。 旧版と同じという約束なので戦略設計の段では問題ありません。戦術設計の再審査（model）で、INV-0019 の本文とずれていないかを見てください。
+          - model・feature・verify の審査の失効の警告と DETAIL-STALE が残っています。 これは今回の差分が先の工程へ伝わったもので、strategy を通した後に、それぞれの工程で確かめ直す必要があります。
     - panelist: neutral-1
       stance: neutral
       vote: approve
-      reason: ストーリーの「用途ごとのプロファイルからコマンド一つで起動」（koya run の経路）と「ホストを汚さない」（GPU・-v・共有フォルダーで既定でつなぐもの）について、値がコンテキストをまたぐ道筋で、運ぶ型の宣言が実際と合うようになりました。1 回目に全員が気にしていた CARRIES-TYPE 4 件は 0 件になり、隠れていた ProfileDefaults の変換も TR-0001 として見える形になりました。sdh check のエラーは 0 件です。どれも宣言を実態に合わせた直しで、振る舞いや約束の範囲（questions の答え）は変わっていないので、次へ進めてよいと判断します。
+      reason: ストーリーの so_that（「ホストのファイルや設定を壊されない」）と、questions の 3 つ目の答え（設定ファイルで既定から変えた home.enable・置き場所の変更・gpu = on は、オプションと同じく約束の外。振る舞いは旧版のまま）に照らして確かめました。答えは context-map の background に「人が決めた」として書かれ、境目の一覧も environment の INV-0003 に置かれていて、答えと一致しています。ほかの差分（用語集・E2E-0004/0011/0013/0016/0017・koya image rm のコメント）は、旧版のコードに合わせて書き方を正確にしたもので、want（プロファイルからコマンド一つで起動）の振る舞いは変えていません。sdh check のエラーは 0 件なので、次へ進めてよいと判断します。
       concerns:
-          - FLOW-0009 は carries が GpuDevices ですが、environment の段の produces は ContainerSpec のままです（GpuDevices は ContainerSpec の部品）。 検査は通っており、読めば分かりますが、注釈に「GpuDevices は ContainerSpec に入れて運ぶ」と一言あると、後で読む人が迷いません。反対の理由にはしません。
-          - VolumeMount は environment と engine に同じ名前の型があります。一方、GpuDevices・UncShare・TargetSettings は、隔離環境に自分の型を持たず、上流の型で直接組みます（environment model.yaml 28〜30 行）。 この書き分けは注釈で説明されていますが、実装と検証で、移し替えが漏れていないことを受入基準のテストで確かめてください。
-          - TR-0001 の変換（ちょうど true のときだけ「使う」。大文字と小文字を区別し、空白は engine が取る）は、FLOW-0006 の E2E-0020 と FEAT-0006 の (d) で確かめる前提です。 1 回目の気がかり（FLOW-0007 の koya run の経路を受入基準のテストで確かめること）と合わせて、テストの受領証で観測されていることを、実装と検証の段で確認してください。
-          - feature・model・verify の審査も、同じ直しで SIGNOFF-STALE になっています。戦略設計だけでなく、これらも確かめ直しが要ります（進める順の注意で、この工程の欠けではありません）。
+          - 判断票の S6:term-対象 は「17 語」と書いていますが、前の対処の理由は「16 語は…」のままです（2 回目に skeptic-1 も指摘し、まだ直っていません）。止める理由にはしませんが、理由の数を 17 に合わせるか、残りの 1 語も同じ考え方で書き分けていることを確かめて、記録を合わせてください。
+          - 1 回目と 2 回目では、home.enable を約束の外にすることは AI の補足でした。今回それが人の答えで裏付けられ、範囲も置き場所の変更と gpu = on まで広がりました。INV-0003 の rationale は「約束の内」と「約束の外」を並べて書いていますが、実装と検証では、設定ファイルで既定から変えたときの振る舞いが旧版と同じことを、受入基準のテストで観測しておく必要があります（警告を出さないことを含みます）。
+          - E2E-0013 は「値の中の ; はエスケープしない」と書き、読み戻し方は environment の INV-0019 に任せています。-e や -v の値に ; が入ると目印を区切り違える余地があります。旧版と同じなので受け入れますが、INV-0019 の読み戻し方が、この場合の作り直しの警告まで旧版と一致することを、戦術設計の確かめ直しで見てください。
+          - E2E-0016 の「置き場所が決まらない」条件は、update の INV-0409 と同じ規則だと書いています。2 つの約束が同じ Go の os.UserCacheDir に頼っていることは、後の工程で片方だけ直したときに食い違う元になるので、覚えておいてください（止める理由ではありません）。
+          - SIGNOFF-STALE が feature・model・verify にも出ています。DETAIL-STALE も出ています（spec/detail/field.md は、ストーリーに答えを足した後に書き直されていません）。これらの工程の確かめ直しと書き直しが要ります。戦略設計を止める理由ではありません。
+          - 未観測 19 件・仮定 1 件の中身は、この材料では見ていません。
     - panelist: skeptic-1
       stance: skeptic
       vote: approve
-      reason: 差分は、ストーリー「今いるディレクトリをマウントした隔離環境を、プロファイルからコマンド一つで起動して入りたい」の値の道筋を変えていない。マウント（VolumeMount・UncShare）、GPU（GpuDevices。人の答えでは、既定でつなぐものに入る）、系統ごとの設定（TargetSettings）の型の持ち主と運び手を書き足しただけ。ProfileDefaults の隠れていた変換は、engine の POL-0317（前後の空白を取る、<no value> と読めないときは空にする）、profile の INV-0110・INV-0115（ちょうど true のときだけ「使う」）、FLOW-0006 の E2E-0020 と食い違いなく書かれている。sdh check はエラー 0 件で、1 回目の全員の気がかりだった CARRIES-TYPE 4 件も解けたので、次の工程は迷わず進められる。
+      reason: ストーリーの so_that「ホストのファイルや設定を壊されない」の範囲について、人の 3 つ目の答え（設定ファイルで既定から変えた home.enable・置き場所の変更・gpu = on も約束の外）が、context-map の background と、境目の一覧の environment INV-0003 の rationale に食い違いなく入っている。ほかの差分（E2E-0004/0011/0013/0016/0017・用語集・REL のコメント）は、振る舞いを変えずに旧版のコードと各 model（profile INV-0112、environment INV-0019、update INV-0409）に書き方を合わせたもので、want「プロファイルからコマンド一つで起動」を変えていない。sdh check のエラーは 0 件。
       concerns:
-          - spec/contexts/profile/model.yaml の 5 行目の注釈「区切りをまたぐ値の規約は、相手の区切りと同じキー・値にする（変換しない）」が、今回足した TR-0001-PROFILE-DEFAULTS（ProfileDefaults は image-label-strings から image-labels に変える）と食い違っている。戦術設計の再審査（model の SIGNOFF-STALE）で「ProfileDefaults を除く」などに直すとよい。戦略設計を止めるものではない。
-          - 判断票の S6:term-対象 は「17 語」と言っているが、前の対処の理由は「16 語は…」と書いている。glossary.yaml は戦略設計の審査の後に変わっていない（strategy の SIGNOFF-STALE は FLOW-0009 と context-map.yaml だけ）ので、1 回目から数が食い違っていた見込みが高い。理由の数を 17 に合わせるか、足りない 1 語も同じ考え方でよいかを確かめてから認めること。
-          - FLOW-0009 は carries が GpuDevices、最初の段の produces が ContainerSpec。ほかの流れ（FLOW-0001 は WorkDir と ContainerSpec など）と同じ書き方で、check も通っているので問題ではない。GpuDevices が ContainerSpec の一部として運ばれることは、戦術設計の値オブジェクトで読めればよい。
-          - 1 回目の気がかり（home.enable の扱いが AI の補足であること、FLOW-0007 の koya run の経路を受入基準のテストで確かめること）は、今回の差分の範囲の外なので、引き続き検証の工程で確かめる。
-          - feature・model・verify の審査の失効は、戦術設計で起きた変更によるもので、戦略設計の判断とは別。各工程で確かめ直すことが前提。
+          - 判断票 S6:term-対象 の問いは「17 語」なのに、前の対処の理由は「16 語は…」のまま。2 回目の合議（spec/panels/strategy.yaml 68 行目）で既に指摘されたが、直っていない。止めるほどではないが、理由を 17 語に合わせるか、残る 1 語も同じ考え方でよいことを書き足してほしい。
+          - background の 10〜11 行目は、約束を「koya run にオプションを付けないとき」とだけ書いている。設定ファイルの変更も外とするのは 17 行目の追記で分かるが、10〜11 行目にも「設定ファイルも既定のまま」と書くと、読み違えが減る（INV-0003 の rationale はそう書いている）。書き方の話なので、反対の理由にはしない。
+          - E2E-0016 は「update の INV-0409 と同じ規則」と書く。INV-0409 は「Windows・macOS 以外は $XDG_CACHE_HOME、空なら ~/.cache」と書き、E2E-0016 は「macOS・Linux で HOME が空」と例を挙げている。両方とも os.UserCacheDir がエラーを返すときという点で一致していて、矛盾はない。戦術設計で書き方がずれないように見ておくとよい。
+          - 'sdh check の SIGNOFF-STALE（model・feature・verify）と DETAIL-STALE（field.md）は、strategy の後の工程の確かめ直しが要るという警告で、strategy を進めるのを止めるものではない。ただし、3 つ目の答えは stage: model の問いなので、model の確かめ直しで INV-0003 とのつながりを必ず見ること。'
     - panelist: skeptic-2
       stance: skeptic
       vote: approve
-      reason: ストーリーの「用途ごとのプロファイルからコマンド一つで起動」に照らすと、今回の差分は振る舞いを変えていない。プロファイルの既定（永続ホーム・セッション）が隔離環境へ届く道筋と、GPU・共有フォルダー・-v の値がエンジンへ進む道筋を、型の運び手と変換として見える形にしただけ。 新しく足した変換 TR-0001-PROFILE-DEFAULTS は、engine の POL-0317（空白を取る、失敗と <no value> は空）、profile の INV-0110・INV-0115（ちょうど true のときだけ使う）、FLOW-0006 の E2E-0020 と一字一句合っている。人の答え（振る舞いは旧版のまま）とも食い違わない。 sdh check はエラー 0 件で、前回の全員の気がかりだった CARRIES-TYPE は消えた。
+      reason: ストーリーの so_that（ホストのファイルや設定を壊されない）の約束の範囲が、questions の 3 つ目の答え（設定ファイルの home.enable・置き場所の変更・gpu = on は約束の外、振る舞いは旧版のまま）どおりに、context-map の background と environment の INV-0003 の理由へ同じ言葉で入っています。FLOW-0001・0003・0004 の書き直しは、internal/ のコードで裏を取ると振る舞いを変えない正確化で、want（プロファイルからコマンド一つで起動して入る）の経路も崩れていません。sdh check のエラーは 0 件です。
       concerns:
-          - FLOW-0009 は carries が GpuDevices に変わったが、最初の段の produces は ContainerSpec のまま。 environment は GpuDevices の型を持たず、エンジンの型を直接組んで ContainerSpec の部品にする（environment の model.yaml 29 行目）ので、筋は通る。 ただ、流れだけを読むと運ぶものと作るものがずれて見えるので、段の注釈に「GpuDevices は ContainerSpec の部品として渡る」と一言あると、次の工程で迷わない（止める理由ではない）。
-          - SIGNOFF-STALE は strategy のほか、model・feature・verify にも出ている。 この合議で通るのは strategy だけ。ほかの工程は、それぞれ確かめ直してから進める必要がある。
-          - 前回、直さずに残した指摘のうち 2 件は、今回の差分で片づいている。 「ProfileDefaults の型と規約を engine とプロファイルで分ける」は、規約を分けて変換を足したことで解けた。 「FLOW-0009 の carries」は GpuDevices に直された。 ただ、strategy-declined.md には残したままの扱いで載っているので、記録を合わせておくとよい。
+          - 約束の内に入れた「利用者が作ったプロファイルが既定で使う永続ホーム」は、2 回目のときから AI の補足のままです。利用者が自分で作るものなので、3 つ目の答えの「利用者が選ぶ例外」の側だと読むこともできます。止める理由にはしませんが、次に人に問いを出すときに、一緒に確かめるとよいです。
+          - feature・model・verify の SIGNOFF-STALE と DETAIL-STALE（spec/detail/field.md）が残っています。FEAT-0003・0004・0008・0009 の rationale は「置き場所は設定ファイルで決める」と書いていて、3 つ目の答え（置き場所を変えたら約束の外）にはまだ触れていません。strategy を通した後、この 3 工程と詳細を確かめ直すときに、INV-0003 の境目と揃えてください。
+          - 用語集の「作成の要求」は「作成時の設定（CreationOptions）は、目印 koya.opts として入る」と書いています。コードの ContainerSpec は、Net・Env・Ports・Home・PkgCache を実際の作成の引数にも使っています。目印にしか入らない、と読まれないように、戦術設計で書き分けを確かめてください（好みに近い範囲です）。
+          - 差分の裏取りの結果です（どれも internal/ と一致）。E2E-0004 は ParseUNC（\\?\・\\.\、サーバーと共有がそろわないものは false）と SplitUncVolume、E2E-0011 は profile/domain/values.go の v != ""、E2E-0013 は v= に置き換える前の値が入ること（unc_test.go・run_test.go）、E2E-0016 は os.UserCacheDir、E2E-0017 は run.go の ExtraUncVolumeName(spec.Name, i+1)（すべての -v の中の番号）。
+          - 未観測 19 件・仮定 1 件の中身は、この材料では見ていません。
