@@ -46,7 +46,7 @@ end_to_end:
       Windows コンテナのプロファイルでは、ホストの Windows のビルド番号から、ベースイメージのタグと分離方式を次のように決め、
       タグをビルドの引数 BASE_TAG=<タグ> として内容のハッシュに入れる。
       26100 以上：ltsc2025・プロセス分離。20348 以上：ltsc2022・プロセス分離。17763：ltsc2019・プロセス分離。17764〜20347：ltsc2019・Hyper-V 分離。
-      環境変数 KOYA_WIN_BASE_TAG があればタグを、KOYA_WIN_ISOLATION（process か hyperv。それ以外はエラー）があれば分離方式を、それで置き換える。
+      環境変数 KOYA_WIN_BASE_TAG が空でなければタグを、KOYA_WIN_ISOLATION（process か hyperv。それ以外はエラー）が空でなければ分離方式を、それで置き換える。
       タグか分離方式が決まらない（17763 より前で、環境変数も無い）ときはエラーにする
     tolerance: 0
     rationale: >-
