@@ -32,7 +32,7 @@ terms:
       - context: environment
         definition: >-
           koya run・koya attach でプロファイルを省いたときに使うプロファイル。Linux コンテナでは、作業ディレクトリから最上位まで親をたどって最初に見つかる .koya ファイルのプロファイル名、
-          無ければ環境変数 KOYA_PROFILE、無ければ base。Windows コンテナでは、環境変数 KOYA_WIN_PROFILE、無ければ base（.koya ファイルの内容は使わない。koya attach は読むだけ読む。POL-0001）
+          無ければ環境変数 KOYA_PROFILE、無ければ base。Windows コンテナでは、環境変数 KOYA_WIN_PROFILE、無ければ base（.koya ファイルの内容は使わない。koya attach は --win でも先に Linux コンテナの既定を求めて .koya ファイルを開いて読み、使わないときは結果を捨てる。POL-0001）
   - term: .koya ファイル
     meanings:
       - context: environment
@@ -154,7 +154,7 @@ terms:
   - term: 古いイメージ
     meanings:
       - context: profile
-        definition: ビルドし直して名前が無くなったイメージ。koya image prune で消す。Windows コンテナ用のデーモンでなければ目印 koya.managed=true の付いた koya のイメージに限り、Windows コンテナ用のデーモンでは目印で絞らず、koya のもの以外も含めて名前の無いイメージすべてを指す（engine の POL-0309）。古いコンテナ（作成時の内容のハッシュが今と違うコンテナ）とは違い、名前の無くなったイメージそのものを指す
+        definition: koya image prune で消す、名前の無いイメージ。Windows コンテナ用のデーモンでなければ、koya がビルドし直して名前が無くなったもの（目印 koya.managed=true の付いた koya のイメージ）に限る。Windows コンテナ用のデーモンでは目印で絞らず、koya のもの以外も含めて名前の無いイメージすべてを指す（engine の POL-0309）。古いコンテナ（作成時の内容のハッシュが今と違うコンテナ）とは違い、名前の無くなったイメージそのものを指す
   - term: ビルドの要求
     code_name: BuildSpec
     meanings:
