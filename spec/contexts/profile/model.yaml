@@ -17,6 +17,9 @@ value_objects:
     convention: { format: linux-or-windows }
   - name: ImageState
     convention: { format: koya-image-state }
+  # 系統ごとのビルドの設定（対象・ビルドの引数・--isolation。REQ-0003-14）。隔離環境が、系統ごとのプロファイルの置き場所を開くときに渡す（REL-0003 の carries。CARRIES-TYPE）。
+  - name: TargetSettings
+    convention: { format: koya-target-settings }
 aggregates:
   - name: Profile
     root: Profile
@@ -96,7 +99,7 @@ aggregates:
           Windows コンテナ用のプロファイルのベースイメージのタグと分離方式は、ホストの Windows のビルド番号から次のように決める（E2E-0011）。
           26100 以上：ltsc2025・process。20348 以上 26100 未満：ltsc2022・process。17763：ltsc2019・process。17764 以上 20348 未満：ltsc2019・hyperv。
           環境変数 KOYA_WIN_BASE_TAG が空でなければタグをその値に、KOYA_WIN_ISOLATION が空でなければ分離方式をその値に置き換える（process か hyperv 以外はエラー）。
-          タグか分離方式が決まらない（17763 未満で、環境変数も無い）ときはエラーにする。ビルド番号を取れない（Windows 以外の koya）ときはエラーにする。
+          タグか分離方式が決まらない（17763 未満で、環境変数も無い）ときはエラーにする。ビルド番号を取れない（Windows 以外の koya）ときは、engine の INV-0315 のエラーにする。
           タグはビルドの引数 BASE_TAG=<タグ> として内容のハッシュに入れ、分離方式はビルドとコンテナの作成に --isolation <分離方式> として渡す（engine の POL-0309・POL-0305）
         rationale: >-
           人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。プロセス分離では、ホストとイメージのビルドが合っている必要があるため（Windows 11 は Windows Server 2022 のイメージをプロセス分離で動かせる）

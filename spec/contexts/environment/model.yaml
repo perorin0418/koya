@@ -21,8 +21,15 @@ value_objects:
     convention: { hash: sha256-hex16 }
   - name: ProfileDefaults
     convention: { format: image-labels }
+  # この WindowsBase は、プロファイルから受け取る値（REL-0003）を指す。値は、プロファイルの型で受け取り、デーモンを使える状態にするときはエンジンの型に、TargetSettings に組むときはプロファイルの型のまま渡す。コンテナの作成では、分離方式だけを作成の要求（ContainerSpec）に入れ、エンジンの ContainerSpec に移す（REL-0001・FLOW-0007。REL-0003・REL-0005 の注釈）。
+  # 隔離環境のドメイン層にも同じ名前の型がある。用語集の WindowsBase に隔離環境の意味があるので、その名前の型として残している（GLOSSARY-CODE-NAME）。値はこの型を通らない。
   - name: WindowsBase
     convention: { format: tag-isolation }
+  # 利用者の -v の 1 つ（共有フォルダーとしてつなぐときは、ボリュームの名前・マウント先・オプションも持つ）。作成の要求（ContainerSpec）の部品で、エンジンの VolumeMount に移して渡す（REL-0001）。共有フォルダーとしてつなぐかは POL-0008、ボリュームの名前は FLOW-0004 の E2E-0017 で決める。
+  # GPU のデバイス（GpuDevices）と共有フォルダーのつなぎ先（UncShare）は、隔離環境に同じ名前の型を持たず、見つけた値・決めた値でエンジンの型を直接組んで渡す（REL-0001）。
+  # 系統ごとのビルドの設定（TargetSettings）も、隔離環境の型を持たず、プロファイルの型で組んで渡す（REL-0003）。
+  - name: VolumeMount
+    convention: { format: koya-volume-mount }
   - name: UpdateNotice
     convention: { format: koya-update-notice }
   - name: ContainerTarget
@@ -63,7 +70,12 @@ aggregates:
           コンテナにマウントするホストのものは、作業ディレクトリ、永続ホーム（使うとき）、パッケージのキャッシュ（使うとき）、利用者が -v で書いたもの、
           --dood のときのエンジンのソケットと nerdctl の各置き場所（engine の POL-0307・POL-0308）、GPU を渡すときのデバイス（engine の POL-0306）だけにする。
           ホーム全体や SSH 鍵は、利用者が -v で書かない限り渡さない
-        rationale: 人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。隔離が目的のため
+        rationale: >-
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。隔離が目的のため。
+          ストーリー STORY-0001-ISOLATED-ENV の「ホストを壊されない」の約束（context-map の background）の境目はこの一覧で決まる。
+          約束の内は、オプションを付けないときにマウントするもの（作業ディレクトリ、プロファイルの既定で使う永続ホーム、パッケージのキャッシュ、gpu の既定 auto で見つかった GPU のデバイス）。
+          約束の外は、利用者がオプションで選んだもの（-v、--dood、--home で使う永続ホーム）。
+          AI が補った（background の AI の補足から）：設定ファイルで選んだもの（home.enable で使う永続ホーム、既定から変えた永続ホーム・パッケージのキャッシュの置き場所）も約束の外とする
       - id: INV-0004
         statement: >-
           コンテナは常駐のコマンド（Linux コンテナは sleep infinity を init の下で。ただし nerdctl で tini が無く作成に失敗したときは init なしで作り直す（engine の POL-0304）。
@@ -178,7 +190,7 @@ aggregates:
       - name: create
         # koya run で、常駐のコンテナが無いとき。作って起動し、入る（最初の状態は running）
       - name: create_failed_left_stopped
-        # 作成の途中の失敗でコンテナが残る道（INV-0009 の後始末に当たらないとき）。共有フォルダーを使わないときに、
+        # 作成の途中の失敗でコンテナが残る道（INV-0009 の後始末に当たらないとき、または後始末の rm -f も失敗したとき）。共有フォルダーを使わないときに、
         # エンジンの run（-d）が、コンテナを作った後の起動で失敗すると、何も消さずにエラーで終わり、作成済みで止まったコンテナが残ることがある。
         # または、共有フォルダーを使うときに run が失敗し、後始末の rm -f も失敗したときも、止まったコンテナが残る。
         # 次の koya run は stopped として読み戻し、既存のコンテナとして start して入る（ユーザーの登録は一度も済んでいないことがあり、当てない。INV-0011）。
@@ -222,6 +234,8 @@ aggregates:
         to: removed
       - name: force_remove
         # koya rm -f、koya image rm -f。running でも消す
+        # 作成の途中の失敗の後始末（INV-0009・INV-0010）で消えたときも、この遷移に当たる。遷移の上では、最初の状態（running）から removed へ移る扱いにする（エンジンの上では、起動に失敗して止まっていることがある）。
+        # コンテナが残ったまま後始末の rm -f に失敗したときは、この遷移ではなく、止まったまま残れば create_failed_left_stopped、running のまま残れば create_failed_left_running に当たる（コンテナを作る前に失敗したときは、集約は作られない）
         from: [running, stopped]
         to: removed
   - name: OneShotEnvironment
@@ -284,6 +298,8 @@ aggregates:
         to: removed
       - name: force_remove
         # 別の端末の koya rm -f、koya image rm -f
+        # 作成の途中の失敗の後始末（INV-0009・INV-0010）で消えたときも、この遷移に当たる。遷移の上では、最初の状態（running）から removed へ移る扱いにする（エンジンの上では、起動に失敗して止まっていることがある）。
+        # コンテナが残ったまま後始末の rm -f に失敗したときは、この遷移ではなく、止まったまま残れば create_failed_left_stopped、running のまま残れば create_failed_left_running に当たる（コンテナを作る前に失敗したときは、集約は作られない）
         from: [running, stopped]
         to: removed
       - name: finish
@@ -312,7 +328,7 @@ policies:
     name: RunOrder
     statement: >-
       koya run は、次の順に進める。(1) オプションの組み合わせの検査（POL-0015）、作業ディレクトリの検査（POL-0002）、--win と --linux の検査（POL-0012）、プロファイルの決定（POL-0001）。(2) 設定ファイルを読む（POL-0014）。(3) ホストのユーザーを決める（FLOW-0002）。
-      (4) エンジンを用意する（Windows コンテナならデーモンを入れて起動する。engine の INV-0313）。(5) プロファイルのイメージを用意する（コンテナの有無によらず毎回。E2E-0008）。
+      (4) エンジンを用意する（Linux コンテナなら、エンジンを探し、種類と rootless かを決める（engine の POL-0312・POL-0313・POL-0314）。Windows コンテナなら、プロファイルがベースイメージのタグと分離方式を決め（profile の INV-0112）、エンジンが、タグと分離方式が決まっていることと Windows の「コンテナー」機能が有効であることを確かめてから（engine の INV-0310）、デーモンを使える状態にする（engine の INV-0313）。受け取ったタグと分離方式は、変えずに使う。タグと分離方式は (5) のビルドの設定（TargetSettings）に、タグは (6) の内容のハッシュ（ビルドの引数 BASE_TAG。profile の INV-0112）にも、分離方式は (13)・(14) の作成に使う。FLOW-0007）。(5) プロファイルのイメージを用意する（コンテナの有無によらず毎回。E2E-0008）。
       (6) プロファイルの内容のハッシュを求める。(7) 永続ホームを決め、ディレクトリを作る（E2E-0015・INV-0008。POL-0014 のとおり、home.enable で使うと決まっていなければ、--home・--no-home を付けても image inspect でイメージの目印 koya.home を読む）。(8) パッケージのキャッシュを決め、ディレクトリを作る（E2E-0016・INV-0020）。
       (9) コンテナの名前を決め、エンジンから状態を読み戻す。(10) GPU・DooD・共有フォルダーを決める（POL-0006・POL-0007・POL-0008）。(11) セッションを決める（POL-0013）。(12) コマンドが無ければシェルにする（POL-0004）。
       (13) --rm なら使い捨てを作って入る（INV-0012）。(14) そうでなければ、無ければ作り、あれば作成時の設定と古さの警告を出し（INV-0019）、stopped なら起動する。(15) exec で入る（POL-0005）。
@@ -421,7 +437,7 @@ policies:
     statement: >-
       セッションを使うかは次のとおり決める。--session（有効）なら使い、--session=false か --no-session なら使わない。
       --session（有効）と --no-session を同時に付けたら、エラーにする（POL-0015。--session=false と --no-session の組はエラーにしない）。
-      どちらも無いときは、--rm でなく、端末から使っていて（POL-0005）、既存のコンテナが古くなく（目印 koya.hash が空か、今の内容のハッシュと同じ。E2E-0009）、
+      どちらも無いときは、--rm でなく、端末から使っていて（POL-0005）、既存のコンテナが古くなく（目印 koya.hash が空か、今の内容のハッシュと同じ。E2E-0009。コンテナが無い（これから作る）ときは、古くないとみなす）、
       プロファイルが決める既定（ProfileDefaults。REL-0003）の session が「使う」なら使う（FLOW-0006 の E2E-0020）。
       明示して使うのに --rm か端末なしならエラーにする。既定で使うと決まるのは、そのどちらにも当たらないときだけ
     rationale: >-
