@@ -1,0 +1,6 @@
+format: sdh/restarts@1
+restarts:
+    - from: field
+      reason: sdh 0.9.3 に上げたので、視野から検査し直す
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-21T15:52:19Z"
