@@ -136,7 +136,7 @@ requirements:
       つながらないとき・タイムアウトのときは Go の http.Client のエラーの文（例：Get "<URL>": context deadline exceeded (Client.Timeout exceeded while awaiting headers)）とする。
       200 なら本文をすべて読む（大きさの上限は設けない）。
       タイムアウト（要求を出す時から本文を読み終える時まで）は、self-update の取得では 2 分、版の確認の問い合わせでは 3 秒とする。
-      この見出しを付けるかは、最初に要求する URL で決める。リダイレクトされたときに見出しを引き継ぐかは、Go の http.Client の既定のとおりとする（Accept は引き継ぎ、Authorization は同じホストかそのサブドメインのときだけ引き継ぐ）
+      Accept と Authorization を付けるかは、最初に要求する URL で決める。リダイレクトされたときに見出しを引き継ぐかは、Go の http.Client の既定のとおりとする（Accept は引き継ぎ、Authorization は同じホストかそのサブドメインのときだけ引き継ぐ）
     basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。GITHUB_TOKEN は、API の回数制限に引っかかったとき用（任意）
