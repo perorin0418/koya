@@ -30,6 +30,7 @@ value_objects:
     convention: { format: docker-labels }
   - name: WindowsBase
     convention: { format: tag-isolation }
+  # 作成の要求に入って届くが、エンジンは読まない（つないだエンジンが Windows コンテナ用かで引数を分ける。用語集の「対象」）。
   - name: ContainerTarget
     convention: { format: linux-or-windows }
   # 隔離環境が決めた値をエンジンの型に移して渡すもの（REL-0001・REL-0005 の carries。CARRIES-TYPE）。
@@ -45,21 +46,21 @@ value_objects:
     convention: { format: koya-unc-share }
   # 下流（隔離環境・プロファイル）に差し出すもの（REL-0005・REL-0006）。
   # ContentHash（目印 koya.hash）・CreationOptions（目印 koya.opts）・WorkDir（目印 koya.workdir）は、読み戻すときは、
-  # コンテナの状態（ContainerState）かイメージの状態（ImageState）の部品として差し出す。
+  # コンテナの目印はコンテナの状態（ContainerState）の部品として、イメージの目印は 1 つずつ文字列で差し出す（POL-0317）。
   # ContainerUser（REL-0005）は、エンジンからは返さない。コンテナの中で UID 0 として動かすかを、受け取った ContainerUser の UID も使って判定し、
   # その結果をエンジンの性質（EngineTraits）の部品として差し出す（POL-0301 の (1)・POL-0317。FLOW-0002 の道筋）。
   # Labels（目印）も、読み戻すときはコンテナの状態（ContainerState）の部品として差し出す（目印 koya.profile。koya.managed は一覧の絞り込みにだけ使い、値は読み戻さない。FLOW-0010）。
   - name: EngineTraits
     convention: { format: koya-engine-traits }
-  # DooD の結果。作るコンテナ 1 つについての結果で、作る前（ソケット・GID・nerdctl の置き場所・警告）と作った後（要るコマンドがあるか・案内するパッケージ）の 2 回に分けて差し出す。エンジンの性質（EngineTraits）とは分ける（POL-0317）。
-  # 作る前に差し出したもの（ソケット・GID・nerdctl の置き場所）は、隔離環境が作成の要求に添えて戻す（REL-0001。FLOW-0008）。
+  # DooD の結果。作るコンテナ 1 つについての結果で、作る前（エンジンの種類・ソケット・GID・nerdctl の置き場所・警告）と作った後（要るコマンドがあるか・案内するパッケージ）の 2 回に分けて差し出す。エンジンの性質（EngineTraits）とは分ける（POL-0317）。
+  # 作る前に差し出したものは、隔離環境がそのまま作成の要求に添えて戻す（REL-0001。FLOW-0008）。警告と種類も入るが、作成の引数には使わない。
   - name: DoodResult
     convention: { format: koya-dood-result }
   - name: ContainerState
     convention: { format: koya-container-state }
   - name: ImageState
     convention: { format: koya-image-state }
-  # エンジンが読み戻すイメージの目印 koya.home・koya.session。イメージの状態（ImageState）の部品で、プロファイルが決める既定（profile の ProfileDefaults）の元になる。中身は、前後の空白を取り、読めないときと <no value> のときは空にした目印の文字列（POL-0317）で、プロファイル・隔離環境の ProfileDefaults（使うかの真偽値。規約 image-labels）とは違う。文字列を真偽値に変えるのはプロファイル（profile の INV-0115。FLOW-0006 の E2E-0020）。
+  # エンジンが読み戻すイメージの目印 koya.home・koya.session。意味の上ではイメージの状態（ImageState）の一部だが、値はこの 2 つの型を通らず、1 つずつ文字列で渡す（POL-0317）。プロファイルが決める既定（profile の ProfileDefaults）の元になる。中身は、前後の空白を取り、読めないときと <no value> のときは空にした目印の文字列（POL-0317）で、プロファイル・隔離環境の ProfileDefaults（使うかの真偽値。規約 image-labels）とは違う。文字列を真偽値に変えるのはプロファイル（profile の INV-0115。FLOW-0006 の E2E-0020）。
   - name: ProfileDefaults
     convention: { format: image-label-strings }
 aggregates:
@@ -378,7 +379,7 @@ policies:
       補助グループは、コンテナの中で UID 0 として動かすときと、podman の rootless のときは要らず（GID を調べない）、それ以外は要る。
       GID は、そのプロファイルのイメージでソケットを /koya-probe.sock にマウントした使い捨てのコンテナ（run --rm --security-opt label=disable --entrypoint stat … -c %g /koya-probe.sock）で調べ、
       その run が失敗するか出力が整数として読めなければ、GID を付けずに警告を DooD の結果に入れ、エラーにせずに続ける（コンテナの中では sudo が要るかもしれない）。
-      DooD の結果（DoodResult。POL-0317）として隔離環境に差し出すもの：ソケット（マウント元のパスと、コンテナの中のソケットの場所。nerdctl はソケットと同じパス）、警告（GID を調べられなかったとき）。
+      DooD の結果（DoodResult。POL-0317）として隔離環境に差し出すもの：エンジンの種類、ソケット（マウント元のパスと、コンテナの中のソケットの場所。nerdctl はソケットと同じパス）、警告（GID を調べられなかったとき）。
       作った後、コンテナの中に要るコマンドがあるかを確かめる。いつ確かめるか（作成の後の手順の順番）は隔離環境が決める（environment の POL-0003）。既存のコンテナに入るときはしない。
       podman・docker では、要るコマンドはクライアント（docker・podman・podman-remote のどれか 1 つ）で、exec <名前> sh -c "command -v docker || command -v podman || command -v podman-remote" を出し、成功すればある。
       -u・-i・-t を付けない（作成時のユーザーで動く）。exec が理由を問わず失敗したら無いとする。
@@ -402,7 +403,7 @@ policies:
       作った後（いつかは隔離環境の手順の順番による。environment の POL-0003）、nerdctl 本体がちょうど /usr/local/bin/nerdctl でなければ、/usr/local/bin/nerdctl に、root でなければ sudo で root になり、5 つの環境変数を設定し直し、本体を --data-root=<データ> を付けて呼ぶスクリプトを置く（置けなければ警告だけ）。
       作った後、コンテナの中に要るコマンドがあるかを確かめる（いつかは environment の POL-0003。既存のコンテナに入るときはしない）。nerdctl では、-p（ポートの公開）のために iptables が要る。
       exec <名前> sh -c "command -v iptables" を -u・-i・-t を付けずに出し、成功すればある（exec が理由を問わず失敗したら無い）。無いときに案内するパッケージは iptables-nft。
-      DooD の結果（DoodResult。POL-0317）として差し出すのは、ソケット（マウント元のパス。コンテナの中も同じパス）、警告（無し）、確かめた結果と案内するパッケージ（隔離環境は、エンジンの種類で nerdctl 用の案内の文を選ぶ）
+      DooD の結果（DoodResult。POL-0317）として差し出すのは、エンジンの種類、ソケット（マウント元のパス。コンテナの中も同じパス）、警告（無し）、確かめた結果と案内するパッケージ（隔離環境は、エンジンの種類で nerdctl 用の案内の文を選ぶ）
     basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。containerd のソケットは docker 互換の API を話さず、nerdctl はクライアントの側でも OCI のフック・CNI・スナップショットの一時マウント・FIFO を使うので、エンジンが動くマシンと同じパスで渡す必要がある。Rancher Desktop の nerdctl.exe は / で始まるパスを Windows のパスとみなすので、// にすると VM のパスとして渡る。ソケットとデータは root のもので補助グループでは開けず、sudo は環境変数を消すため、スクリプトで設定し直す。nerdctl build は渡さない。
@@ -463,6 +464,7 @@ policies:
       （値にタブを含むと koya.opts が切れ、environment の INV-0019 の比較でオプションが違うという警告が出る）。一覧（POL-0310）は出力を行ごとに分けて読むので、改行を含む値があると、その行も崩れる。
       それぞれの値が <no value> なら空にする。名前は先頭の / を除く。値の前後の空白は取らない。
       イメージの状態（ImageState。REL-0006）：image inspect で読む、イメージの目印 koya.hash・koya.home・koya.session と、イメージの一覧（POL-0309）。
+      ホストの Windows のビルド番号（REL-0006）：ntdll の RtlGetVersion で取った整数をそのまま差し出す。Windows 以外では INV-0315 のエラーにする。
       プロファイルへは、旧版と同じ順と回数で読むため、目印は 1 つずつ文字列で、一覧は出力の文字列のまま渡す（まとまった型 ImageState では渡さない）。目印の値は、inspect が失敗したら空、出力の前後の空白を取り、<no value> なら空にする（プロファイルは空を目印が無いものとして扱う）
     basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
