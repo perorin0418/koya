@@ -1,57 +1,64 @@
 format: sdh/review@1
 bundle: model
 round: 1
-at: "2026-12-18T14:16:56Z"
-tool_version: 0.4.3
+at: "2026-12-22T00:57:07Z"
+tool_version: 0.9.4
 files:
     - path: spec/contexts/engine/model.yaml
-      blob: 187752c9c225b2c51ac06891871d6092349da703
+      blob: 343dbe22fcdce70adb66d043c3ac3e1260b07930
     - path: spec/contexts/environment/model.yaml
-      blob: 43edf4776741bf6c1a0a3b86b5b406683424bfd1
+      blob: 8601fe5334f1adaa372b5ec3400a1ef872fb2ee0
     - path: spec/contexts/profile/model.yaml
-      blob: 96f84b0e2bdb7a53ef893e0bc127cfd87593186b
+      blob: 40d1399b606a46471080798c34c210aaffad2e46
     - path: spec/contexts/update/model.yaml
-      blob: 9f4eceab623bbdaa2ebb8f0ec2a6be377fec7f39
+      blob: 796f25c19d7378aa7a40291f205206738a432358
     - path: spec/field.yaml
-      blob: 7bcd56bf328cd6f4907da62f0dc4d5e0733b93fb
+      blob: a74439109a74d7d7f2c5495ce092b1ebf2441eff
     - path: spec/flows/FLOW-0001.yaml
-      blob: e4e1b30c7de1a75c360881d21d77d3a82c125fde
+      blob: 6d8357de1154b636478288161604dd099011c55f
     - path: spec/flows/FLOW-0002.yaml
-      blob: 1503513ac8601a16e688c97e4ceb91119e79e551
+      blob: 507c8d9ad4c807ce3fcbb5b32425b749da90aaf5
     - path: spec/flows/FLOW-0003.yaml
-      blob: ed5c3d572cd9b80aae213bcf8c1412e0c29730e4
+      blob: 1e579c99a0d358ff7effdcb644bb144a36bb4780
     - path: spec/flows/FLOW-0004.yaml
-      blob: 02589f464863144d14aedd21f7c83a8782b2081d
+      blob: 03bc84788bf81bffe9d9828b1927517fc1cfe230
     - path: spec/flows/FLOW-0006.yaml
-      blob: 684bc0f8b8d2e6e568d23bf2f8fe8c3d93a87fef
+      blob: efc78ce12510bf40f80c9e0a67f7ded43277a725
     - path: spec/flows/FLOW-0007.yaml
-      blob: f03527ff8eac375519fc6b6c726f6ed601742f9b
+      blob: 86e4486ba018b57516768e57e2f17ad188f77594
     - path: spec/flows/FLOW-0008.yaml
       blob: e97a58614a17a688c04e83cabafa8b17ff008069
     - path: spec/flows/FLOW-0009.yaml
-      blob: b8251a8b3eaf0af530d2066fb4bb4f7812bff548
+      blob: f35915a63cdacf190684884d838d97aedd00fb72
     - path: spec/flows/FLOW-0010.yaml
-      blob: ca52a2a59975c0c044b824de4022962b6ef2cc7e
+      blob: 5017c9ab6306a2e718c2aeeb098339b5b0cc8e6b
     - path: spec/flows/FLOW-0011.yaml
       blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
     - path: spec/polestars.yaml
       blob: e4ceccddb72924ff0d55f4a4e4f24e97d8497c2c
     - path: spec/strategic/context-map.yaml
-      blob: b7034e9374c9eb0465bae917de0c9b4a2a16d3a0
+      blob: 9db7d388a50558bfc7d344bae63fb70139ef163c
     - path: spec/strategic/glossary.yaml
-      blob: 8f9aaeb6642dc0ef33a64a10559df991823434f7
+      blob: 72fa4f1c5ad80c491f377d42d0a7515ee592c93e
 reviews:
     - reviewer: spec-reviewer
-      findings: []
+      findings:
+          - summary: 理由が ADR-0001 だけの要素に、その決まりが無いと何が困るかが書かれていない
+            resolution: declined
+            reason: 理由は「旧版で作ったものと、旧版の振る舞いに頼る利用者のスクリプトを、そのまま使えるようにするため」（ADR-0001）で足りる。すべての要素の根拠（basis）に ADR-0001 を書き、影響を引けるようにした
     - reviewer: domain-reviewer
-      findings: []
+      findings:
+          - summary: environment の WindowsBase が、値の通らない宣言だけの値オブジェクトになっている
+            at: spec/contexts/environment/model.yaml
+            resolution: declined
+            reason: 用語集に隔離環境の意味があり、その名前の型がコードに要る（GLOSSARY-CODE-NAME）。注釈に、値はこの型を通らないことと置く理由を書いてある
+          - summary: ProfileImage に状態と遷移が書かれていない
+            at: spec/contexts/profile/model.yaml
+            resolution: declined
+            reason: ビルドの状況は、毎回イメージの目印 koya.hash を読み戻して決める見え方（POL-0107）で、koya が保持する状態ではない
     - reviewer: flow-reviewer
       findings:
-          - summary: FLOW-0007 の段に、WindowsBase がビルドに届く道（REL-0002）が無い
+          - summary: 共有フォルダーのつなぎ先（UncShare）の変換と、ビルドに渡す WindowsBase（REL-0002）に、流れ・通しの約束が無い
             at: spec/flows/FLOW-0007.yaml
             resolution: declined
-            reason: 流れの段は一本道で、作成の経路（REL-0003・REL-0001）とビルドの経路（REL-0002）を 1 本に書けない。ビルドの経路は REL-0002 の carries に WindowsBase があり、FLOW-0007 の注釈に書いた。E2E-0021 のビルドの側は REQ-0011-03 と AC-0011-09 が確かめる
-          - summary: ContainerTarget と ContainerName が、関係で運ばれているのに、どの流れでも運ばれていない
-            at: spec/strategic/context-map.yaml
-            resolution: declined
-            reason: どちらも変換せずにそのまま渡す値で、コンテナの名前の規則は E2E-0012、ボリュームの名前は E2E-0017 の通しの約束にある。関係の carries には宣言してある
+            reason: 規則は environment の POL-0008・engine の INV-0307・profile の INV-0112 にあり、受入基準のテストで確かめる。流れの段に無いことは E2E-0021 の理由に書いた
