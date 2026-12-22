@@ -4,7 +4,7 @@ title: Windows のベースイメージの分離方式を、ビルドとコン�
 carries: WindowsBase
 steps:
   - context: profile
-    produces: WindowsBase        # ホストのビルド番号から決めたタグと分離方式（E2E-0011）
+    produces: WindowsBase        # ホストのビルド番号（エンジンが差し出す。REL-0006 の注釈）から決めたタグと分離方式（E2E-0011）
   - context: environment
     via: REL-0003                # タグと分離方式を受け取り、分離方式をコンテナの作成の要求（ContainerSpec）に入れる（koya build のビルドの経路は REL-0002 で、プロファイルからエンジンへ直接渡す。koya run では、受け取ったタグと分離方式を変えずに TargetSettings に組んでプロファイルへ戻し、プロファイルがビルドに使う）
   - context: engine

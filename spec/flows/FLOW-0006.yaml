@@ -4,7 +4,7 @@ title: プロファイルが決める既定を、イメージから隔離環境�
 carries: ProfileDefaults
 steps:
   - context: engine
-    produces: ImageState         # 読み戻したイメージの目印 koya.home・koya.session
+    produces: ImageState         # 読み戻したイメージの目印 koya.home・koya.session（1 つずつ文字列で渡す。REL-0006 の注釈）
   - context: profile
     via: REL-0006                # イメージの目印から、プロファイルが決める既定（永続ホーム・セッションを使うか）を作る
   - context: environment

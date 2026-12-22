@@ -22,7 +22,7 @@ terms:
       - context: profile
         definition: プロファイルの系統。Linux コンテナ用と Windows コンテナ用は別の系統で、koya build・koya image・koya profiles も --linux・--win で選ぶ。仕様の文では「系統」とも書く
       - context: engine
-        definition: Linux コンテナか Windows コンテナか。これで使うエンジンを選び分ける（Linux コンテナは podman・docker・nerdctl、Windows コンテナは koya が入れる dockerd）
+        definition: Linux コンテナか Windows コンテナか。どちらのエンジンにつなぐか（Linux コンテナは podman・docker・nerdctl、Windows コンテナは koya が入れる dockerd）は、呼び出す側が対象で選ぶ。エンジンは、つないだエンジンが Windows コンテナ用かで引数を分け、作成の要求の対象は読まない
   - term: 入口
     meanings:
       - context: environment
@@ -228,16 +228,16 @@ terms:
           DooD の結果は、作るコンテナ 1 つについての結果なので含めない（DooD の結果 DoodResult）。
           コンテナの中で UID 0 として動かすかは、作成の要求とは別に単独で受け取ったホストのユーザー（ContainerUser）の UID も使って判定する項目で、エンジンの性質に含める
       - context: environment
-        definition: 隔離環境が使う、エンジンの性質。エンジンの種類、rootless か、Windows コンテナ用のデーモンか（対象を読み戻すのに使う）、ユーザーの登録の仕方（コンテナの中で UID 0 として動かすか）、共有フォルダーのボリュームを作れるか。隔離環境はエンジンの種類で振る舞いを分けない（DooD の表示と案内の文を選ぶのに使うだけ）
+        definition: 隔離環境が使う、エンジンの性質。エンジンの種類、rootless か、Windows コンテナ用のデーモンか（対象を読み戻すのに使う）、ユーザーの登録の仕方（コンテナの中で UID 0 として動かすか）、共有フォルダーのボリュームを作れるか。隔離環境はエンジンの種類で振る舞いを分けない（DooD の表示と案内の文を選ぶのに使うだけで、その種類は DooD の結果に入っているものを使う）
   - term: DooD の結果
     code_name: DoodResult
     meanings:
       - context: engine
         definition: >-
-          --dood でコンテナを作るときの、作るコンテナ 1 つについての結果で、作る前（ソケット・GID・nerdctl の置き場所・警告）と作った後（要るコマンドがあるか・案内するパッケージ）の 2 回に分けて差し出すもの。作る前は、作成の引数に要る値（ソケットのマウント元のパスとコンテナの中の場所、調べたときだけソケットの GID、nerdctl では nerdctl の置き場所（名前空間・スナップショッター・スナップショットの置き場所・データの置き場所・CNI の設定とプラグイン・本体のパス・パスの前に付ける /）。一度だけ調べて、隔離環境が作成の要求に添えて戻す）と警告（ソケットの GID を調べられなかったとき）。作った後は、
+          --dood でコンテナを作るときの、作るコンテナ 1 つについての結果で、作る前（ソケット・GID・nerdctl の置き場所・警告）と作った後（要るコマンドがあるか・案内するパッケージ）の 2 回に分けて差し出すもの。エンジンの種類（エンジンの性質の種類と同じ値）も入る。作る前は、作成の引数に要る値（ソケットのマウント元のパスとコンテナの中の場所、調べたときだけソケットの GID、nerdctl では nerdctl の置き場所（名前空間・スナップショッター・スナップショットの置き場所・データの置き場所・CNI の設定とプラグイン・本体のパス・パスの前に付ける /）。一度だけ調べて、隔離環境が作成の要求に添えて戻す）と警告（ソケットの GID を調べられなかったとき）。作った後は、
           コンテナの中に要るコマンド（podman・docker ではクライアント、nerdctl では iptables）があるか・無いときに案内するパッケージ（engine の POL-0307・POL-0308・POL-0317）。既存のコンテナに入るときは値が無い
       - context: environment
-        definition: 隔離環境が、作る前の知らせ（ソケット・警告）と作成の要求に添える値（ソケット・GID・nerdctl の置き場所）と、作った後の案内（要るコマンドが無いときのパッケージ）に使う、DooD の結果（environment の POL-0007）
+        definition: 隔離環境が、作る前の知らせ（エンジンの種類・ソケット・警告）と作成の要求に添える値（ソケット・GID・nerdctl の置き場所）と、作った後の案内（要るコマンドが無いときのパッケージ。文はエンジンの種類で選ぶ）に使う、DooD の結果（environment の POL-0007）
   - term: コンテナの状態
     code_name: ContainerState
     meanings:
