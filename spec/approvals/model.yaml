@@ -2,21 +2,21 @@ format: sdh/signoff@1
 kind: approval
 bundle: model
 by: ai-panel
-at: "2026-12-22T01:13:38Z"
-tool_version: 0.9.4
+at: "2026-12-22T01:37:15Z"
+tool_version: 0.9.5
 files:
     - path: spec/contexts/engine/model.yaml
-      blob: 939925a2438c53a511f66e2e2b20b71e702198b0
+      blob: f9ba959c1d0e90be0adcd88fdbff92d8c1c42e4b
     - path: spec/contexts/environment/model.yaml
-      blob: ce4be6234b9ac16fe144e64929d89503b9b0a26d
+      blob: 2c6991c46975c83955d5047cfe4d983c7fe04759
     - path: spec/contexts/profile/model.yaml
-      blob: 40d1399b606a46471080798c34c210aaffad2e46
+      blob: 642e40cc07d562e7d92c5abfaa36b069ac942bb1
     - path: spec/contexts/update/model.yaml
-      blob: 796f25c19d7378aa7a40291f205206738a432358
+      blob: 563ec5015c97036ed10b5288183b65f21cd7e422
     - path: spec/field.yaml
       blob: a74439109a74d7d7f2c5495ce092b1ebf2441eff
     - path: spec/flows/FLOW-0001.yaml
-      blob: 6d8357de1154b636478288161604dd099011c55f
+      blob: 5b574fb3c433ca442102577f3a1ae66ed40b1e73
     - path: spec/flows/FLOW-0002.yaml
       blob: 507c8d9ad4c807ce3fcbb5b32425b749da90aaf5
     - path: spec/flows/FLOW-0003.yaml
@@ -24,11 +24,11 @@ files:
     - path: spec/flows/FLOW-0004.yaml
       blob: 03bc84788bf81bffe9d9828b1927517fc1cfe230
     - path: spec/flows/FLOW-0006.yaml
-      blob: efc78ce12510bf40f80c9e0a67f7ded43277a725
+      blob: a04bcad0bfa8cb059b8dc15f54ecad003e9c09b9
     - path: spec/flows/FLOW-0007.yaml
-      blob: 86e4486ba018b57516768e57e2f17ad188f77594
+      blob: d4f4aa25cbd1e14a4b2fe78c8fa82a2f36a80812
     - path: spec/flows/FLOW-0008.yaml
-      blob: e97a58614a17a688c04e83cabafa8b17ff008069
+      blob: 21a87ec4833c367c6bc876f331492960cfc48296
     - path: spec/flows/FLOW-0009.yaml
       blob: f35915a63cdacf190684884d838d97aedd00fb72
     - path: spec/flows/FLOW-0010.yaml
@@ -38,8 +38,8 @@ files:
     - path: spec/polestars.yaml
       blob: e4ceccddb72924ff0d55f4a4e4f24e97d8497c2c
     - path: spec/strategic/context-map.yaml
-      blob: 9db7d388a50558bfc7d344bae63fb70139ef163c
+      blob: 1547d3ea572680e14cdb20d96a2e0f02139c7dc9
     - path: spec/strategic/glossary.yaml
-      blob: 72fa4f1c5ad80c491f377d42d0a7515ee592c93e
-round: 2
+      blob: f090b2ed35ab74152e5bbde2404e790d43728741
+round: 3
 epoch: 1
