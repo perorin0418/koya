@@ -24,6 +24,7 @@ value_objects:
     convention: { format: koya-session }
   - name: ContentHash
     convention: { hash: sha256-hex16 }
+  # 用語集に隔離環境の意味があるので、同じ名前の型を隔離環境のドメイン層に置いている（GLOSSARY-CODE-NAME）。値はこの型を通らない（プロファイルが返す真偽値を 1 つずつ受け取る）。
   - name: ProfileDefaults
     convention: { format: image-labels }
   # この WindowsBase は、プロファイルから受け取る値（REL-0003）を指す。値は、プロファイルの型で受け取り、デーモンを使える状態にするときはエンジンの型に、TargetSettings に組むときはプロファイルの型のまま渡す。コンテナの作成では、分離方式だけを作成の要求（ContainerSpec）に入れ、エンジンの ContainerSpec に移す（REL-0001・FLOW-0007。REL-0003・REL-0005 の注釈）。
@@ -35,10 +36,12 @@ value_objects:
   # 系統ごとのビルドの設定（TargetSettings）も、隔離環境の型を持たず、プロファイルの型で組んで渡す（REL-0003）。
   - name: VolumeMount
     convention: { format: koya-volume-mount }
+  # 用語集に隔離環境の意味があるので、同じ名前の型を隔離環境のドメイン層に置いている（GLOSSARY-CODE-NAME）。値はこの型を通らない（本体の更新が返す文字列をそのまま出す）。
   - name: UpdateNotice
     convention: { format: koya-update-notice }
   - name: ContainerTarget
     convention: { format: linux-or-windows }
+  # 用語集に隔離環境の意味があるので、同じ名前の型を隔離環境のドメイン層に置いている（GLOSSARY-CODE-NAME）。値はこの型を通らない（エンジンの型のまま使う）。
   - name: EngineTraits
     convention: { format: koya-engine-traits }
   - name: DoodResult
@@ -214,6 +217,7 @@ aggregates:
         rationale: >-
           人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     # 状態を変えない操作のうち、attach と create_failed_left_running は、受け付ける状態（running のときだけ）を示すために、docs/02 の書き方から外れて同じ状態への遷移（running → running）を書く。
+    # 状態は保存せず、使うたびにエンジンから読み直す。遷移は、起こりうる変化の定義で、本番の手順が集約の操作として呼ぶのは create・enter・attach だけ（ほかは、読み直した状態と規則で判断する）。
     commands:
       - name: create
         # koya run で、常駐のコンテナが無いとき。作って起動し、入る（最初の状態は running）
@@ -294,6 +298,7 @@ aggregates:
         rationale: >-
           人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。終わったあとにコンテナを消すため
     # 状態を変えない操作のうち、create_failed_left_running は、受け付ける状態（running のときだけ）を示すために、docs/02 の書き方から外れて同じ状態への遷移（running → running）を書く。
+    # 状態は保存せず、使うたびにエンジンから読み直す。遷移は、起こりうる変化の定義で、本番の手順が集約の操作として呼ぶのは create_oneshot・finish だけ（ほかは、読み直した状態と規則で判断する）。
     commands:
       - name: create_oneshot
         # koya run --rm。作って起動し、入る（最初の状態は running）
@@ -413,7 +418,7 @@ policies:
     name: DoodSelection
     statement: >-
       --dood は Linux コンテナだけで使え、ホストのエンジンのソケットはコンテナを作るとき（--rm を含む）だけ、エンジンに検出させる（engine の POL-0307・POL-0308。既存のコンテナは作成時のまま）。
-      検出できたら、コンテナを作る前に、エンジンの種類（エンジンの性質 EngineTraits。podman・docker・nerdctl）と、DooD の結果（DoodResult。REL-0005）のソケット・コンテナの中のソケットの場所を知らせ、
+      検出できたら、コンテナを作る前に、DooD の結果（DoodResult。REL-0005）のエンジンの種類（podman・docker・nerdctl。エンジンの性質の種類と同じ値）・ソケット・コンテナの中のソケットの場所を知らせ、
       DooD の結果に警告があれば警告として出す（種類は表示と案内の文の選び分けに使う）。koya.opts に dood を記録する。
       作った後に（作成の後の手順の順番は POL-0003）、コンテナの中に要るコマンド（podman・docker ではクライアント、nerdctl では iptables）があるかをエンジンに確かめさせ、DooD の結果で「無い」となれば、
       同じく DooD の結果にある「案内するパッケージ」を入れるよう知らせる。
@@ -530,7 +535,7 @@ policies:
       (3) 残りの引数が無ければ、全体の使い方を出して終了コード 0 で終わる（お知らせは出さない）。
       (4) 残りの第 1 引数で、新しい版のお知らせを出すかを決める（POL-0011 の判定は、--verbose を取り除いた引数で行う）。
       (5) 残りの第 1 引数でサブコマンドを選び、次の区切りの表示層へ振り分ける。environment：run・attach・ls（別名 list）・container（ls〔別名 list〕・stop・rm）・stop・rm・image rm。profile：profiles・build・image ls（別名 list）・image prune。update：self-update。engine：win。
-      version・--version は本体の更新（update）の表示層に版（update の INV-0402）を出させる（ビルドのときに -X main.version で埋め込む値は入口のパッケージに置くが、版を決めるのも出すのも本体の更新で、入口は版を使った判断をしない）。help・-h・--help は第 2 引数で選んだ使い方を出す。それ以外のサブコマンドはエラーにする。
+      version・--version は本体の更新（update）の表示層に版の行（update の INV-0402）を作らせ、入口が標準出力に出す（ビルドのときに -X main.version で埋め込む値は入口のパッケージに置くが、版を決めて行を作るのは本体の更新で、入口は版を使った判断をしない）。help・-h・--help は第 2 引数で選んだ使い方を出す。それ以外のサブコマンドはエラーにする。
       container・image・win の 2 つ目の引数の振り分けも入口が行う。2 つ目の引数が無いときは、その使い方を出して終了コード 0。help・-h・--help のときに使い方を出して終了コード 0 にするのは container と image だけで、win ではほかの知らないものと同じくエラーにする。知らないものはエラーにする。
       image は、2 つ目の引数を振り分ける前に、オプションを読み、--win と --linux の検査（POL-0012）を済ませる。
       各サブコマンドのオプションは、Go の標準の flag パッケージの書き方で読むが、位置引数と混ぜて書ける。位置引数を 1 つ読むたびに、残りをまたオプションとして読む（-- を読んだときも、-- を捨て、直後の 1 つを位置引数にして、残りをまたオプションとして読む。koya run は最初の -- でコマンドラインを先に分ける）。

@@ -48,7 +48,7 @@ aggregates:
         statement: >-
           最新の版は、https://api.github.com/repos/perorin0418/koya/releases/latest の tag_name と、assets の name・browser_download_url から知る。
           すべての取得に User-Agent: koya-self-update を付け、取得先の URL の文字列が https://api.github.com/ で始まるときだけ（それ以外の URL、たとえば github.com の配布物の取得や、http:// やポート付きの URL には付けない）、Accept: application/vnd.github+json と、
-          環境変数 GITHUB_TOKEN が空でなければ Authorization: Bearer <トークン> を付ける。200 以外はエラーにする。
+          環境変数 GITHUB_TOKEN が空でなければ Authorization: Bearer <トークン> を付ける（付けるかは最初に要求する URL で決め、リダイレクト先への引き継ぎは Go の http.Client の既定のとおり）。200 以外はエラーにする。
           本体の更新の取得のタイムアウトは 2 分（起動時のお知らせのタイムアウトは INV-0409）
         basis: [{ kind: decision, ref: ADR-0001 }]
         rationale: >-

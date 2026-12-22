@@ -92,7 +92,7 @@ aggregates:
         statement: >-
           同梱の Windows コンテナ用の base プロファイルは、子のプロファイル（同梱のものと利用者のもの）のビルドで使う補助のスクリプトを、次の置き場所と引数の形で置く（中身はファイルに任せる）。
           C:\ProgramData\koya\fetch.ps1 <URL> <ハッシュ> <保存先>：URL のファイルを保存先に取ってきて、ハッシュ（16 進。128 文字なら SHA-512、それ以外は SHA-256。大文字・小文字は区別しない）と照合し、合わなければ保存先を消してエラーにする。
-          C:\ProgramData\koya\add-path.ps1 <フォルダー>...：マシンの環境変数 PATH の先頭に、渡したフォルダーを（すでにあるものは前から外して）足す
+          C:\ProgramData\koya\add-path.ps1 <フォルダー>[, <フォルダー>...]（複数のときは、PowerShell の配列として、カンマで区切って 1 つの引数で渡す）：マシンの環境変数 PATH の先頭に、渡したフォルダーを（すでにあるものは前から外して）足す
         basis: [{ kind: decision, ref: ADR-0001 }, { kind: decision, ref: ADR-0003 }]
         rationale: >-
           人が決めた：旧版とまったく同じ仕様にする（ADR-0001・ADR-0003）。旧版の設計で、子のプロファイルがこの 2 つで取得の照合と PATH の追加をすると案内しているため。Windows コンテナでは Dockerfile の ENV PATH が PATH を丸ごと置き換えるため、レジストリのほうに書く
@@ -115,7 +115,8 @@ aggregates:
           タグはビルドの引数 BASE_TAG=<タグ> として内容のハッシュに入れ、分離方式はビルドとコンテナの作成に --isolation <分離方式> として渡す（engine の POL-0309・POL-0305）
         basis: [{ kind: decision, ref: ADR-0001 }]
         rationale: >-
-          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。プロセス分離では、ホストとイメージのビルドが合っている必要があるため（Windows 11 は Windows Server 2022 のイメージをプロセス分離で動かせる）
+          人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。プロセス分離では、ホストとイメージのビルドが合っている必要があるため（Windows 11 は Windows Server 2022 のイメージをプロセス分離で動かせる）。
+          AI の補足（旧版のままの制限）：同梱の base の元の windows/server には ltsc2019 のイメージが無いので、タグが ltsc2019 に決まるホストでは、同梱のプロファイルはそのままではビルドできない（FEAT-0011 の REQ-0011-03）
   - name: ProfileImage
     root: ProfileImage
     invariants:
