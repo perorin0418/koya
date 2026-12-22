@@ -128,7 +128,7 @@ requirements:
   - id: REQ-0012-08
     ears: >-
       本体の更新と新しい版のお知らせが HTTP で GET するとき（最新のリリース・checksums.txt・配布物のどれも）、システムは、すべての要求に見出し User-Agent: koya-self-update を付けなければならない。
-      取得先の URL が <API の基点>（本番は https://api.github.com/）で始まるときだけ、Accept: application/vnd.github+json と、環境変数 GITHUB_TOKEN が空でなければ Authorization: Bearer <GITHUB_TOKEN の値> を付ける（それ以外の URL、たとえば配布物の取得には付けない）。
+      取得先の URL が <API の基点>（本番は https://api.github.com/）で始まるときだけ、Accept: application/vnd.github+json と、環境変数 GITHUB_TOKEN が空でなければ Authorization: Bearer <GITHUB_TOKEN の値> を付ける（それ以外の URL、たとえば配布物を最初に要求するときは付けない）。
       本番の <API の基点> は https://api.github.com/ で固定（REQ-0012-07）なので、本番ではこの条件は update の INV-0404 の条件（取得先の URL の文字列が https://api.github.com/ で始まる）と同じになる。
       受入基準で <API の基点> を偽の API のサーバーに差し替えたときは、偽の API のサーバー（http:// でポート付きの URL）への要求にも Accept と Authorization が付く（差し替えは受入基準のためだけ）。
       リダイレクトは Go の http.Client の既定どおりたどる（9 回までたどり、10 回目のリダイレクトでは要求を出さずに、Go の http.Client の既定の CheckRedirect が返すエラーの文（Get "<10 回目のリダイレクト先の URL>": に続けて、10 回のリダイレクトで止めたことを示す英語の文。正確な文は AC-0012-22）とする）。
@@ -556,6 +556,16 @@ acceptance:
       koya self-update を実行する
     then: >-
       標準エラーの 2 行目は「koya: checksums.txt を取ってこられません: <偽の配布のサーバーの URL>/sums: 404 Not Found」（リダイレクト先でなく、最初に要求した URL）で、終了コードは 1 である
+  - id: AC-0012-44-REDIRECT-HEADERS
+    requirement: REQ-0012-08
+    given: >-
+      取得の処理の単体の検査で、<API の基点> は偽の API のサーバーの URL（ホストは 127.0.0.1）、GITHUB_TOKEN の値は abc である。偽の API のサーバーは、/other への要求に、別のホスト名（localhost）の偽のサーバーの /got への 302 を返し、
+      /same への要求に、同じホスト（127.0.0.1）の /got への 302 を返す。どちらの /got も、受けた要求の見出しを記録して 200 を返す
+    when: >-
+      <API の基点>other と <API の基点>same を、それぞれ取得する
+    then: >-
+      どちらの取得も成功し、最初の要求には User-Agent: koya-self-update、Accept: application/vnd.github+json、Authorization: Bearer abc が付く。
+      リダイレクト先の /got への要求には、どちらも User-Agent: koya-self-update と Accept: application/vnd.github+json が付く。Authorization: Bearer abc は、同じホストの /got には付き、別のホスト名の /got には付かない
   - id: AC-0012-23
     requirement: REQ-0012-09
     given: >-

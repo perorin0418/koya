@@ -161,7 +161,7 @@ acceptance:
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、
       作業ディレクトリのプロファイル base のコンテナが起動中で、その koya.opts は gpu、koya.hash は今の内容のハッシュである。環境変数 XDG_CONFIG_HOME の設定ファイルに「pkg-cache = off」の 1 行がある
     when: >-
-      koya run base -- true を実行する（GPU の方式は auto）。また、koya run --gpu base -- true を実行する
+      koya run base -- true（GPU の方式は auto）に当たる処理を行う。また、koya run --gpu base -- true に当たる処理を行う
     then: >-
       どちらも、探す処理は呼ばれず、標準エラーに「koya: GPU」で始まる行も、「koya: 警告: 既存のコンテナは別のオプションで作られているため」で始まる行も出ず、コンテナに入る exec が出される。
       1 つ目は auto なので koya.opts の gpu に合わせて渡すと決まり、2 つ目は on なので渡すと決まり、どちらも既存のコンテナの gpu と同じなので警告にならない
@@ -171,9 +171,9 @@ acceptance:
       Linux で、koya run の処理をプロセスの中で動かす検査（隔離環境のアプリケーション層の単体の検査）として動かす。GPU のデバイスを探す処理を、呼ばれたら記録する偽物に差し替える。作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、
       作業ディレクトリのプロファイル base のコンテナが起動中で、その koya.opts は空、koya.hash は今の内容のハッシュである。環境変数 XDG_CONFIG_HOME の設定ファイルに「pkg-cache = off」と「gpu = on」の 2 行がある
     when: >-
-      koya run base -- true を実行する
+      koya run base -- true に当たる処理を行う
     then: |
-      探す処理は呼ばれず（「GPU のデバイス…」や「--gpu は Linux でだけ使えます」のエラーにならず）、標準エラーに「koya: GPU」で始まる行は出ない。標準エラーに次の 2 行が出て、作成時のまま（GPU を渡し直さずに）コンテナに入る exec が出され、終了コードは 0 である。
+      探す処理は呼ばれず（「GPU のデバイス…」や「--gpu は Linux でだけ使えます」のエラーにならず）、標準エラーに「koya: GPU」で始まる行は出ない。標準エラーに次の 2 行が出て、作成時のまま（GPU を渡し直さずに）コンテナに入る exec が出され、処理はエラーを返さない。
         koya: 警告: 既存のコンテナは別のオプションで作られているため、今回のオプションは効きません（作成時: オプションなし）。
               反映するには koya rm -f base で削除してから作り直してください。
   - id: AC-0008-06
@@ -203,11 +203,11 @@ acceptance:
       作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、作業ディレクトリのプロファイル base のコンテナは無い
       環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ、KOYA_RUNTIME は空である（本物の設定・永続ホーム・キャッシュ・エンジンに触れない）
     when: >-
-      koya run --gpu --dood base を実行する。また、koya run base -- true（GPU の方式は auto）を実行する
+      koya run --gpu --dood base に当たる処理を行う。また、koya run base -- true（GPU の方式は auto）に当たる処理を行う
     then: >-
       1 つ目は、探す処理が呼ばれ、偽の podman に run（コンテナの作成）も DooD のソケットを探すコマンド（info --format "{{.Host.RemoteSocket.Path}}…"）も出されず、
-      標準エラーに「koya: GPU のデバイス（/dev/kfd、/dev/dri）が見つかりません。ドライバ（amdgpu など）が読み込まれているか確かめてください」と出て、終了コードは 1 である。
-      2 つ目は、探す処理が呼ばれ、標準エラーに「koya: GPU」で始まる行は出ず、作成の run の引数に --device は無く、目印 koya.opts の値に gpu は無い。終了コードは 0 である
+      処理は、エラー「GPU のデバイス（/dev/kfd、/dev/dri）が見つかりません。ドライバ（amdgpu など）が読み込まれているか確かめてください」を返す。
+      2 つ目は、探す処理が呼ばれ、標準エラーに「koya: GPU」で始まる行は出ず、作成の run の引数に --device は無く、目印 koya.opts の値に gpu は無い。処理はエラーを返さない
   - id: AC-0008-08
     requirement: REQ-0008-04
     given: >-
@@ -216,7 +216,7 @@ acceptance:
       作業ディレクトリのプロファイル base のコンテナが起動中である（koya.opts は空）
       環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ、KOYA_RUNTIME は空である（本物の設定・永続ホーム・キャッシュ・エンジンに触れない）
     when: >-
-      koya run --rm --gpu base -- true を実行する。また、koya run --no-gpu base -- true と koya run --rm --no-gpu base -- true を実行する
+      koya run --rm --gpu base -- true に当たる処理を行う。また、koya run --no-gpu base -- true と koya run --rm --no-gpu base -- true に当たる処理を行う
     then: >-
       1 つ目は、既存のコンテナがあっても探す処理が呼ばれ、標準エラーに「koya: GPU（/dev/dri）を渡します」と出て、使い捨ての隔離環境を作る run の引数に --device /dev/dri --group-add 105 --security-opt label=disable が並ぶ。
       2 つ目と 3 つ目は、探す処理が呼ばれず、標準エラーに「koya: GPU」で始まる行は出ない
@@ -256,7 +256,7 @@ acceptance:
       作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman があり、info --format {{.Host.Security.Rootless}} に「false」と改行を返し、
       base のイメージは今の内容のハッシュでビルド済みで、作業ディレクトリのプロファイル base のコンテナは無い。環境変数 XDG_CONFIG_HOME の設定ファイルに「pkg-cache = off」の 1 行がある
     when: >-
-      koya run base -- true を実行する（GPU の方式は auto）
+      koya run base -- true（GPU の方式は auto）に当たる処理を行う
     then: >-
       作成の run の引数に --label koya.opts=gpu があり、--device /dev/kfd --device /dev/dri --group-add 39 --security-opt label=disable がこの順に並ぶ（GID 0 の --group-add は無い）。
       標準エラーに「koya: GPU（/dev/kfd, /dev/dri）を渡します」と出る
