@@ -85,6 +85,7 @@ requirements:
     touches:
       context: profile
       elements: [INV-0111]
+      flows: [FLOW-0003]
   - id: REQ-0003-07
     ears: >-
       プロファイルのイメージを扱うとき、システムは、イメージの名前を localhost/koya/<名前>:latest としなければならない（Linux コンテナ用と Windows コンテナ用で同じ名前。デーモンが別）。
@@ -109,6 +110,7 @@ requirements:
     touches:
       context: profile
       elements: [POL-0101]
+      flows: [FLOW-0003]
   - id: REQ-0003-09
     ears: >-
       プロファイルのイメージをビルドするとき、システムは、次の (1)〜(5) の順に行わなければならない。
@@ -262,6 +264,7 @@ requirements:
     touches:
       context: environment
       elements: [POL-0010]
+      flows: [FLOW-0010]
   - id: REQ-0003-18
     ears: >-
       koya image rm でコンテナを確かめ終えたら（REQ-0003-17）、システムは、消すプロファイルの順に 1 つずつ、rmi <イメージの名前>（-f は付けない）を終わったかだけを見る形で出し、
@@ -330,6 +333,7 @@ requirements:
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001・ADR-0003）。Windows コンテナでは Dockerfile の ENV PATH が PATH を丸ごと置き換えるため、PATH はレジストリのほうに書く。バイト単位で同じにする理由は REQ-0003-20 と同じ
       人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。権限の確認を飛ばす起動は、その隔離環境の中で AI に作業を任せるためのもの
+      （AI の補足：Windows コンテナ（--win）では、パッケージのキャッシュ・GPU・--dood は使えないので、書けるのは作業ディレクトリ・永続ホームと -v で書いたものだけ。プロセス分離のときのカーネルの共有は既知の共有（environment の INV-0003））
     touches:
       context: profile
       elements: [INV-0102, INV-0105, INV-0107, INV-0113, INV-0114]
@@ -388,7 +392,7 @@ acceptance:
     when: >-
       koya build p を実行する
     then: >-
-      偽の podman が記録した一時ディレクトリの中身は、ファイル Dockerfile・dockerignore・sub/run.sh・sub/.keep（どれも権限 0644）とフォルダー sub（権限 0755）だけで、.dockerignore・link は無い。
+      偽の podman が記録した一時ディレクトリの中身は、ファイル Dockerfile・dockerignore・sub/run.sh・sub/.keep（どれも権限 0644）とフォルダー sub（権限 0755）だけで、.dockerignore・link は無い。一時ディレクトリそのものの権限は 0700 である。
       build の最後の引数のディレクトリは、名前が koya-build- で始まり、koya が終わったときには残っていない
   - id: AC-0003-07
     requirement: REQ-0003-05
@@ -549,7 +553,7 @@ acceptance:
   - id: AC-0003-21
     requirement: REQ-0003-11
     given: >-
-      Linux の koya である。PATH に podman・docker・nerdctl のどれも無い
+      Linux の koya である。PATH に podman・docker・nerdctl のどれも無い。環境変数 KOYA_RUNTIME は空、XDG_CONFIG_HOME は空の一時ディレクトリである
     when: >-
       koya profiles --win を実行する。また、koya profiles を実行する
     then: >-
@@ -584,7 +588,7 @@ acceptance:
     requirement: REQ-0003-12
     given: >-
       Linux の koya で、テストはルートでないユーザーで動く。環境変数 XDG_CONFIG_HOME は <cfg> で、<cfg>/koya/profiles-linux/bad/ に Dockerfile と、読めない（権限 0000 の）ファイル secret がある。
-      PATH に podman・docker・nerdctl のどれも無い
+      PATH に podman・docker・nerdctl のどれも無い。環境変数 KOYA_RUNTIME は空である
     when: >-
       koya profiles を実行する
     then: >-
@@ -974,7 +978,7 @@ acceptance:
     requirement: REQ-0003-02
     given: >-
       環境変数 XDG_CONFIG_HOME は <cfg> で、<cfg>/koya/profiles-linux/a/Dockerfile の中身は「FROM scratch」と改行である。<cfg>/koya/profiles-linux/b は無い。
-      1 回の実行に当たる、Linux コンテナ用の系統のプロファイルの置き場をひとつ作る（プロファイルを読み込む処理の単体の検査）
+      1 回の実行に当たる、Linux コンテナ用の系統のプロファイルの置き場（読み込んだプロファイルを覚えるもの。置き場所のフォルダーとは別）をひとつ作る（プロファイルを読み込む処理の単体の検査）
     when: >-
       その置き場で a を読み込み、<cfg>/koya/profiles-linux/a を消してから、もう一度 a を読み込む。
       また、その置き場で b を読み込み、<cfg>/koya/profiles-linux/b/Dockerfile（中身は「FROM scratch」と改行）を作ってから、もう一度 b を読み込む

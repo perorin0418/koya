@@ -152,13 +152,13 @@ acceptance:
   - id: AC-0002-04
     requirement: REQ-0002-01
     given: >-
-      作業ディレクトリはホームでも最上位でもない。環境変数 KOYA_NO_UPDATE_CHECK は 1 である。
-      PATH に、ps には何も返さずに成功し、profiles 用のコマンドにも何も返さずに成功する偽の podman がある。
+      作業ディレクトリはホームでも最上位でもない。環境変数 KOYA_NO_UPDATE_CHECK は 1、KOYA_RUNTIME は空である。
+      PATH に、どのコマンドにも何も出さずに終了コード 0 で終わる偽の podman がある。
       環境変数 XDG_CONFIG_HOME がディレクトリ <X> で、<X>/koya/config に「foo」の 1 行がある
     when: >-
       koya ls、koya profiles、koya version、koya（引数なし）、koya --help、koya foo をそれぞれ実行する
     then: >-
-      どれも、標準エラーに「<X>/koya/config」を含む行は出ず、設定ファイルの誤りによるエラーにならない。
+      どれも、標準エラーに「<X>/koya/config」を含む行は出ず、設定ファイルの誤りによるエラーにならない。koya ls と koya profiles は終了コード 0 で終わる。
       koya version は終了コード 0 で「koya <版>」を出す。koya（引数なし）と koya --help は終了コード 0 で全体の使い方を出す。
       koya foo は、標準エラーに「koya: "foo" というコマンドはありません（koya help で一覧を表示）」だけが出て、終了コードは 1 である
   - id: AC-0002-05
@@ -245,7 +245,7 @@ acceptance:
   - id: AC-0002-10
     requirement: REQ-0002-04
     given: >-
-      AC-0002-06 と同じ環境（偽の podman・<X>・空のディレクトリ <D>）である。(a)〜(e) では、プロファイル base のイメージには目印 koya.home が無い（偽の podman の image inspect は何も出さない）。
+      AC-0002-06 と同じ環境（偽の podman・<X>・<A>・<C>・空のディレクトリ <D>）である。(a)〜(e) では、プロファイル base のイメージには目印 koya.home が無い（偽の podman の image inspect は何も出さない）。
       (f) では、偽の podman を、image inspect --format {{index .Config.Labels "koya.home"}} localhost/koya/base:latest にだけ「true」と改行を返し、ほかは AC-0002-06 の偽の podman と同じに振る舞うものに差し替える（プロファイル base のイメージの目印 koya.home が true）
     when: >-
       <X>/koya/config を次の (a)〜(f) にして、そのたびに <D> を空にし、それぞれで koya run --no-gpu base -- true を実行する（(f) は差し替えた偽の podman で実行する）。
@@ -266,7 +266,7 @@ acceptance:
   - id: AC-0002-11
     requirement: REQ-0002-04
     given: >-
-      AC-0002-06 と同じ環境（偽の podman・<X>）である。GPU のある機械でもよい。<X>/koya/config は「gpu = off」の 1 行である
+      AC-0002-06 と同じ環境（偽の podman・<X>・<A>・<C>）である。GPU のある機械でもよい。<X>/koya/config は「gpu = off」の 1 行である
     when: >-
       koya run base -- true を実行する（--no-gpu を付けない）
     then: >-
@@ -300,7 +300,7 @@ acceptance:
   - id: AC-0002-12
     requirement: REQ-0002-05
     given: >-
-      AC-0002-06 と同じ環境（偽の podman・<X>）である。環境変数 HOME は空のディレクトリ <H> である（作業ディレクトリ <W> は <H> の外にある）
+      AC-0002-06 と同じ環境（偽の podman・<X>・<A>・<C>）である。環境変数 HOME は空のディレクトリ <H> である（作業ディレクトリ <W> は <H> の外にある）
     when: >-
       <X>/koya/config を次の (a)〜(c) にして、それぞれで koya run --no-gpu base -- true を実行する。
       (a) 1 行目「home.linux.dir = ~/kh/」、2 行目「home.enable = all」、3 行目「pkg-cache.linux.dir = ~」。
@@ -333,7 +333,7 @@ acceptance:
   - id: AC-0002-15
     requirement: REQ-0002-06
     given: >-
-      AC-0002-06 と同じ環境（偽の podman・<X>）である
+      AC-0002-06 と同じ環境（偽の podman・<X>・<A>・<C>）である
     when: >-
       <X>/koya/config を次の (a)〜(c) にして、それぞれで koya run を実行する。
       (a)「home.linux.dir =」の 1 行で、koya run --home --no-pkg-cache --no-gpu base -- true。
@@ -381,7 +381,7 @@ acceptance:
   - id: AC-0002-19
     requirement: REQ-0002-07
     given: >-
-      AC-0002-06 と同じ環境（偽の podman・<X>・空のディレクトリ <D>）である
+      AC-0002-06 と同じ環境（偽の podman・<X>・<A>・<C>・空のディレクトリ <D>）である
     when: >-
       <X>/koya/config を次の 3 行にして koya run --no-gpu base -- true を実行する。
         1 行目「home.linux.dir = <D>」

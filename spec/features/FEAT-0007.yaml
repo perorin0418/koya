@@ -112,6 +112,7 @@ requirements:
     touches:
       context: environment
       elements: [POL-0009, INV-0012]
+      flows: [FLOW-0010]
   - id: REQ-0007-08
     ears: |
       koya stop で操作するコンテナが決まったとき、システムは、その並びの順に 1 つずつ次のとおりにしなければならない。
@@ -515,3 +516,20 @@ acceptance:
       つながっている数の文字列がちょうど 0 のものだけ * が付かない。標準出力はちょうど次の 2 行である（各行の末尾に改行）。
       PROFILE  STATUS   SESSIONS    NAME
       claude   running  a,b*,c*,d*  koya-claude-w-12345678
+  - id: AC-0007-34-ONLY-NAMED
+    requirement: REQ-0007-07
+    given: >-
+      作業ディレクトリ <W> に、プロファイル a と b の常駐の隔離環境が 1 つずつあり、どちらも止まっている（exited）。偽のエンジンは渡された引数を記録し、rm と volume は成功する（koya rm の処理の単体の検査）
+    when: >-
+      koya rm a の処理を行う
+    then: >-
+      a のコンテナにだけ rm -f <名前> が出る。b のコンテナの名前を含む rm・volume は 1 つも出ない
+  - id: AC-0007-35-KEEP-HOME
+    requirement: REQ-0007-11
+    given: >-
+      作業ディレクトリ <W> に、プロファイル base の常駐の隔離環境が 1 つあり、止まっている（exited）。永続ホームの置き場所の base とパッケージのキャッシュの置き場所の base のディレクトリ（どちらも一時ディレクトリの下）に、ファイル keep がある
+      （koya rm の処理の単体の検査。偽のエンジンの rm は成功する）
+    when: >-
+      koya rm base の処理を行う
+    then: >-
+      コンテナに rm -f が出て、2 つのディレクトリとその中の keep は残っている

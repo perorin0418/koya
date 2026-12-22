@@ -253,7 +253,8 @@ acceptance:
     when: >-
       koya run --rm --no-gpu --no-pkg-cache base -- true を実行する（権限を外すのは、偽の podman が exec -u 0 を受け取ったとき、偽の podman 自身が行う）
     then: >-
-      標準エラーに「koya: 」で始まる、Go の exec の起動の失敗の文（permission denied を含む）が出て、終了コードは 1 である
+      標準エラーに「koya: 」で始まる、Go の exec の起動の失敗の文（permission denied を含む）が出て、終了コードは 1 である。
+      また、コンテナに入る exec の子プロセスだけを起動できないものに差し替えた、koya の処理の単体の検査では、起動の失敗のあとに rm -f <使い捨ての名前> が出る
   - id: AC-0005-14
     requirement: REQ-0005-07
     given: >-

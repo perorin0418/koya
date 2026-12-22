@@ -32,6 +32,7 @@ requirements:
     touches:
       context: environment
       elements: [POL-0007, POL-0003, INV-0019]
+      flows: [FLOW-0008]
   - id: REQ-0009-03
     ears: >-
       エンジンの種類が podman のときにソケットを探すとき、システムは、次の順に進めなければならない。
@@ -47,6 +48,7 @@ requirements:
     touches:
       context: engine
       elements: [POL-0307]
+      flows: [FLOW-0008]
   - id: REQ-0009-04
     ears: >-
       エンジンの種類が docker のときにソケットを探すとき、システムは、次のとおりソケットを決めなければならない。
@@ -65,6 +67,7 @@ requirements:
     touches:
       context: engine
       elements: [POL-0307]
+      flows: [FLOW-0008]
   - id: REQ-0009-05
     ears: >-
       エンジンの種類が podman か docker のときにソケットが決まったら、システムは、ソケットを開くための補助グループが要るかを次のとおり決めなければならない。
@@ -120,6 +123,7 @@ requirements:
     touches:
       context: engine
       elements: [POL-0308]
+      flows: [FLOW-0008]
   - id: REQ-0009-08
     ears: >-
       REQ-0009-07 を終えたら、システムは、スナップショッターのデータの置き場所を次のとおり決めなければならない。
@@ -134,6 +138,7 @@ requirements:
     touches:
       context: engine
       elements: [POL-0308]
+      flows: [FLOW-0008]
   - id: REQ-0009-09
     ears: >-
       REQ-0009-08 を終えたら、システムは、エンジンが動くマシンの nerdctl 本体のパスを次のとおり決めなければならない。
@@ -152,6 +157,7 @@ requirements:
     touches:
       context: engine
       elements: [POL-0308]
+      flows: [FLOW-0008]
   - id: REQ-0009-10
     ears: >-
       エンジンの種類が nerdctl のとき、システムは、補助グループを付けず（警告も無い）、コンテナの中のソケットの場所をソケットと同じパスにし、作成の引数に次の順に足さなければならない。
@@ -170,6 +176,7 @@ requirements:
     touches:
       context: engine
       elements: [POL-0308]
+      flows: [FLOW-0008]
   - id: REQ-0009-11
     ears: >-
       エンジンの種類が nerdctl で --dood のコンテナを作るとき、システムは、Linux コンテナの作成の手順の (4)（DooD のための用意。時点は FEAT-0004 の REQ-0004-23 で決める）で、

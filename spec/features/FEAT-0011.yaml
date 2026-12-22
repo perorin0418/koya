@@ -114,7 +114,7 @@ requirements:
       状態を調べる処理がエラーなら、そのエラー（サービスの管理につなげないときは REQ-0011-04 の「サービス管理につなげません: <Windows のエラーの文>」）。サービスが無ければ、エラー「Windows コンテナ用のデーモンが入っていません（koya run --win か koya win setup で入れます）」。
       状態の値が 4 でなければ、エラー「Windows コンテナ用のデーモンが止まっています（koya win setup で起動します）」。
       状態の値が 4 なら、Windows コンテナ用のエンジン（REQ-0011-01）を使う。
-      koya profiles --win では、サービスを調べるのに先立って、プロファイルから受け取るベースイメージが決まることを確かめ（決め方は REQ-0011-03・profile の INV-0112。決まらなければ、そのエラーで終わる）、サービスのエラーはエラーにせずイメージの状態を出さない（FEAT-0003）
+      koya profiles --win では、サービスを調べるのに先立って、プロファイルから受け取るベースイメージが決まることを確かめ（決め方は REQ-0011-03・profile の INV-0112。決まらなければ、そのエラーで終わる）、サービスのエラーはエラーにせずビルドの状況を出さない（IMAGE の列は -。FEAT-0003 の REQ-0003-12）
     basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。一覧や削除のために、管理者の権限の確認を出したくないため
@@ -754,9 +754,17 @@ acceptance:
     requirement: REQ-0011-03
     given: >-
       ベースイメージが (a) ltsc2022・process、(b) ltsc2019・hyperv に決まった。base のイメージはまだ無く、常駐の隔離環境も無い
-      （ベースイメージの決定と Windows コンテナ用のデーモンを差し替えた、koya run の処理の単体の検査。どの OS でもよい）
+      （ベースイメージの決定と Windows コンテナ用のデーモンを差し替えた、koya run の処理の単体の検査。Windows 以外の機械でよい）
     when: >-
-      それぞれで koya run --win base true の処理を行う
+      それぞれで koya run --win base -- true の処理を行う
     then: >-
       Windows コンテナ用のエンジンに出した build には --isolation <分離方式> と --build-arg BASE_TAG=<タグ> が、コンテナを作る run には --isolation <分離方式> が、決まった値のまま入る
       （(a) は process と ltsc2022、(b) は hyperv と ltsc2019。build と run の分離方式は同じ。FLOW-0007 の E2E-0021）
+  - id: AC-0011-43-BUILD-ISOLATION
+    requirement: REQ-0011-03
+    given: >-
+      ベースイメージが (a) ltsc2022・process、(b) ltsc2019・hyperv に決まる（ビルド番号と環境変数を差し替え、Windows コンテナ用のエンジンを偽物に差し替えた、koya build の処理の単体の検査。どの OS でもよい）
+    when: >-
+      それぞれで koya build --win base の処理を行う
+    then: >-
+      エンジンに出した build に、--isolation <分離方式> と --build-arg BASE_TAG=<タグ> が、決まった値のまま入る（(a) は process と ltsc2022、(b) は hyperv と ltsc2019。FLOW-0007 の E2E-0021）

@@ -691,14 +691,14 @@ acceptance:
     requirement: REQ-0001-06
     given: |
       Windows の koya である（Windows の CI で動かす）。作業ディレクトリはホームでも最上位でもない。
-      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである。
-      PATH に、Go で作った偽の podman.exe があり、作業ディレクトリのプロファイル base のコンテナが起動中で、base のイメージは今の内容のハッシュでビルド済み（image inspect が今のハッシュを返す）である。
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME・APPDATA・LOCALAPPDATA・USERPROFILE は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）。
+      PATH に、Go で作った偽の podman.exe があり、作業ディレクトリのプロファイル base のコンテナが起動中で、base のイメージは今の内容のハッシュでビルド済み（image inspect が今のハッシュを返す）である。コンテナの目印 koya.hash は今のハッシュ、koya.opts は今回の実行の値（pkg-cache=<LOCALAPPDATA>\koya\pkg-cache\base）と同じである。
       偽の podman.exe は、コンテナに入る exec の最後の引数が exit3 なら終了コード 3、exit0 なら終了コード 0 で終わり、ほかのコマンドは成功する
     when: >-
       koya run --no-gpu base -- exit3 を実行する。また、koya run --no-gpu base -- exit0 を実行する
     then: >-
-      1 つ目は、標準エラーに「koya: 」で始まるエラーの行を出さずに、終了コード 3 で終わる。
-      2 つ目は、標準エラーに「koya: 」で始まるエラーの行を出さずに、終了コード 0 で終わる（子のプロセスの終了コード 0 を引き継ぐ）
+      1 つ目は、標準エラーに「koya: 」を含む行（警告も）を出さずに、終了コード 3 で終わる。
+      2 つ目は、標準エラーに「koya: 」を含む行（警告も）を出さずに、終了コード 0 で終わる（子のプロセスの終了コード 0 を引き継ぐ）
   - id: AC-0001-40
     requirement: REQ-0001-15
     given: >-

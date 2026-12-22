@@ -54,7 +54,7 @@ acceptance:
   - id: AC-0013-01
     requirement: REQ-0013-01
     given: >-
-      一時ディレクトリ <R> に、このリポジトリの scripts/build-release.sh を、実行の権限を保ったまま <R>/scripts/build-release.sh に写し、README.md を置いた。<R>/dist/old というディレクトリがある
+      一時ディレクトリ <R> に、このリポジトリの scripts/build-release.sh を、実行の権限を保ったまま <R>/scripts/build-release.sh に写し、README.md を置いた。<R>/dist/old というディレクトリがある。環境変数 LC_ALL は C である（bash の「line 6」の語がロケールで変わらないように）
     when: >-
       <R> で bash scripts/build-release.sh を実行する。また、bash scripts/build-release.sh "" と、直接の実行 scripts/build-release.sh を実行する
     then: >-

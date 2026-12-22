@@ -119,7 +119,7 @@ requirements:
       (1) オプションの組の検査（REQ-0004-03）、作業ディレクトリの決定と検査（REQ-0004-04・REQ-0004-05）、--win と --linux の検査（REQ-0004-06）、プロファイルの決定（REQ-0004-07）。
       (2) 設定ファイルを読む（FEAT-0002）。
       (3) ホストのユーザー（OS の今のユーザー）からコンテナの中のユーザーを決める（REQ-0004-09）。
-      (4) エンジンを用意する（Linux コンテナは FEAT-0001 の REQ-0001-12、--win は、ベースイメージのタグと分離方式を決めてから（FEAT-0011 の REQ-0011-03）、Windows コンテナ用のデーモンを入れて起動する FEAT-0011。決めたタグと分離方式は、変えずに (5) のビルドと (13)・(14) の作成に使う）。
+      (4) エンジンを用意する（Linux コンテナは FEAT-0001 の REQ-0001-12、--win は、ベースイメージのタグと分離方式を決めてから（FEAT-0011 の REQ-0011-03）、Windows コンテナ用のデーモンを入れて起動する FEAT-0011。決めたタグは (5) のビルドと (6) の内容のハッシュ（ビルドの引数 BASE_TAG）に、分離方式は (5) のビルドと (13)・(14) の作成に、変えずに使う）。
       (5) プロファイルのイメージを用意する（FEAT-0003。コンテナがあるかどうかによらず毎回）。
       (6) プロファイルの内容のハッシュを求める（FEAT-0003）。
       (7) 永続ホームを決め、ディレクトリを作る（REQ-0004-10・REQ-0004-11）。
@@ -675,7 +675,7 @@ acceptance:
     requirement: REQ-0004-07
     given: >-
       共通の前提（AC-0004-01）。ただし、<wd> の親のディレクトリに .koya ファイルがあり、中身は「# comment」「（空行）」「  web  」「python」の 4 行（改行は \r\n）である。
-      偽の podman は、image inspect のどのイメージの koya.hash にも、そのプロファイルの今の内容のハッシュを返す。環境変数 KOYA_PROFILE は python
+      偽の podman は、image inspect のどのイメージの koya.hash にも、そのプロファイルの今の内容のハッシュを返す。環境変数 KOYA_PROFILE は python。XDG_CONFIG_HOME のディレクトリには koya/profiles-linux/web/Dockerfile（中身は「FROM scratch」と改行）だけがある
     when: >-
       koya run --no-gpu -- true を実行する。また、.koya ファイルを消して同じく実行する。また、KOYA_PROFILE も空にして同じく実行する
     then: >-
@@ -684,7 +684,7 @@ acceptance:
   - id: AC-0004-13
     requirement: REQ-0004-07
     given: >-
-      共通の前提（AC-0004-01）。<wd> に、中身が「#only」と空行だけの .koya ファイルがあり、<wd> の親に中身が「web」の .koya ファイルがある。偽の podman は、どのイメージの koya.hash にも今の内容のハッシュを返す
+      共通の前提（AC-0004-01）。<wd> に、中身が「#only」と空行だけの .koya ファイルがあり、<wd> の親に中身が「web」の .koya ファイルがある。偽の podman は、どのイメージの koya.hash にも今の内容のハッシュを返す。XDG_CONFIG_HOME のディレクトリには koya/profiles-linux/web/Dockerfile（中身は「FROM scratch」と改行）だけがある
     when: >-
       koya run --no-gpu -- true を実行する。また、環境変数 KOYA_WIN_PROFILE が空のときの、--win の既定のプロファイルを決める処理を単体で検査する
     then: >-
@@ -1241,3 +1241,60 @@ acceptance:
     then: >-
       1 つ目は、エラーにならず、パッケージのキャッシュを使わない（ディレクトリを作らず、作成時の設定の文字列に pkg-cache= が入らない）。
       2 つ目は、FEAT-0002 の REQ-0002-06 のパッケージのキャッシュの置き場所のエラーになる
+  - id: AC-0004-66-DEFAULT-MOUNTS
+    requirement: REQ-0004-18
+    given: >-
+      共通の前提（AC-0004-01）と同じ環境と偽のエンジンを、koya の処理の単体の検査で用意し、GPU を探す処理を差し替える。
+      (a) 見つからないというエラーを返す。(b) デバイス /dev/dri、開けないデバイスなし、所有 GID 105 を返す
+    when: >-
+      それぞれで、オプションを付けずに koya run base -- true の処理を行う
+    then: |
+      (a) エンジンに出る run の引数は、次の並びそのもの（1 行に 1 つ）である。ホストのものをつなぐ引数は、作業ディレクトリとパッケージのキャッシュの 2 つの -v だけで、
+      --device・--security-opt・--privileged は無い（environment の INV-0003 の、約束の内でつなぐもの）。
+        run
+        --init
+        -d
+        --name
+        <C>
+        --entrypoint
+        sleep
+        --label
+        koya.managed=true
+        --label
+        koya.profile=base
+        --label
+        koya.workdir=<wd>
+        --label
+        koya.hash=<H>
+        --label
+        koya.opts=pkg-cache=<cache>/koya/pkg-cache/base
+        --hostname
+        koya-base
+        -e
+        KOYA_PROFILE=base
+        -e
+        HOME=<ホーム>
+        -e
+        USER=<ユーザー名>
+        -e
+        LOGNAME=<ユーザー名>
+        -v
+        <wd>:<wd>:z
+        -w
+        <wd>
+        -v
+        <cache>/koya/pkg-cache/base:/var/cache/koya:z
+        -e
+        XDG_CACHE_HOME=/var/cache/koya
+        -e
+        npm_config_cache=/var/cache/koya/npm
+        -e
+        GOMODCACHE=/var/cache/koya/go-mod
+        -e
+        UV_LINK_MODE=copy
+        --user
+        <UID>:<GID>
+        localhost/koya/base:latest
+        infinity
+      (b) (a) との違いは次の 2 か所だけである。koya.opts の値が pkg-cache=<cache>/koya/pkg-cache/base;gpu になり、
+      <UID>:<GID> の右に --device、/dev/dri、--group-add、105、--security-opt、label=disable がこの順に入る。

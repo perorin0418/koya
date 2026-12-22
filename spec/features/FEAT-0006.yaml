@@ -44,6 +44,7 @@ requirements:
     touches:
       context: environment
       elements: [POL-0013]
+      flows: [FLOW-0006, FLOW-0003]
   - id: REQ-0006-04
     ears: >-
       REQ-0006-03 の (1)（明示）でセッションを使うと決まったとき、システムは、--rm を付けていればエラー「--session と --rm は同時に指定できません」で、
@@ -205,6 +206,7 @@ acceptance:
     requirement: REQ-0006-01
     given: >-
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、claude と base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は無い。koya の標準入力と標準出力は擬似端末（pty）である
+      目印 koya.home の image inspect は空を返す。環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
     when: >-
       koya run --session --no-gpu --no-pkg-cache claude を実行する
     then: >-
@@ -222,6 +224,7 @@ acceptance:
     requirement: REQ-0006-02
     given: >-
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は起動中で、コンテナに入る exec は成功する
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
     when: >-
       koya run --session=false --no-session --no-gpu --no-pkg-cache base -- true を実行する
     then: >-
@@ -231,6 +234,7 @@ acceptance:
     given: >-
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、
       目印 koya.session の image inspect は「true」と改行を返し、目印 koya.home の image inspect は空を返す。常駐の隔離環境は起動中で、目印 koya.hash は空である。koya の標準入力と標準出力は擬似端末（pty）である
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
     when: >-
       koya run --no-gpu --no-pkg-cache base を実行する
     then: >-
@@ -240,6 +244,7 @@ acceptance:
     requirement: REQ-0006-03
     given: >-
       AC-0006-05 と同じ偽の podman がある
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
     when: >-
       (1) koya run --no-session --no-gpu --no-pkg-cache base、(2) koya run --session=false --no-gpu --no-pkg-cache base、(3) koya の標準出力をパイプにして koya run --no-gpu --no-pkg-cache base、
       (4) 常駐の隔離環境の目印 koya.hash を今のハッシュと違う old にして（古いコンテナにして）koya run --no-gpu --no-pkg-cache base を、それぞれ実行する
@@ -250,6 +255,7 @@ acceptance:
     requirement: REQ-0006-03
     given: >-
       AC-0006-05 と同じ偽の podman で、目印 koya.session の image inspect が、(1) 「True」、(2) 「<no value>」、(3) 失敗（終了コード 1）、を返す
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
     when: >-
       それぞれで koya run --no-gpu --no-pkg-cache base を実行する
     then: >-
@@ -258,6 +264,7 @@ acceptance:
     requirement: REQ-0006-04
     given: >-
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は無い。koya の標準入力と標準出力はパイプである
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
     when: >-
       koya run --session --no-gpu --no-pkg-cache base を実行する。また、koya run --session --rm --no-gpu --no-pkg-cache base を実行する
     then: >-
@@ -268,6 +275,7 @@ acceptance:
     requirement: REQ-0006-04
     given: >-
       AC-0006-05 と同じ偽の podman（目印 koya.session は true）で、koya の標準入力と標準出力はパイプである
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
     when: >-
       koya run --no-gpu --no-pkg-cache base -- true を実行する
     then: >-
@@ -287,6 +295,7 @@ acceptance:
     given: >-
       作業ディレクトリ /tmp/x/proj（ホームでも最上位でもない）。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は無く、run・exec は成功する。
       koya の標準入力と標準出力は擬似端末（pty）で、TERM は xterm である
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
     when: >-
       koya run --session=dev --no-gpu --no-pkg-cache base -- npm run dev を実行する
     then: >-

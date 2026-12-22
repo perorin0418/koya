@@ -120,6 +120,7 @@ requirements:
     touches:
       context: engine
       elements: [INV-0307]
+      flows: [FLOW-0004]
   - id: REQ-0010-09
     ears: >-
       ボリュームの volume create が失敗したとき、システムは、エラー「ネットワーク上のパス \\<サーバー>\<共有> のボリュームを作れません: <エラーの文>」で終わらなければならない（<エラーの文> は FEAT-0001 の REQ-0001-10 の (1) の文）。
@@ -159,6 +160,7 @@ requirements:
     touches:
       context: engine
       elements: [INV-0308, POL-0310]
+      flows: [FLOW-0004]
   - id: REQ-0010-12
     ears: >-
       システムは、REQ-0010-11 の手順でコンテナを消すのを、次の 5 つのときに行わなければならない。
@@ -175,6 +177,7 @@ requirements:
     touches:
       context: environment
       elements: [INV-0010, INV-0009, INV-0012]
+      flows: [FLOW-0004]
 acceptance:
   - id: AC-0010-01
     requirement: REQ-0010-01
@@ -389,3 +392,11 @@ acceptance:
     then: >-
       名前解決は fs01 の引数で 3 回（作業ディレクトリ、-v の 1 つ目、-v の 2 つ目のそれぞれで 1 回）呼ばれる（同じサーバーでも、前の結果を使い回さない）。
       パスワードの問いは「koya: \\fs01\share・\\fs01\other につなぐ CORP\taro のパスワード: 」で、作る 3 つのボリュームの o= は、どれも addr=10.0.0.5 で始まる
+  - id: AC-0010-22-KEEP-HOME
+    requirement: REQ-0010-12
+    given: >-
+      永続ホームの置き場所の base とパッケージのキャッシュの置き場所の base のディレクトリ（どちらも一時ディレクトリの下）に、ファイル keep がある（koya run の処理の単体の検査。エンジンは偽物で、常駐の隔離環境は無い）
+    when: >-
+      koya run --rm --home base -- true の処理を行う
+    then: >-
+      コマンドが終わったあとに使い捨てのコンテナに rm -f が出て、2 つのディレクトリとその中の keep は残っている
