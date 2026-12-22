@@ -1,7 +1,7 @@
 ---
 format: sdh/detail@1
 derives_from:
-  - { id: STORY-0001-ISOLATED-ENV, blob: 923d1f32e7c24f1b2fd3bf524982199182c888f8 }
+  - { id: STORY-0001-ISOLATED-ENV, blob: 81390b3f188f251790fa845c8820be78190587cf }
 ---
 # 視野（field）の詳細
 

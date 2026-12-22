@@ -76,7 +76,7 @@ terms:
       - context: environment
         definition: >-
           隔離環境がエンジンに渡す、コンテナの作り方。名前・イメージ・マウント（コンテナの中のパスまで決めたもの）・ユーザー・作成時の設定・目印・ホスト名・koya が入れる環境変数・
-          Windows コンテナの分離方式（プロファイルから受け取った WindowsBase のうち、分離方式だけ）・GPU のデバイスとその所有 GID・DooD を使うかと、エンジンから受け取った DooD の結果（DoodResult。隔離環境は中身を決めず、そのまま添える）・共有フォルダーのボリューム・対象（ContainerTarget）・コンテナの中の作業ディレクトリ・読み取り専用か。作成時の設定（CreationOptions）は、目印 koya.opts として入る。
+          Windows コンテナの分離方式（プロファイルから受け取った WindowsBase のうち、分離方式だけ）・GPU のデバイスとその所有 GID・DooD を使うかと、エンジンから受け取った DooD の結果（DoodResult。隔離環境は中身を決めず、そのまま添える）・共有フォルダーのボリュームの名前（ボリュームは先に別の依頼で作る）・対象（ContainerTarget）・コンテナの中の作業ディレクトリ・読み取り専用か。作成時の設定（CreationOptions）は、中身が作成の引数になり、目印 koya.opts にも記録される。
           コンテナの起動・停止・削除・exec（ユーザーの登録の exec を含む）・一覧・状態の読み戻しの依頼は、作成の要求に含めない（REL-0001 の注釈の「操作の依頼」）
       - context: engine
         definition: 受け取ったコンテナの作り方。エンジンの種類ごとの作成の引数に移して実行する（起動・停止・削除・exec・一覧・状態の読み戻しは、別の操作の依頼として受ける）
@@ -101,7 +101,7 @@ terms:
     code_name: UncVolume
     meanings:
       - context: environment
-        definition: Windows のネットワーク上のパス（\\サーバー\共有\...）をマウントするために作る、CIFS のボリューム。隔離環境は、つなぎ先（UncShare）を決め、エンジンのドメイン層の関数（NewUncVolume）でボリュームを組んで作成の要求に添え、コンテナと一緒に消すことを決める。組むときの規則（CIFS のオプション・uid と gid）はエンジンが持つ。パスワードを含む
+        definition: Windows のネットワーク上のパス（\\サーバー\共有\...）をマウントするために作る、CIFS のボリューム。隔離環境は、つなぎ先（UncShare）を決め、エンジンのドメイン層の関数（NewUncVolume）でボリュームを組み、コンテナの作成より前に、その作成をエンジンに頼む（作成の要求にはボリュームの名前だけを入れる）。コンテナと一緒に消すことを決める。組むときの規則（CIFS のオプション・uid と gid）はエンジンが持つ。パスワードを含む
       - context: engine
         definition: 共有フォルダーをマウントする要求を受けて作る、docker の local ドライバーの CIFS のボリューム。作れるのは docker の Linux コンテナだけ
   - term: セッション
@@ -113,7 +113,7 @@ terms:
     code_name: Profile
     meanings:
       - context: profile
-        definition: 用途別のイメージの作り方（Dockerfile とそのフォルダーのファイル）。同梱のものと、利用者が置くもの（同じ名前なら利用者のものを優先）がある。対象ごとに別の系統
+        definition: 用途別のイメージの作り方（Dockerfile とそのフォルダーのファイル）。同梱のものと、利用者が置くもの（同じ名前なら利用者のものを優先）がある。対象ごとに別の系統。関係・流れ・ほかのコンテキストの文で「〜が決める」「〜に頼む」と書くときは、コンテキスト（profile）を指す
   - term: プロファイルの内容
     meanings:
       - context: profile
@@ -166,7 +166,7 @@ terms:
     code_name: Engine
     meanings:
       - context: engine
-        definition: コンテナを動かすソフト（podman・docker・nerdctl、Windows コンテナ用に koya が入れる dockerd）。Linux コンテナは podman・docker・nerdctl の順に探し、環境変数 KOYA_RUNTIME で指定もできる。利用者向けの文と旧版の文言では「ランタイム」とも書く
+        definition: コンテナを動かすソフト（podman・docker・nerdctl、Windows コンテナ用に koya が入れる dockerd）。Linux コンテナは podman・docker・nerdctl の順に探し、環境変数 KOYA_RUNTIME で指定もできる。利用者向けの文と旧版の文言では「ランタイム」とも書く。関係・流れ・ほかのコンテキストの文で「〜が決める」「〜に頼む」と書くときは、コンテキスト（engine）を指す
   - term: Windows コンテナ用のデーモン
     code_name: WindowsDaemon
     meanings:
@@ -180,7 +180,7 @@ terms:
     code_name: SelfUpdate
     meanings:
       - context: update
-        definition: GitHub Releases から、今の OS・CPU 向けの koya の配布物を取得し、checksums.txt で中身を確かめてから入れ替えること
+        definition: GitHub Releases から、今の OS・CPU 向けの koya の配布物を取得し、checksums.txt で中身を確かめてから入れ替えること。関係・流れ・ほかのコンテキストの文で「〜が決める」「〜に頼む」と書くときは、コンテキスト（update）を指す
   - term: 新しい版のお知らせ
     code_name: UpdateNotice
     meanings:
@@ -226,7 +226,7 @@ terms:
         definition: >-
           エンジンが判定して差し出す、エンジン（とホストのユーザー）で決まり、作るコンテナごとには変わらない事実。エンジンの種類、rootless か、Windows コンテナ用のデーモンか、共有フォルダーのボリュームを作れるか（engine の POL-0317）。
           DooD の結果は、作るコンテナ 1 つについての結果なので含めない（DooD の結果 DoodResult）。
-          コンテナの中で UID 0 として動かすかは、作成の要求（REL-0001）で受け取ったホストのユーザー（ContainerUser）の UID も使って判定する項目で、エンジンの性質に含める
+          コンテナの中で UID 0 として動かすかは、作成の要求とは別に単独で受け取ったホストのユーザー（ContainerUser）の UID も使って判定する項目で、エンジンの性質に含める
       - context: environment
         definition: 隔離環境が使う、エンジンの性質。エンジンの種類、rootless か、Windows コンテナ用のデーモンか（対象を読み戻すのに使う）、ユーザーの登録の仕方（コンテナの中で UID 0 として動かすか）、共有フォルダーのボリュームを作れるか。隔離環境はエンジンの種類で振る舞いを分けない（DooD の表示と案内の文を選ぶのに使うだけ）
   - term: DooD の結果
