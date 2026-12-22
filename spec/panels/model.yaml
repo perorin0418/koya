@@ -1,0 +1,97 @@
+format: sdh/panel@1
+bundle: model
+story: STORY-0001-ISOLATED-ENV
+delegation: "2026-12-21T15:52:26Z"
+round: 1
+result: approved
+at: "2026-12-22T00:58:32Z"
+tool_version: 0.9.4
+files:
+    - path: spec/contexts/engine/model.yaml
+      blob: 343dbe22fcdce70adb66d043c3ac3e1260b07930
+    - path: spec/contexts/environment/model.yaml
+      blob: 8601fe5334f1adaa372b5ec3400a1ef872fb2ee0
+    - path: spec/contexts/profile/model.yaml
+      blob: 40d1399b606a46471080798c34c210aaffad2e46
+    - path: spec/contexts/update/model.yaml
+      blob: 796f25c19d7378aa7a40291f205206738a432358
+    - path: spec/field.yaml
+      blob: a74439109a74d7d7f2c5495ce092b1ebf2441eff
+    - path: spec/flows/FLOW-0001.yaml
+      blob: 6d8357de1154b636478288161604dd099011c55f
+    - path: spec/flows/FLOW-0002.yaml
+      blob: 507c8d9ad4c807ce3fcbb5b32425b749da90aaf5
+    - path: spec/flows/FLOW-0003.yaml
+      blob: 1e579c99a0d358ff7effdcb644bb144a36bb4780
+    - path: spec/flows/FLOW-0004.yaml
+      blob: 03bc84788bf81bffe9d9828b1927517fc1cfe230
+    - path: spec/flows/FLOW-0006.yaml
+      blob: efc78ce12510bf40f80c9e0a67f7ded43277a725
+    - path: spec/flows/FLOW-0007.yaml
+      blob: 86e4486ba018b57516768e57e2f17ad188f77594
+    - path: spec/flows/FLOW-0008.yaml
+      blob: e97a58614a17a688c04e83cabafa8b17ff008069
+    - path: spec/flows/FLOW-0009.yaml
+      blob: f35915a63cdacf190684884d838d97aedd00fb72
+    - path: spec/flows/FLOW-0010.yaml
+      blob: 5017c9ab6306a2e718c2aeeb098339b5b0cc8e6b
+    - path: spec/flows/FLOW-0011.yaml
+      blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
+    - path: spec/polestars.yaml
+      blob: e4ceccddb72924ff0d55f4a4e4f24e97d8497c2c
+    - path: spec/strategic/context-map.yaml
+      blob: 9db7d388a50558bfc7d344bae63fb70139ef163c
+    - path: spec/strategic/glossary.yaml
+      blob: 72fa4f1c5ad80c491f377d42d0a7515ee592c93e
+votes:
+    - panelist: advocate-1
+      stance: advocate
+      vote: approve
+      reason: ストーリーの「何をしたい」（今いるディレクトリをプロファイルからコマンド一つで起動して入る）は RunOrder（POL-0003）・INV-0001・INV-0003 で順番と規則まで決まっており、「なぜなら」（ホストを壊されない）の境目は INV-0003 に、strategy と model の問いへの人の答えと食い違わない閉じた一覧で書かれている。足した値オブジェクトは context-map の carries とコードの型に対応し、sdh check もエラー 0 件（警告はやり直しによる審査の失効だけ）なので、機能仕様へ進めてよい。
+      concerns:
+          - M4 の前の理由の「何が困るかは要素ごとに書き足してあり」は、今の仕様では事実と違う。検索でも、ADR-0001 だけで終わる理由の行が 4 つの model.yaml に約 37 行ある。前の理由を写さず、下の items の理由に書き直して記録してほしい（仕様の直しは要らない）
+          - M5 の前の理由は 5 件（POL-0317・POL-0016・POL-0403・INV-0104・POL-0102）しか扱っていないが、今の項目は 6 件。項目の文に ID の一覧が無いので推定だが、増えた 1 件は、理由に人の答えを足した INV-0003 と思われる。記録の前に確かめ、理由にその 1 件を足してほしい
+          - INV-0003 で AI が補った 5 点（--net none の除外、--home-scope・--pkg-cache を約束の内の例に挙げること、環境変数で決まる既定の置き場所、作成時の設定で決まること、環境変数で選んだプロセス分離）は、人の答えの趣旨に沿い、AI の補足と明記してあるので反対しない。人が後で読むときに分かるよう、この区別は残してほしい
+          - UncShare の変換と、ビルドに渡す WindowsBase（REL-0002）には通しの約束が無い（AI レビューで直さずに残した指摘）。規則は POL-0008・INV-0307・INV-0112 にあるので進めてよいが、機能仕様と検証の工程で、受入基準のテストが当たっていることを確かめてほしい
+          - sdh check の未観測 19 件と仮定 1 件は、渡された出力に中身が無く、確かめていない
+    - panelist: advocate-2
+      stance: advocate
+      vote: approve
+      reason: 差分は旧版の振る舞いを正確に書き直したもので、INV-0003 がストーリーの「ホストのファイルや設定を壊されない」の約束の内・外・既知の共有を、questions の 5 つの答え（strategy 2 件・model 3 件）と食い違わずに閉じた一覧にしており、「コマンド一つで起動して入る」も RunOrder（POL-0003）と状態の遷移で実現の道筋が決まっている。Ctrl-C を無視し始める時点、koya attach の端末の確かめの順、koya.opts の読み戻し、koya run の手順は、今のコード（internal/environment の application/run.go・attach.go と domain/values.go）と一致することを確かめた。sdh check はエラー 0 件で、残りの警告はやり直しによる審査の失効だけなので、次の工程へ進めてよい。
+      concerns:
+          - M4 の前の理由の「何が困るかは要素ごとに書き足してあり」は、ADR-0001 だけを理由とする要素が約 35 件ある今の仕様と合わない。今回の記録では前の文をそのまま使わず、下の items の理由に書き換えること（仕様の直しは要らない）
+          - INV-0003 には AI が補った境目が 5 点ある（--net none、--home-scope・--pkg-cache、環境変数で決まる既定の置き場所、例外は作成時の設定で決まること、環境変数で選んだプロセス分離）。人の答えの趣旨に沿い、補ったことも明記されているので止める理由にはしないが、環境変数で置き場所を変えると約束の内、設定ファイルで変えると約束の外になる差は利用者に分かりにくいので、人への報告に添えるとよい
+          - UncShare の変換と、ビルドに渡す WindowsBase（REL-0002）は流れに無いまま残る。機能仕様の受入基準で確かめられていることを、次の工程で見落とさないこと
+          - SIGNOFF-STALE は model のほか feature・verify にも出ている。今回の承認は model だけに効くので、後の 2 工程は変わった内容で確かめ直すこと
+    - panelist: neutral-1
+      stance: neutral
+      vote: approve
+      reason: ストーリーの「今いるディレクトリをマウントした隔離環境にコマンド一つで入る」は POL-0003（手順）・INV-0001・INV-0003 で、「ホストを壊されない」の境目は INV-0003 の閉じた一覧で決まっていて、questions の model の 3 つの答えと食い違わない。今回正確にした書き方のうち、Ctrl-C を無視し始める時点・attach の端末の検査の順・koya.opts の読み戻し方・WindowsBase を直接移す経路は、今のコードで確かめて一致した。残る欠けは理由の書き方と記録の古さで、次の工程（機能仕様）を止めるものではない。
+      concerns:
+          - 判断票の M4 の前の理由「何が困るかは要素ごとに書き足してあり」は、今の仕様では事実でない。理由が ADR-0001 の 1 文だけの要素を数えると 37 件あった（engine 9・environment 10・profile 11・update 7。文字の並びで数えた概数）。この文を引き継がず、下の items の理由に書き直して記録すること
+          - 判断票の M5 は「6 件」と言うが、前の対処の理由は 5 件（POL-0317・POL-0016・POL-0403・INV-0104・POL-0102）しか説明していない。残る 1 件は、今回理由に人の答えと AI の補足を足した environment の INV-0003 と見られる（項目の一覧には鍵が 1 つしか出ないので推定）。前の理由を使い回さず、INV-0003 の分を書き足すこと
+          - INV-0003 の約束の境目（例外の閉じた一覧・既知の共有・Windows の扱い）は、statement でなく rationale にある。機能仕様で利用者向けの説明や受入基準を書くときに見落とさないよう、INV-0003 の rationale と context-map の background を参照すること
+          - INV-0003 には、AI が補った点が 5 つある（--net none の除外、--home-scope・--pkg-cache を約束の内に挙げること、環境変数で決まる置き場所、作成時の設定で決まること、環境変数で選んだプロセス分離）。どれも人の答えの趣旨に沿い、AI の補足と明記され、振る舞いも変えないので、このまま進めてよい
+          - SIGNOFF-STALE の警告 3 件は、やり直しで審査の記録が古くなったためで、model の分はこの確かめで取り直す。feature・verify は後の工程で必ず取り直すこと。未観測 19 件・仮定 1 件の中身は、渡された資料に無く確かめていない
+          - コードは、上に挙げた 4 点だけを確かめた。旧版（main）のコードとの突き合わせと、テストの実行はしていない
+    - panelist: skeptic-1
+      stance: skeptic
+      vote: approve
+      reason: ストーリーの so_that「ホストのファイルや設定を壊されない」の境目が、人の答え（ゆるめるものだけの閉じた例外、Windows コンテナも約束の内、設定ファイルでの変更は例外）と食い違いなく INV-0003 に入り、AI の補足も書き分けてある。want「コマンド一つで起動して入る」に関わる変更点（attach の判定の順・koya.opts の読み戻し・Ctrl-C を無視し始める時点・作成の順）は run.go・attach.go・values.go と一致し、sdh check のエラーも 0 件なので、止める問題は無い。
+      concerns:
+          - engine の INV-0310 に足した「1 つ目の確かめは守りのためのもの（空の値を渡す単体の検査で確かめる）」は、コードより強く読める。internal/engine/application/windows_daemon.go の Ensure は base() が返すエラーだけを見て、値（Tag・Isolation）は捨てる。検査 TestAC_0011_16 の (a) も、空の値と一緒にエラーを渡している。空の値がエラー無しで届いても止まらない。profile の BaseFor が先にエラーにするので利用者への影響は無く、止めない。機能仕様に進む前に「決まらなかったというエラーを受けたら止める」と書き直すか、実装と検証で空の値の確かめと検査を足すこと。
+          - INV-0003 の「ホーム全体や SSH 鍵は、利用者が -v で書かない限り渡さない」には、書かれていない境目がある。POL-0002（paths.go の CheckWorkDir）が断るのは最上位とホームそのものだけなので、/home や ~/.ssh で koya run を打つと、作業ディレクトリとしてそのまま渡る。人の答えは作業ディレクトリを約束の対象から除いているので約束とは矛盾せず、振る舞いも旧版のままでよい。「作業ディレクトリがそれを含むときを除く」と一言足すと正確になる。
+          - 約束は、例外を選んだかをコンテナの作成時の設定で決める。そのため、-v や --dood で作ったコンテナに後からオプション無しで入ると、ゆるめた隔離が続き、INV-0019 の条件ではこの 2 つの違いは警告されない（警告は永続ホームか GPU が違うときだけ）。旧版のままで INV-0003 にも書いてあるので止めないが、機能仕様か README で利用者に伝わるか確かめるとよい。
+          - INV-0003 の AI の補足 5 点（--net none、--home-scope・--pkg-cache、環境変数の置き場所、作成時で決まること、環境変数で選んだプロセス分離）は、人の直接の答えではない。趣旨に沿い、出どころも明記してあるので止めない。次に人へ問いを出すときに一緒に確かめるとよい。
+          - 'spec/reviews/model.yaml の記録は round: 1 だが、渡された説明では AI レビューは 5 回。数え方の違いかもしれないので、記録が最後の回のものかを確かめること。'
+          - 旧版（main の枝）のコードとの突き合わせはしておらず、見たのはこのブランチのコードの一部だけ。未観測 19 件・仮定 1 件の中身も材料に無く、見ていない。feature・model・verify の SIGNOFF-STALE は各工程で確かめ直しが要る。
+    - panelist: skeptic-2
+      stance: skeptic
+      vote: approve
+      reason: ストーリーの「コマンド一つで起動して入る」は environment の POL-0003 の手順に、「ホストを壊されない」は INV-0003 の境目の一覧に落ちていて、questions の model 段の 3 つの答えと食い違いは見つからなかった。差分で正確にした箇所（Ctrl-C を無視し始める時点、koya attach を端末以外で使うときの順、koya.opts の読み戻し、WindowsBase の 2 経路、koya.oneshot の位置、コンテナが無いときの古さの扱い）を internal/ のコードと読み比べ、一致していた（テストは動かしていない）。止めるほどの抜けは無い。
+      concerns:
+          - 判断票 M4 の前の理由「何が困るかは要素ごとに書き足してあり」は今の仕様と合わない（INV-0310〜0315・POL-0009・POL-0015 など、理由が ADR-0001 だけの要素がある）。そのまま引き継がず、今回の理由に書き直すこと。
+          - 判断票 M5 は 6 件だが、前の理由は 5 件分しか説明していない。増えた 1 件は、差分から見て environment の INV-0003（約束の境目）と思われる。今回の理由に INV-0003 の分を足すこと。
+          - INV-0003 には、AI が補った境目（--net none の除外、環境変数で決まる置き場所、作成時の設定で決まること、KOYA_WIN_ISOLATION で選んだプロセス分離など）がある。人の答えの趣旨には沿い、AI の補足と明記してあるので止めない。ただし、利用者が作ったプロファイルの既定の永続ホームも約束の内とする補足は context-map にだけあり、INV-0003 の補足の一覧には無い。次に触るときにそろえるとよい。
+          - OneShotEnvironment の commands の前の注釈は attach に触れているが、この集約に attach の遷移は無い（Environment からの写し）。規則には影響しない。
+          - feature・verify の審査は失効中（SIGNOFF-STALE）。未観測 19 件と仮定 1 件の中身は、渡された check の出力に無く、確かめていない。次の工程で確かめ直すこと。
