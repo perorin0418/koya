@@ -53,7 +53,9 @@ requirements:
     basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。プロセス分離では、ホストとイメージのビルドが合っている必要があるため（Windows 11 は Windows Server 2022 のイメージをプロセス分離で動かせる。Windows 10 1903 以降は合うイメージが無いので Hyper-V 分離で動かす）。
-      クライアント版の Windows の既定は hyperv なので、ビルドとコンテナの作成の両方に --isolation を付ける
+      クライアント版の Windows の既定は hyperv なので、ビルドとコンテナの作成の両方に --isolation を付ける。
+      （AI の補足。旧版のままの制限：同梱の base の元の mcr.microsoft.com/windows/server には ltsc2022 と ltsc2025 しか無い（2026-12-22 に取得元で確かめた）。
+      このため、タグが ltsc2019 に決まるホスト（ビルド番号 17763〜20347）では、利用者が base を自分のプロファイルで置き換えるか、KOYA_WIN_BASE_TAG を指定しない限り、同梱の Windows コンテナ用のプロファイルはビルドに失敗する）
     touches:
       context: profile
       elements: [INV-0112]

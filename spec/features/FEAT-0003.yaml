@@ -323,7 +323,7 @@ requirements:
       4 つのファイル（fetch.ps1・add-path.ps1・profile.ps1・tmux.conf）を C:\ProgramData\koya\ に置き、PowerShell 7（pwsh.exe）・Git for Windows（PortableGit。bash を含む）・psmux（psmux.exe）を fetch.ps1 でハッシュを照合して取ってきて入れ、PATH に足す。
       profile.ps1 を Windows PowerShell と PowerShell 7 の全ユーザー用のプロファイルにし、プロンプトに環境変数 KOYA_PROFILE（無ければ win）を出す。tmux.conf はセッションの psmux の設定。
       fetch.ps1 は「fetch.ps1 <URL> <ハッシュ> <保存先>」で、URL のファイルを保存先に取ってきて、ハッシュ（16 進。128 文字なら SHA-512、それ以外は SHA-256。大文字・小文字は区別しない）と照合し、合わなければ保存先を消してエラーにする。
-      add-path.ps1 は「add-path.ps1 <フォルダー>...」で、マシンの環境変数 PATH（レジストリ）の先頭に、渡したフォルダーを（すでにあるものは元の位置から外して）足す。子のプロファイル（同梱と利用者のもの）は、この 2 つで取得の照合と PATH の追加をする。
+      add-path.ps1 は「add-path.ps1 <フォルダー>[, <フォルダー>...]」（複数のときは、PowerShell の配列として、カンマで区切って 1 つの引数で渡す。空白で並べるとエラーになる）で、マシンの環境変数 PATH（レジストリ）の先頭に、渡したフォルダーを（すでにあるものは元の位置から外して）足す。子のプロファイル（同梱と利用者のもの）は、この 2 つを取得の照合と PATH の追加に使える（同梱の python は、Python 本体の PATH をインストーラーに足させ、uv だけに add-path.ps1 を使う）。
       node：ファイルは Dockerfile。親は base。外部のイメージは無い。Node.js と npm を入れ、グローバルの入れ先を C:\npm-global にする。
       python：ファイルは Dockerfile。親は base。外部のイメージは無い。Python 3.14 と uv を入れる。
       dotnet：ファイルは Dockerfile。親は base。外部のイメージは無い。.NET SDK 10 を入れる。

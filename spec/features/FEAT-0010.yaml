@@ -408,3 +408,12 @@ acceptance:
       koya run --rm --home base -- true の処理を行う
     then: >-
       コマンドが終わったあとに使い捨てのコンテナに rm -f が出て、2 つのディレクトリとその中の keep は残っている
+  - id: AC-0010-23-RUN-FAILURE
+    requirement: REQ-0010-12
+    given: >-
+      Windows の koya で、作業ディレクトリは \\fs01\share\proj である。エンジンは偽の docker で、共有フォルダーのボリュームは作れるが、コンテナを作る run は標準エラーに「boom」と出して失敗する。
+      volume ls -q --filter name=<コンテナの名前>-unc は <コンテナの名前>-unc を返す（koya run の処理の単体の検査。名前解決とパスワードの問いは差し替える）
+    when: >-
+      koya run --no-gpu base -- true の処理を行う
+    then: >-
+      エンジンに、rm -f <コンテナの名前>、volume ls -q --filter name=<コンテナの名前>-unc、volume rm -f <コンテナの名前>-unc がこの順に最後に出て、run のエラー「docker.exe run: boom」で終わる（パスワードの入ったボリュームを残さない）。exec は 1 つも出ない
