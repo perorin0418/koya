@@ -4,11 +4,11 @@ story: STORY-0001-ISOLATED-ENV
 delegation: "2026-12-21T15:52:26Z"
 round: 1
 result: approved
-at: "2026-12-22T00:22:09Z"
-tool_version: 0.9.4
+at: "2026-12-22T01:35:23Z"
+tool_version: 0.9.5
 files:
     - path: spec/flows/FLOW-0001.yaml
-      blob: 6d8357de1154b636478288161604dd099011c55f
+      blob: 5b574fb3c433ca442102577f3a1ae66ed40b1e73
     - path: spec/flows/FLOW-0002.yaml
       blob: 507c8d9ad4c807ce3fcbb5b32425b749da90aaf5
     - path: spec/flows/FLOW-0003.yaml
@@ -16,11 +16,11 @@ files:
     - path: spec/flows/FLOW-0004.yaml
       blob: 03bc84788bf81bffe9d9828b1927517fc1cfe230
     - path: spec/flows/FLOW-0006.yaml
-      blob: efc78ce12510bf40f80c9e0a67f7ded43277a725
+      blob: a04bcad0bfa8cb059b8dc15f54ecad003e9c09b9
     - path: spec/flows/FLOW-0007.yaml
-      blob: 86e4486ba018b57516768e57e2f17ad188f77594
+      blob: d4f4aa25cbd1e14a4b2fe78c8fa82a2f36a80812
     - path: spec/flows/FLOW-0008.yaml
-      blob: e97a58614a17a688c04e83cabafa8b17ff008069
+      blob: 21a87ec4833c367c6bc876f331492960cfc48296
     - path: spec/flows/FLOW-0009.yaml
       blob: f35915a63cdacf190684884d838d97aedd00fb72
     - path: spec/flows/FLOW-0010.yaml
@@ -28,57 +28,54 @@ files:
     - path: spec/flows/FLOW-0011.yaml
       blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
     - path: spec/strategic/context-map.yaml
-      blob: 9db7d388a50558bfc7d344bae63fb70139ef163c
+      blob: 1547d3ea572680e14cdb20d96a2e0f02139c7dc9
     - path: spec/strategic/glossary.yaml
-      blob: 72fa4f1c5ad80c491f377d42d0a7515ee592c93e
+      blob: f090b2ed35ab74152e5bbde2404e790d43728741
 votes:
     - panelist: advocate-1
       stance: advocate
       vote: approve
-      reason: ストーリーの so_that「ホストのファイルや設定を壊されない」と questions の 4・5 つ目の答えに照らすと、ゆるめるものだけの閉じた例外の一覧と、Windows コンテナも約束の内（カーネルの共有は既知の共有）という決定が、context-map の background に食い違いなく入り、--net none の扱いは AI の補足だと書き分けてあります。共有フォルダーのボリュームを先に別の依頼で作り、作成の要求に名前だけを入れる書き直しは internal/environment/application/run.go の 363〜391 行目と合い、want（コマンド一つで起動して入る）の振る舞いは変わりません。sdh check のエラーは 0 件で、次の工程へ進めてよいと判断します。
+      reason: 今回の差分は、仕様の説明を実際のコードの呼び出しに合わせただけで、ストーリーの want（プロファイルからコマンド一つで起動して入る）の振る舞いも、so_that「ホストのファイルや設定を壊されない」の約束の範囲（questions の答えと context-map の background）も変えていません。E2E-0004 の \\?\UNC\ の扱いは ParseUNC と、DooD の結果に種類が入ることは DoodResult の Kind と、それぞれ一致します。エンジンのコードで ContainerTarget が出るのは型の定義と作成の要求の項目だけなので、REL-0002 から外したことにも食い違いは見つかりません。sdh check のエラーは 0 件と知らされており、次の工程へ進めてよいと判断します。
       concerns:
-          - environment の INV-0003 の理由（spec/contexts/environment/model.yaml の 84 行目）は、まだ「--net」とだけ書いていて、background の「--net（none を除く）」とずれています。この合議の後に直すと知らされているので止めませんが、戦術設計の確かめの前に必ずそろえてください。
-          - 判断票 S6:term-対象 の問いは 17 語なのに、前の対処の理由は「16 語は」のままです。3 回目の合議でも指摘されています。今回の記録で 17 語に合わせてください。
-          - 例外の閉じた一覧には、環境変数で置き場所が変わる場合（XDG_DATA_HOME・XDG_CACHE_HOME など）の扱いが書かれていません。用語集の「設定ファイル」では既定の決め方の一部なので、約束の内と読めます。止める理由ではありませんが、戦術設計で一言添えると迷いません。
-          - FLOW-0007 の段に無い 2 つの経路（koya build と、koya run で TargetSettings を戻す経路）は受入基準のテストに任せています。機能仕様と検証で、そのテストがあることを確かめてください（この合議では見ていません）。
-          - SIGNOFF-STALE（feature・model・verify）は後の工程の確かめ直しが要ります。未観測 19 件・仮定 1 件の中身は、渡された材料に無く、見ていません。
+          - engine の POL-0317（ビルド番号）と POL-0307・POL-0308（DooD の結果の種類）には、まだこの直しが入っていません。context-map は POL-0317 をビルド番号の根拠として参照しているので、戦術設計の確かめの前に必ずそろえてください。
+          - 4 回目に挙げた、environment の INV-0003 の理由の「--net」を「--net（none を除く）」にする直しも、同じときに済んでいるかを確かめてください（今回は見直していません）。
+          - 判断票 S6:term-対象 の前の対処の理由は「16 語は」のままで、問いの 17 語と合っていません。エンジンの側の「対象」の意味も今回変わったので、下の items の理由で記録し直してください。
+          - 5 回目の sdh check の出力そのものは渡されておらず、エラー 0 件は依頼文の記載によります。コードとの突き合わせは上に挙げた点だけで、注釈に足した入口の振り分けや設定ディレクトリの受け渡しは確かめていません。
     - panelist: advocate-2
       stance: advocate
       vote: approve
-      reason: ストーリーの so_that「ホストのファイルや設定を壊されない」について、questions の 4・5 つ目の答え（例外はゆるめるものだけの閉じた一覧、Windows コンテナも約束の内でカーネルの共有は既知の共有）が、context-map の background に食い違いなく入り、AI の補足（--net none）も人の決定と書き分けてあります。共有フォルダーのボリュームを先に別の依頼で作ること、エンジンの性質の判定にユーザーを単独で渡すことは、internal/environment/application/run.go の create（CreateUncVolume の後に CreateContainer、e.Traits(engineUser(...))）と一致し、want「コマンド一つで起動して入る」の振る舞いは旧版のままです。sdh check のエラーは 0 件で、次の工程が迷う欠けは見当たりません。
+      reason: 差分は仕様の説明をコードの実際の呼び出しに合わせたもので、ストーリーの want「プロファイルからコマンド一つで起動して入りたい」の振る舞いも、so_that「ホストのファイルや設定を壊されない」の約束の範囲（questions の答え）も変えていません。REL-0002 から ContainerTarget を外したこと、DooD の結果にエンジンの種類が入ること、\\?\UNC\ で始まるパスを共有フォルダーとして読むことは、internal/ のコードと一致しました。sdh check のエラーは 0 件（知らせによる）で、次の工程へ進めてよいと判断します。
       concerns:
-          - environment の INV-0003 の理由（spec/contexts/environment/model.yaml 84 行目）は「--net」とだけ書いていて、background の「--net（none を除く）」とまだずれています。フックの順序による既知の残りなので止めませんが、この合議の直後に必ず直し、model の確かめ直しで一致を見てください。
-          - background 12 行目は「人が決めた」の文の続きに「（none を除く）」を含みます。17 行目で AI の補足と明記してあるので出どころは分かりますが、次に人に問いを出すときに一緒に確かめるとよいです。
-          - 閉じた一覧にしたので、名前の挙がっていない --home-scope・--pkg-cache（設定ファイルの home.scope・pkg-cache）は「ほかのオプションと設定」として約束の内になります。コードではつなぐ場所の単位と、既定で使うキャッシュの有無を変えるだけなので妥当ですが、INV-0003 を直すときに例として足すと読み違えが減ります。
-          - 判断票 S6:term-対象 の問いは 17 語、前の対処の理由は「16 語は…」のままです。3 回目の合議でも出た指摘で、記録し直すときに 17 語に合わせてください。
-          - feature・model・verify の SIGNOFF-STALE が残っています。strategy を通した後に、それぞれの工程で確かめ直す必要があります。未観測 19 件・仮定 1 件の中身は、この材料では見ていません。
+          - engine の POL-0317 には、ホストのビルド番号を差し出すことがまだ書かれておらず、REL-0006 の注釈の参照先が一時的に空いています。フックの順序による既知の残りなので止めませんが、この合議の後に POL-0307・POL-0308 と一緒に直し、model の確かめ直しで一致を見てください。
+          - 用語集の「作成の要求の対象は読まない」はコードのとおりですが（internal/engine の ContainerSpec の Target を読む箇所は見つかりませんでした）、使われない値を REL-0001 で運び続けることになります。害は無いので、残す理由を戦術設計に 1 文書くか、後で外すかを決めるとよいです。
+          - 4 回目に挙げた environment の INV-0003 の「--net（none を除く）」が直ったかは、今回は確かめていません。model の確かめ直しで background と一致することを見てください。
+          - 判断票 S6:term-対象 の前の理由は「16 語」で、「エンジンでは使うエンジンの選び分け」とも書いています。今回の定義の直し（選ぶのは呼び出す側）と合わなくなったので、下の理由で記録し直してください。
+          - 今回の票では sdh check の出力そのものは渡されておらず、エラー 0 件は知らせの文によります。コードとの突き合わせは主な点だけで、注釈の全部は確かめていません。
     - panelist: neutral-1
       stance: neutral
       vote: approve
-      reason: ストーリーの so_that（AI のエージェントに任せてもホストのファイルや設定を壊されない）の範囲が、人の 4・5 つ目の答え（例外はゆるめるものだけの閉じた一覧、Windows コンテナも約束の内）のとおりに context-map の background に入り、AI の補足（--net none など）も人の決定と書き分けてある。共有フォルダーのボリュームを先に別の依頼で作るという直しは internal/environment/application/run.go の create（CreateUncVolume の後に CreateContainer）と一致し、want（コマンド一つで起動して入る）の振る舞いは変えていない。sdh check のエラーは 0 件で、次の工程は迷わず進められる。
+      reason: 差分は、ストーリーの want（プロファイルからコマンド一つで起動して入る）と so_that（ホストのファイルや設定を壊されない）の約束を変えず、説明をコードの実際の呼び出しに合わせたもの。ContainerTarget を REL-0002 から外したこと、\\?\UNC\ の扱い、DooD の結果に入るエンジンの種類、ビルド番号の受け渡しを internal/ のコードと突き合わせ、一致していた。sdh check は（渡された説明では）エラー 0 件で、4 回目に挙げた --net none のずれも environment の INV-0003 で直っているので、次へ進めてよい。
       concerns:
-          - environment の INV-0003 の理由（spec/contexts/environment/model.yaml 84 行目）は「--net」とだけ書き、background の「--net（none を除く）」とずれている。フックの都合で後から直すと知らされているので止めないが、戦術設計を通す前に必ず直すこと。
-          - --net none を例外に数えないのは、人の答えの一覧（--net）を AI が狭めた補足である。隔離を強めるものなので答えの趣旨に合い、明記もされているが、次に人に問いを出す機会に確かめるとよい。
-          - 閉じた一覧は、置き場所の変更を設定ファイルによるものだけとしている。用語集では、環境変数（XDG_DATA_HOME・XDG_CACHE_HOME・LOCALAPPDATA）でも既定の置き場所が変わる。文面どおりなら約束の内（koya が既定でつなぐもの）と読めるので止めないが、INV-0003 を直すときに一言書くと迷わない。
-          - FLOW-0007 の理由は、流れの段に無い 2 つの経路を受入基準のテストに任せている。機能仕様と検証の確かめ直しで、koya build の --isolation と、koya run のビルドと作成の --isolation が同じ値であることを見るテストが実際にあるかを確かめること（この合議では FEAT-0003・FEAT-0011 に --isolation の記述があることまでを見て、テストは見ていない）。
-          - 判断票 S6 の問いは 17 語だが、前の対処の理由は「16 語は」のまま（3 回目の合議でも指摘済み）。用語集で数えると 17 語なので、記録の数を合わせること。
-          - model・feature・verify の SIGNOFF-STALE は、この後の各工程で確かめ直しが要る。未観測 19 件・仮定 1 件の中身は、この材料では見ていない。
+          - engine の POL-0317（ビルド番号）・POL-0307・POL-0308（DooD の結果の種類）には、まだこの直しが入っていない。戦略設計の注釈が POL-0317 を参照しているので、戦術設計を通す前に必ず直すこと。
+          - context-map の background は「Windows コンテナの既定のプロセス分離」を既知の共有とするが、environment の INV-0003 は、環境変数 KOYA_WIN_ISOLATION でプロセス分離を選んだときも含めている。例外の閉じた一覧にこの環境変数は無いので約束の内という結論は同じだが、次に background を直すときに INV-0003 の言い方に合わせるとよい。
+          - 判断票 S6 の前の対処の理由は「16 語は」のままで、問いの 17 語と合わない。今回の理由で 17 語に直して記録すること。
+          - 4 回目に確かめるよう挙げた E2E-0021 のテストは、koya run の側は internal/environment/application/run_test.go の AC-0011-42-SAME-ISOLATION にあることを見た（実行の結果は見ていない）。koya build の側のテストは見ていない。
+          - 今回は sdh check の出力そのものは渡されておらず、エラー 0 件は説明の記載によっている。
     - panelist: skeptic-1
       stance: skeptic
       vote: approve
-      reason: ストーリーの so_that「ホストのファイルや設定を壊されない」の範囲が、人の 4・5 つ目の答え（例外はゆるめるものだけの閉じた一覧、Windows コンテナも約束の内）のとおりに context-map の background へ入っており、一覧は koya run のオプション（cmd/koya/main.go）と設定ファイルのキーに照らしても、ゆるめるものの抜けが見つからない。共有フォルダーのボリュームを先に別の依頼で作るという直しも internal/environment/application/run.go の create と一致し、want「コマンド一つで起動して入る」の振る舞いは変わらず、sdh check のエラーも 0 件なので、止める問題は無い。
+      reason: 今回の差分は説明をコードの実際の呼び出しに合わせたもので、ストーリーの want「コマンド一つで起動して入る」の振る舞いも、so_that「ホストのファイルや設定を壊されない」の約束の範囲（人の答えを写した context-map の background）も変えていない。主な直し（対象を REL-0002 で運ばない、DooD の結果に種類が入る、既定と目印を 1 つずつ渡す、\\?\UNC\ のパスを読める）は、コードと一致することを確かめた。エラーも 0 件とのことで、止める問題は無い。
       concerns:
-          - environment の INV-0003 の rationale（84 行目）は「--net」とだけ書き、background の「--net（none を除く）」とまだ食い違う。フックの都合でこの合議の後に直すと知らされているので止めないが、model の確かめ直しの前に必ずそろえること。
-          - background は既知の共有に「Windows コンテナの既定のプロセス分離」と書くが、コード（internal/profile/domain/values.go の BaseFor）では、ビルド番号によって既定が hyperv になる場合と、環境変数 KOYA_WIN_ISOLATION=process で利用者がプロセス分離を選ぶ場合がある。例外は閉じた一覧なので後者も約束の内と読めるが、INV-0003 を直すときに「プロセス分離のとき（環境変数で選んだときも含む）」と書くと迷わない。
-          - 「--net none は例外に数えない」と「利用者が作ったプロファイルが既定で使う永続ホームも約束の内」は AI の補足で、人の直接の答えではない。前者は答えの趣旨に沿い、どちらも出どころが明記されているので止めない。次に人へ問いを出すときに一緒に確かめるとよい。
-          - 判断票 S6:term-対象 の問いは 17 語だが、前の対処の理由は「16 語」のまま（前の合議でも指摘済み）。用語集で数えても 17 語なので、記録し直すときに数を合わせること。
-          - FLOW-0007 の E2E-0021 のうち、流れの段に無い 2 つの経路（koya build のビルドと、koya run で TargetSettings を戻す経路）は、受入基準のテストだけが頼り。そのテストが実際にあるかは今回見ていないので、機能仕様と検証の確かめ直しで確認すること。
-          - feature・model・verify の SIGNOFF-STALE は後の工程で確かめ直す必要がある。未観測 19 件・仮定 1 件の中身は、この材料では見ていない。
+          - engine の POL-0317（ビルド番号）・POL-0307・POL-0308（DooD の結果の種類）と、environment の INV-0003 の --net（none を除く）は、戦略設計とまだそろっていない。context-map の新しい注釈は、ビルド番号の根拠として POL-0317 を既に指しているので、この合議の後、model の確かめ直しの前に必ず直すこと。
+          - REL-0002 の注釈は、プロファイルがエンジンに頼む操作を「イメージの一覧・削除・掃除」と書くが、コードでは --no-cache のときの外部のイメージの取り直し（internal/profile/application/images.go の PullImage）と、イメージの目印の読み戻しも頼んでいる。REL-0001 の注釈は今回頼む操作を細かく書いたので、次に触るときに REL-0002 も同じ細かさにそろえるとよい。振る舞いに関わらないので止めない。
+          - 作成の要求の対象（ContainerTarget）は、隔離環境が値を入れて渡すが、エンジンは読まないと用語集に明記された。コードどおりで害は無いが、使われない値を REL-0001 で運び続けていることは覚えておくこと。
+          - 判断票 S6:term-対象 の前の対処の理由は「16 語」のままで、「対象」の例も「エンジンでは使うエンジンの選び分け」と、今回直した定義（選ぶのは呼び出す側）とずれている。下の items の理由で記録し直すこと。
+          - sdh check のエラー 0 件は依頼文の記載によるもので、今回の check の出力そのものは見ていない。
     - panelist: skeptic-2
       stance: skeptic
       vote: approve
-      reason: ストーリーの「AI のエージェントに任せてもホストのファイルや設定を壊されない」の境目が、人の 4・5 つ目の答えどおり、ゆるめるものだけの閉じた一覧と Windows コンテナを含む形で context-map の background に書かれ、koya run の全オプション（cmd/koya/main.go）と設定ファイルの全キー（config.go）に照らしても一覧の漏れは見つからなかった。共有フォルダーのボリュームを先に別の依頼で作ること、エンジンの性質の判定がユーザーを単独で受け取ること、分離方式の 2 つの経路も、run.go・engine.go・container.go と一致しており、止める問題は無い。
+      reason: 差分は説明をコードの呼び出しに合わせた直しで、ストーリーの「コマンド一つで起動して入る」振る舞いも、「ホストを壊されない」の境目（人の 4・5 つ目の答え）も変えていない。REL-0002 から対象を外したこと、ビルド番号・設定ディレクトリ・入口の振り分け、DooD の結果に種類が入ること、\\?\UNC\ のパスを読めることは、presentation.go・service.go・main.go・dood.go・paths.go と一致し、止める問題は無い。
       concerns:
-          - environment の INV-0003 の理由は、まだ --net を無条件で例外に数えていて、context-map の「--net（none を除く）」と食い違う。フックの順番のためで、後で直すと知らされているので止めないが、戦術設計の確かめの前に必ず直すこと。
-          - 既存のコンテナには作成時の設定がそのまま残る（run.go は入るときに作り直さない）。-v・--dood などで作ったコンテナに、後でオプションなしで入っても、ゆるめた隔離は続く。background の「選ばない限り」は「作成時に選ばない限り」と読めるので止めないが、INV-0003 を直すときに、作成時の選択で決まると 1 文足すと誤解が減る。
-          - FLOW-0007 の E2E-0021 は、koya build のビルドの経路と、koya run の TargetSettings の経路を、流れの段でなく受入基準のテストに任せている。機能仕様と検証の工程で、この 2 つのテストが実際にあるかを確かめること（この合議では、テストの有無は確かめていない）。
+          - engine の POL-0317（ビルド番号）と POL-0307・POL-0308（DooD の結果の種類）には、まだこの直しが入っていない。context-map の REL-0006 の注釈は、ビルド番号の根拠として POL-0317 を指しているので、戦術設計の確かめの前に必ず直すこと。フックの順番のためと知らされているので止めない。
+          - 4 回目の後に直すとされた environment の INV-0003 の「--net（none を除く）」は、今回の資料では触れられていない。直したかは今回確かめていないので、戦術設計の確かめの前に確認すること。
+          - 作成の要求の対象（ContainerSpec の Target）は、エンジンが読まないと用語集に明記されたが、REL-0001 では運び続ける。実態の説明としては正しいので止めないが、読まない値だと戦術設計でも分かるようにしておくと、次の工程で誤って使われない。
