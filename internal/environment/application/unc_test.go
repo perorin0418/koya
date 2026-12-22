@@ -60,10 +60,16 @@ func (h *harness) volumeOpts() []string {
 
 // winTargetEngine は --win の Windows コンテナ用のエンジン（偽物）を差す。
 func winTargetEngine(h *harness) *fakeEngine {
+	return winTargetEngineFor(h, profdomain.WindowsBase{Tag: "ltsc2022", Isolation: "process"}, true)
+}
+
+// winTargetEngineFor は、ベースイメージを選べる winTargetEngine。built が偽なら、イメージはまだ無い（image inspect が失敗する）。
+func winTargetEngineFor(h *harness, base profdomain.WindowsBase, built bool) *fakeEngine {
 	e, fe := winEngine()
-	base := profdomain.WindowsBase{Tag: "ltsc2022", Isolation: "process"}
 	fe.handle = func(args []string) (reply, bool) {
 		switch {
+		case args[0] == "image" && !built:
+			return reply{code: 1, stderr: "no such image"}, true
 		case len(args) == 5 && args[0] == "image" && args[3] == `{{index .Config.Labels "koya.hash"}}`:
 			hs, _ := profapp.NewStore(profdomain.WindowsSettings(base), "").Hash(strings.TrimSuffix(strings.TrimPrefix(args[4], "localhost/koya/"), ":latest"))
 			return reply{out: string(hs) + "\n"}, true

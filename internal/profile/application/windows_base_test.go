@@ -8,7 +8,7 @@ import (
 	"github.com/perorin0418/koya/internal/profile/domain"
 )
 
-// AC-0011-09: ベースイメージ ltsc2022・process から、Windows コンテナ用のビルドの引数・オプションと、コンテナの作り方の分離方式を作る。
+// AC-0011-09: ベースイメージ ltsc2022・process から、Windows コンテナ用のビルドの引数・オプションと、作成の要求の分離方式を作る。
 func TestAC_0011_09_WindowsSettingsFromBase(t *testing.T) {
 	base := domain.WindowsBase{Tag: "ltsc2022", Isolation: "process"}
 	s := domain.WindowsSettings(base)

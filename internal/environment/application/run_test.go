@@ -12,6 +12,7 @@ import (
 	engapp "github.com/perorin0418/koya/internal/engine/application"
 	engdomain "github.com/perorin0418/koya/internal/engine/domain"
 	"github.com/perorin0418/koya/internal/environment/domain"
+	profdomain "github.com/perorin0418/koya/internal/profile/domain"
 )
 
 // koya run の受入基準（FEAT-0004）。共通の前提は newHarness（AC-0004-01）。
@@ -888,6 +889,87 @@ func TestREQ_0004_09_WinUserName(t *testing.T) {
 		}
 		if want := domain.WindowsContainerUser(c.want); !contains(fe.joined(), "-H npipe:////./pipe/koya_docker exec "+run[0][5]+` reg.exe add HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders /v AppData /t REG_EXPAND_SZ /d `+want.Home+`\AppData\Roaming /f`) {
 			t.Errorf("ユーザー %s のホームではありません: %q", want.Home, fe.joined())
+		}
+	}
+}
+
+// AC-0004-66-DEFAULT-MOUNTS: オプションを付けない koya run の、作成の引数の全体。ホストのものをつなぐのは、作業ディレクトリとパッケージのキャッシュだけ
+// （environment の INV-0003 の、約束の内でつなぐもの）。GPU が見つかれば、デバイスと SELinux のラベルの無効化だけが増える。
+func TestAC_0004_66_DefaultMounts(t *testing.T) {
+	want := func(h *harness, opts string, home, gpu []string) []string {
+		out := []string{
+			"run", "--init", "-d", "--name", h.name("base"), "--entrypoint", "sleep",
+			"--label", "koya.managed=true",
+			"--label", "koya.profile=base",
+			"--label", "koya.workdir=" + h.wd,
+			"--label", "koya.hash=" + h.hashOf("base"),
+			"--label", "koya.opts=" + opts,
+			"--hostname", "koya-base",
+			"-e", "KOYA_PROFILE=base",
+			"-e", "HOME=" + h.home,
+			"-e", "USER=me",
+			"-e", "LOGNAME=me",
+		}
+		out = append(out, home...)
+		out = append(out,
+			"-v", h.wd+":"+h.wd+":z",
+			"-w", h.wd,
+			"-v", h.cache+"/koya/pkg-cache/base:/var/cache/koya:z",
+			"-e", "XDG_CACHE_HOME=/var/cache/koya",
+			"-e", "npm_config_cache=/var/cache/koya/npm",
+			"-e", "GOMODCACHE=/var/cache/koya/go-mod",
+			"-e", "UV_LINK_MODE=copy",
+			"--user", "1000:1000",
+		)
+		out = append(out, gpu...)
+		return append(out, "localhost/koya/base:latest", "infinity")
+	}
+	h := newHarness(t)
+	pkg := "pkg-cache=" + h.cache + "/koya/pkg-cache/base"
+	h.mustRun(opts("base", "true"))
+	logActual(t, "(a) GPU が無いときの run の引数", h.fe.runArgs())
+	eqs(t, h.fe.runArgs(), want(h, pkg, nil, nil))
+
+	h = newHarness(t)
+	pkg = "pkg-cache=" + h.cache + "/koya/pkg-cache/base"
+	h.gpu = func() (*domain.GpuDetection, error) {
+		return &domain.GpuDetection{Devices: []string{"/dev/dri"}, GIDs: []int{105}}, nil
+	}
+	h.mustRun(opts("base", "true"))
+	logActual(t, "(b) GPU があるときの run の引数", h.fe.runArgs())
+	eqs(t, h.fe.runArgs(), want(h, pkg+";gpu", nil, []string{"--device", "/dev/dri", "--group-add", "105", "--security-opt", "label=disable"}))
+
+	// 受入基準のほかに確かめるもの：プロファイルの既定で永続ホームを使うとき（同梱の claude がこれに当たる）は、永続ホームの -v が 1 つ増えるだけ。
+	h = newHarness(t)
+	pkg = "pkg-cache=" + h.cache + "/koya/pkg-cache/base"
+	h.onArg(`{{index .Config.Labels "koya.home"}}`, reply{out: "true\n"})
+	h.mustRun(opts("base", "true"))
+	home := h.data + "/koya/home/base"
+	logActual(t, "プロファイルの既定で永続ホームを使うときの run の引数", h.fe.runArgs())
+	eqs(t, h.fe.runArgs(), want(h, "home="+home+";"+pkg, []string{"-v", home + ":" + h.home + ":z"}, nil))
+}
+
+// AC-0011-42-SAME-ISOLATION: koya run --win で、イメージのビルドとコンテナの作成に、決めた分離方式とタグが変わらずに届く（FLOW-0007 の E2E-0021）。
+func TestAC_0011_42_SameIsolation(t *testing.T) {
+	for _, base := range []profdomain.WindowsBase{{Tag: "ltsc2022", Isolation: "process"}, {Tag: "ltsc2019", Isolation: "hyperv"}} {
+		h, _ := windowsHarness(t, `C:\work\proj`)
+		fe := winTargetEngineFor(h, base, false)
+		o := opts("base", "true")
+		o.Win = true
+		h.mustRun(o)
+		pipe := engdomain.WindowsEnginePrefix()
+		build := fe.find(append(append([]string(nil), pipe...), "build")...)
+		run := fe.find(append(append([]string(nil), pipe...), "run")...)
+		if len(build) != 1 || len(run) != 1 {
+			t.Fatalf("build %d 回、run %d 回: %q", len(build), len(run), fe.joined())
+		}
+		logActual(t, "build の引数", build[0])
+		logActual(t, "run の引数", run[0])
+		if !contains(build[0], "--isolation", base.Isolation) || !contains(build[0], "--build-arg", "BASE_TAG="+base.Tag) {
+			t.Errorf("ビルドに %+v が届いていない: %q", base, build[0])
+		}
+		if !contains(run[0], "--isolation", base.Isolation) {
+			t.Errorf("作成に %s が届いていない: %q", base.Isolation, run[0])
 		}
 	}
 }
