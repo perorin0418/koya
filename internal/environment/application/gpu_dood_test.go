@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	engapp "github.com/perorin0418/koya/internal/engine/application"
 	engdomain "github.com/perorin0418/koya/internal/engine/domain"
 	"github.com/perorin0418/koya/internal/environment/domain"
 )
@@ -219,6 +220,29 @@ func TestAC_0009_03_DoodDetected(t *testing.T) {
 		t.Fatal(h.stderr.String())
 	}
 	check(h)
+}
+
+// AC-0009-20: macOS の docker では DOCKER_HOST を見ず、/var/run/docker.sock をつなぐと知らせる。
+func TestAC_0009_20_DoodNoticeOnMac(t *testing.T) {
+	h := newHarness(t)
+	h.kind, h.fe.bin = engdomain.Docker, "docker"
+	h.svc.GOOS = "darwin"
+	h.env["DOCKER_HOST"] = "unix:///Users/me/.docker/run/docker.sock"
+	h.onPrefix("info --format {{json .SecurityOptions}}", reply{out: "[\"name=rootless\"]\n"})
+	h.svc.LinuxEngine = func() (*engapp.Engine, error) {
+		e := engapp.NewDetectedEngine(h.fe, h.kind)
+		e.GOOS, e.Stderr = "darwin", &h.stderr
+		return e, nil
+	}
+	h.mustRun(dood(opts("base", "true")))
+	logActual(t, "標準エラー", h.stderr.String())
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	if !strings.Contains(h.stderr.String(), "koya: ホストの docker（/var/run/docker.sock）をコンテナ内から使えるようにします（/var/run/docker.sock）\n") {
+		t.Errorf("知らせが無い: %q", h.stderr.String())
+	}
+	if h.fe.has("context inspect") {
+		t.Errorf("context inspect が出た: %q", h.fe.joined())
+	}
 }
 
 func TestAC_0009_19_DoodHint(t *testing.T) {
