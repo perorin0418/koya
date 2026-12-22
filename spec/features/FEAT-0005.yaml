@@ -139,6 +139,7 @@ acceptance:
       Linux の機械で、作業ディレクトリ /tmp/x/proj（ホームでも最上位でもない）で、PATH に、渡された引数を記録する偽の podman がある。
       偽の podman は、info では rootless でないことを返し、base のイメージは今の内容のハッシュでビルド済み（image inspect が今のハッシュを返す）で、
       常駐の隔離環境の container inspect は失敗し（無い）、run・exec（ユーザーの登録の exec -u 0 と、コンテナに入る exec）・rm -f は成功し、volume ls は何も出さない
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ、KOYA_RUNTIME は空である（本物の設定・永続ホーム・キャッシュ・エンジンに触れない）
     when: >-
       koya run --rm --no-gpu --no-pkg-cache -e A=1 base -- true を実行する（koya のプロセス ID を <PID> とする）
     then: >-
@@ -340,6 +341,7 @@ acceptance:
       （info --format {{json .SecurityOptions}} には [] を返し、base のイメージは今の内容のハッシュでビルド済みで、常駐の隔離環境の container inspect は失敗し、run・exec -u 0・rm -f は成功し、volume ls は何も出さない）。
       コンテナに入る exec は、印のファイルを作ってから 10 秒待ち、終了コード 0 で終わる。作業ディレクトリはホームでも最上位でもないローカルのディレクトリ。
       koya は新しいプロセスグループ（CREATE_NEW_PROCESS_GROUP）で、コンソールを持って起動する
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME・APPDATA・LOCALAPPDATA・USERPROFILE は、それぞれ空の一時ディレクトリ、KOYA_RUNTIME は空である（本物の設定・永続ホーム・キャッシュ・エンジンに触れない）
     when: >-
       koya run --rm --no-gpu base -- true を実行し、印のファイルができたら、GenerateConsoleCtrlEvent で koya のプロセスグループに CTRL_BREAK_EVENT を送る
     then: >-

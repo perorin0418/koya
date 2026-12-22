@@ -146,6 +146,7 @@ requirements:
     touches:
       context: engine
       elements: [POL-0303, INV-0307]
+      flows: [FLOW-0004]
   - id: REQ-0010-11
     ears: >-
       コンテナを消すとき、システムは、次の順に進めなければならない（koya がどの OS で動くときも、共有フォルダーを使ったかどうかによらない）。コンテナを消す手順の定義はここだけとし、ほかの機能仕様はこれを参照する。

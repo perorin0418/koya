@@ -137,6 +137,7 @@ acceptance:
     given: >-
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、作業ディレクトリのプロファイル base のコンテナは無い。
       ほかのコマンドは成功する
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ、KOYA_RUNTIME は空である（本物の設定・永続ホーム・キャッシュ・エンジンに触れない）
     when: >-
       koya run --gpu=false --no-gpu base -- true を実行する
     then: >-
@@ -196,6 +197,7 @@ acceptance:
     given: >-
       Linux で、koya のメインの処理を同じプロセスで呼ぶ検査（プロセスの中で動かす検査。cmd/koya のテスト）として動かす。koya は GPU のデバイスを探す処理を差し替えられる変数として持つことを前提に、その処理を、呼ばれたら記録して「GPU のデバイス（/dev/kfd、/dev/dri）が見つかりません。ドライバ（amdgpu など）が読み込まれているか確かめてください」のエラーを返す偽物に差し替える。
       作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、作業ディレクトリのプロファイル base のコンテナは無い
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ、KOYA_RUNTIME は空である（本物の設定・永続ホーム・キャッシュ・エンジンに触れない）
     when: >-
       koya run --gpu --dood base を実行する。また、koya run base -- true（GPU の方式は auto）を実行する
     then: >-
@@ -208,6 +210,7 @@ acceptance:
       Linux で、koya のメインの処理を同じプロセスで呼ぶ検査（プロセスの中で動かす検査。cmd/koya のテスト）として動かす。koya は GPU のデバイスを探す処理を差し替えられる変数として持つことを前提に、その処理を、呼ばれたら記録して、渡すデバイス /dev/dri、開けないデバイスなし、所有 GID 105 を返す偽物に差し替える。
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、info --format {{.Host.Security.Rootless}} に「false」と改行を返し、base のイメージは今の内容のハッシュでビルド済みで、
       作業ディレクトリのプロファイル base のコンテナが起動中である（koya.opts は空）
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ、KOYA_RUNTIME は空である（本物の設定・永続ホーム・キャッシュ・エンジンに触れない）
     when: >-
       koya run --rm --gpu base -- true を実行する。また、koya run --no-gpu base -- true と koya run --rm --no-gpu base -- true を実行する
     then: >-

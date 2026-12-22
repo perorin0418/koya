@@ -207,6 +207,7 @@ acceptance:
     given: >-
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、claude と base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は無い。koya の標準入力と標準出力は擬似端末（pty）である
       目印 koya.home の image inspect は空を返す。環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --session --no-gpu --no-pkg-cache claude を実行する
     then: >-
@@ -225,6 +226,7 @@ acceptance:
     given: >-
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は起動中で、コンテナに入る exec は成功する
       環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --session=false --no-session --no-gpu --no-pkg-cache base -- true を実行する
     then: >-
@@ -235,6 +237,7 @@ acceptance:
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、
       目印 koya.session の image inspect は「true」と改行を返し、目印 koya.home の image inspect は空を返す。常駐の隔離環境は起動中で、目印 koya.hash は空である。koya の標準入力と標準出力は擬似端末（pty）である
       環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --no-gpu --no-pkg-cache base を実行する
     then: >-
@@ -245,6 +248,7 @@ acceptance:
     given: >-
       AC-0006-05 と同じ偽の podman がある
       環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       (1) koya run --no-session --no-gpu --no-pkg-cache base、(2) koya run --session=false --no-gpu --no-pkg-cache base、(3) koya の標準出力をパイプにして koya run --no-gpu --no-pkg-cache base、
       (4) 常駐の隔離環境の目印 koya.hash を今のハッシュと違う old にして（古いコンテナにして）koya run --no-gpu --no-pkg-cache base を、それぞれ実行する
@@ -256,6 +260,7 @@ acceptance:
     given: >-
       AC-0006-05 と同じ偽の podman で、目印 koya.session の image inspect が、(1) 「True」、(2) 「<no value>」、(3) 失敗（終了コード 1）、を返す
       環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       それぞれで koya run --no-gpu --no-pkg-cache base を実行する
     then: >-
@@ -265,6 +270,7 @@ acceptance:
     given: >-
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は無い。koya の標準入力と標準出力はパイプである
       環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --session --no-gpu --no-pkg-cache base を実行する。また、koya run --session --rm --no-gpu --no-pkg-cache base を実行する
     then: >-
@@ -276,6 +282,7 @@ acceptance:
     given: >-
       AC-0006-05 と同じ偽の podman（目印 koya.session は true）で、koya の標準入力と標準出力はパイプである
       環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --no-gpu --no-pkg-cache base -- true を実行する
     then: >-
@@ -296,6 +303,7 @@ acceptance:
       作業ディレクトリ /tmp/x/proj（ホームでも最上位でもない）。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は無く、run・exec は成功する。
       koya の標準入力と標準出力は擬似端末（pty）で、TERM は xterm である
       環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --session=dev --no-gpu --no-pkg-cache base -- npm run dev を実行する
     then: >-
@@ -413,6 +421,7 @@ acceptance:
     requirement: REQ-0006-13
     given: >-
       作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、常駐の隔離環境 <コンテナの名前>（プロファイル base）は起動中である。koya の標準入力と標準出力は擬似端末（pty）で、TERM は xterm である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach base work を実行する
     then: |
@@ -455,6 +464,7 @@ acceptance:
     given: >-
       作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、常駐の隔離環境（プロファイル base）は起動中である。koya の標準入力と標準出力は擬似端末（pty）である。
       セッションの一覧の exec（exec <コンテナの名前> sh -c …）は、(1) 「  main<タブ>1  」と改行、空行、「bad」と改行 を出して成功する、(2) 「a<タブ>0」「b<タブ>1」の 2 行を出して成功する、(3) 終了コード 1 で終わる
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       それぞれで koya attach base を実行する
     then: >-
@@ -466,6 +476,7 @@ acceptance:
     requirement: REQ-0006-11
     given: >-
       作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、プロファイル base の常駐の隔離環境の container inspect は、(1) 失敗する、(2) 状態 exited を返す。koya の標準入力と標準出力はパイプである
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       それぞれで koya attach base を実行する
     then: >-
@@ -474,6 +485,7 @@ acceptance:
     requirement: REQ-0006-11
     given: >-
       作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、常駐の隔離環境（プロファイル base）は起動中である。koya の標準入力はパイプ、標準出力は擬似端末（pty）である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach base を実行する
     then: >-
@@ -482,6 +494,7 @@ acceptance:
     requirement: REQ-0006-11
     given: >-
       作業ディレクトリ /tmp/x/proj に、1 行目が「# comment」、2 行目が「  web  」の .koya ファイルがある。環境変数 KOYA_PROFILE は python である。PATH に偽の podman があり、container inspect は失敗する
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach を実行する。また、koya attach node を実行する
     then: >-
@@ -491,6 +504,7 @@ acceptance:
     requirement: REQ-0006-11
     given: >-
       作業ディレクトリはホームディレクトリそのものである。PATH に偽の podman があり、container inspect は失敗する
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach base を実行する。また、koya attach --win --linux を実行する
     then: >-
@@ -519,6 +533,7 @@ acceptance:
     requirement: REQ-0006-10
     given: >-
       作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、常駐の隔離環境（プロファイル base）は起動中で、セッションの一覧の exec は「main<タブ>0」を出して成功する。koya の標準入力と標準出力は擬似端末（pty）である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach --linux base を実行する
     then: >-
@@ -527,6 +542,7 @@ acceptance:
     requirement: REQ-0006-12
     given: >-
       AC-0006-22 と同じ偽の podman で、セッションの一覧の exec は、何も出さずに（空白と改行だけを出して）成功する
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach base を実行する
     then: >-
@@ -535,6 +551,7 @@ acceptance:
     requirement: REQ-0006-12
     given: >-
       作業ディレクトリ /tmp/x/proj。PATH に、受け取った引数を記録する偽の podman があり、常駐の隔離環境（プロファイル base）は起動中である。koya の標準入力と標準出力は擬似端末（pty）である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach base my.sess を実行する
     then: >-

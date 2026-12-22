@@ -342,6 +342,7 @@ acceptance:
     requirement: REQ-0003-01
     given: >-
       PATH に、渡された引数を記録して成功する偽の podman がある。環境変数 XDG_CONFIG_HOME は空のディレクトリ <cfg> である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build Base を実行する。また、koya build 'a b' を実行する
     then: >-
@@ -353,6 +354,7 @@ acceptance:
     given: >-
       PATH に、渡された引数を記録して成功する偽の podman がある（image inspect は終了コード 1 で終わる）。環境変数 XDG_CONFIG_HOME は <cfg> で、
       <cfg>/koya/profiles-linux/base/Dockerfile の中身は「FROM scratch」と改行、<cfg>/koya/profiles/base/Dockerfile の中身は「FROM busybox」と改行、<cfg>/koya/profiles/old/Dockerfile の中身は「FROM scratch」と改行である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build base を実行する。また、koya build old を実行する
     then: >-
@@ -362,6 +364,7 @@ acceptance:
     requirement: REQ-0003-02
     given: >-
       PATH に偽の podman がある。環境変数 XDG_CONFIG_HOME は、プロファイルを何も置いていないディレクトリ <cfg> である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build nosuch を実行する
     then: >-
@@ -389,6 +392,7 @@ acceptance:
     given: >-
       umask は 022 である。PATH に、build の最後の引数のディレクトリの中のファイル・フォルダーの相対パスと権限を記録して成功する偽の podman がある（image inspect は終了コード 1 で終わる）。
       環境変数 XDG_CONFIG_HOME は <cfg> で、<cfg>/koya/profiles-linux/p/ に、Dockerfile（中身は「FROM scratch」と改行）、.dockerignore、権限 0755 の sub/run.sh、sub/.keep、<cfg> の外のファイルを指すシンボリックリンク link がある
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build p を実行する
     then: >-
@@ -410,6 +414,7 @@ acceptance:
       PATH に、渡された引数を記録して成功する偽の podman がある。環境変数 XDG_CONFIG_HOME は <cfg> で、
       <cfg>/koya/profiles-linux/c1/Dockerfile の中身は「FROM koya/c2」と改行、<cfg>/koya/profiles-linux/c2/Dockerfile の中身は「FROM koya/c1」と改行、
       <cfg>/koya/profiles-linux/d/Dockerfile の中身は「FROM Koya/Base」と改行である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build c1 を実行する。また、koya build d を実行する
     then: >-
@@ -421,6 +426,7 @@ acceptance:
     given: >-
       PATH に、渡された引数を記録して成功する偽の podman がある（image inspect は終了コード 1 で終わる）。環境変数 XDG_CONFIG_HOME は <cfg> で、
       <cfg>/koya/profiles-linux/a/Dockerfile の中身は「FROM scratch」と改行（13 バイト）、<cfg>/koya/profiles-linux/b/Dockerfile の中身は「FROM koya/a」と改行（12 バイト）である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build b を実行する。続けて、<cfg>/koya/profiles-linux/a/.dockerignore に「x」と改行を書いてから、koya build a を実行する
     then: >-
@@ -460,6 +466,7 @@ acceptance:
     requirement: REQ-0003-08
     given: >-
       AC-0003-12 と同じ偽の podman と a・b がある（はじめに localhost/koya/a:latest の値として eb15c63a9a2c9ad0 を、localhost/koya/b:latest の値として d1e7f3deaa7bd67e を覚えている）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build b を実行する
     then: >-
@@ -468,6 +475,7 @@ acceptance:
     requirement: REQ-0003-09
     given: >-
       PATH に、渡された引数を記録して成功する偽の podman がある（image inspect は終了コード 1 で終わる）。環境変数 XDG_CONFIG_HOME は <cfg> で、AC-0003-09 と同じ a がある
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build a を実行する
     then: |
@@ -477,6 +485,7 @@ acceptance:
     requirement: REQ-0003-09
     given: >-
       PATH に偽の podman があり、build では終了コード 1 で終わり、ほかは成功する（image inspect は終了コード 1 で終わる）。環境変数 XDG_CONFIG_HOME は <cfg> で、AC-0003-09 と同じ a がある
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build a を実行する
     then: >-
@@ -516,6 +525,7 @@ acceptance:
     requirement: REQ-0003-10
     given: >-
       PATH に、渡された引数を記録して成功する偽の podman がある（image inspect は終了コード 1 で終わる）。環境変数 XDG_CONFIG_HOME は、プロファイルを何も置いていないディレクトリ <cfg> である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build --no-cache python を実行する
     then: |
@@ -533,6 +543,7 @@ acceptance:
     requirement: REQ-0003-10
     given: >-
       PATH に偽の podman があり、pull では終了コード 1 で終わり、ほかは成功する。環境変数 XDG_CONFIG_HOME は、プロファイルを何も置いていないディレクトリ <cfg> である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build --no-cache base を実行する
     then: >-
@@ -572,6 +583,7 @@ acceptance:
     given: >-
       Linux の koya である。環境変数 XDG_CONFIG_HOME は <cfg> で、<cfg>/koya/profiles-linux/base/Dockerfile の中身は「FROM scratch」と改行、<cfg>/koya/profiles/zz/Dockerfile の中身は「FROM koya/missing」と改行である。
       PATH に偽の podman があり、image inspect --format {{index .Config.Labels "koya.hash"}} localhost/koya/base:latest には「eb15c63a9a2c9ad0」と改行、localhost/koya/zz:latest には「abc」と改行を返し、ほかのイメージの image inspect は終了コード 1 で終わる
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya profiles を実行する
     then: |
@@ -598,6 +610,7 @@ acceptance:
     requirement: REQ-0003-12
     given: >-
       Linux の koya である。環境変数 XDG_CONFIG_HOME と HOME は空である。PATH に偽の podman がある
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya profiles を実行する
     then: >-
@@ -617,6 +630,7 @@ acceptance:
     requirement: REQ-0003-13
     given: >-
       AC-0003-12 と同じ偽の podman（build の目印を覚えて image inspect に返す）があり、はじめは何も覚えていない。環境変数 XDG_CONFIG_HOME は、プロファイルを何も置いていないディレクトリ <cfg> である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build を実行する
     then: >-
@@ -626,6 +640,7 @@ acceptance:
     requirement: REQ-0003-13
     given: >-
       AC-0003-27 と同じ偽の podman と <cfg> がある
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build --no-cache を実行する。また、別の実行で koya build go go を実行する
     then: |
@@ -666,6 +681,7 @@ acceptance:
     requirement: REQ-0003-15
     given: >-
       PATH に偽の podman があり、images には「localhost/koya/base:latest<タブ>abc123<タブ>1.2GB<タブ>2 days ago」の行と「localhost/koya/python:latest<タブ>def4567890<タブ>1.5GB<タブ>3 hours ago」の行と空行を返す
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya image ls を実行する
     then: |
@@ -678,6 +694,7 @@ acceptance:
     requirement: REQ-0003-15
     given: >-
       PATH に偽の podman があり、images には空行だけを返す
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya image list を実行する。また、koya image ls -a、koya image ls -f、koya image ls x をそれぞれ実行する
     then: >-
@@ -705,6 +722,7 @@ acceptance:
     requirement: REQ-0003-16
     given: >-
       PATH に偽の podman があり、image inspect localhost/koya/web:latest は成功し、image inspect localhost/koya/nosuch:latest は終了コード 1 で終わる
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya image rm web Base を実行する。また、koya image rm web nosuch を実行する
     then: >-
@@ -716,6 +734,7 @@ acceptance:
     given: >-
       PATH に偽の podman があり、images --format {{.Repository}} --filter label=koya.managed=true には
       「localhost/koya/python」「koya/python」「localhost/koya/base」「docker.io/library/alpine」「localhost/koya/Bad」の各行を返し、ps には何も返さず、rmi は成功する
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya image rm -a を実行する。また、images が空行だけを返すようにして koya image rm -a を実行する
     then: >-
@@ -727,6 +746,7 @@ acceptance:
       PATH に偽の podman があり、image inspect localhost/koya/web:latest は成功する。
       ps -a -q --filter label=koya.managed=true --filter label=koya.profile=web には c1 と c2 を返し、container inspect には
       「/koya-x<タブ>web<タブ>/home/u/p2<タブ>running<タブ>h<タブ>」の行と「/koya-y<タブ>web<タブ>/home/u/p1<タブ>exited<タブ>h<タブ>」の行を返す。volume ls は何も返さず、ほかは成功する
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya image rm web を実行する。また、koya image rm -f web を実行する
     then: |
@@ -742,6 +762,7 @@ acceptance:
     given: >-
       PATH に偽の podman があり、image inspect は成功し、ps には何も返さない。
       rmi localhost/koya/base:latest は、rmi localhost/koya/python:latest が成功するまでは標準エラーに「image has dependent children」と出して終了コード 1 で終わり、それ以降は成功する
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya image rm base python を実行する
     then: >-
@@ -751,6 +772,7 @@ acceptance:
     given: >-
       PATH に偽の podman があり、image inspect は成功し、ps には何も返さない。rmi は、同じイメージへの 2 回目からは標準エラーに「image not known」と出して終了コード 1 で終わる（1 回目は成功する）。
       別の場面として、image inspect は成功し、ps には何も返さず、rmi がいつも標準エラーに「image is in use」と出して終了コード 1 で終わる偽の podman もある
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       1 つ目の偽の podman で koya image rm web web を実行する。2 つ目の偽の podman で koya image rm a b を実行する
     then: |
@@ -762,6 +784,7 @@ acceptance:
     requirement: REQ-0003-19
     given: >-
       PATH に、渡された引数を記録し、標準出力に「Deleted: x」と出して成功する偽の podman がある
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya image prune を実行する。また、koya image prune -a を実行する
     then: >-
@@ -771,6 +794,7 @@ acceptance:
     requirement: REQ-0003-19
     given: >-
       PATH に偽の podman があり、image prune では終了コード 1 で終わる
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya image prune を実行する
     then: >-
@@ -843,6 +867,7 @@ acceptance:
     given: >-
       PATH に、build の最後の引数のディレクトリの中のファイルの相対パスと中身を記録して成功する偽の podman がある（image inspect は終了コード 1 で終わる）。
       環境変数 XDG_CONFIG_HOME は <cfg> で、<cfg>/koya/profiles-linux/p/ に、Dockerfile（中身は「FROM scratch」と改行）、x（中身は「1」と改行）、.x（「2」と改行）、-a（「3」と改行）、.-a（「4」と改行）がある
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build p を実行する
     then: >-
@@ -852,6 +877,7 @@ acceptance:
     given: >-
       テストはルートでないユーザーで動く。PATH に、渡された引数を記録して成功する偽の podman がある。環境変数 XDG_CONFIG_HOME は <cfg> で、
       <cfg>/koya/profiles-linux/p/ に Dockerfile と、読めない（権限 0000 の）フォルダー sub がある。また、<cfg>/koya/profiles-linux/q/Dockerfile は、<cfg> の外のファイル（中身は「FROM scratch」と改行）を指すシンボリックリンクである
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya build p を実行する。また、偽の podman が build の最後の引数のディレクトリの中のファイルを記録するようにして、koya build q を実行する
     then: >-
@@ -888,6 +914,7 @@ acceptance:
     given: >-
       Linux の koya である。環境変数 XDG_CONFIG_HOME は <cfg> で、<cfg>/koya/profiles-linux/c1/Dockerfile の中身は「FROM koya/c2」と改行、<cfg>/koya/profiles-linux/c2/Dockerfile の中身は「FROM koya/c1」と改行である。
       PATH に偽の podman があり、image inspect --format {{index .Config.Labels "koya.hash"}} localhost/koya/c2:latest には「x」と改行を返し、ほかのイメージの image inspect は終了コード 1 で終わる
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya profiles を実行する
     then: >-
@@ -907,6 +934,7 @@ acceptance:
     requirement: REQ-0003-15
     given: >-
       PATH に偽の podman があり、images では標準エラーに「boom」と出して終了コード 1 で終わる
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya image ls を実行する
     then: >-
@@ -915,6 +943,7 @@ acceptance:
     requirement: REQ-0003-16
     given: >-
       PATH に偽の podman があり、images では標準エラーに「boom」と出して終了コード 1 で終わる
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya image rm -a を実行する
     then: >-
@@ -924,6 +953,7 @@ acceptance:
     given: >-
       PATH に偽の podman があり、image inspect localhost/koya/web:latest は成功する。1 つ目の場面では ps が標準エラーに「boom」と出して終了コード 1 で終わる。
       2 つ目の場面では ps は c1 を返し、container inspect が標準エラーに「boom」と出して終了コード 1 で終わる
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       それぞれの場面で koya image rm -f web を実行する
     then: >-
@@ -958,6 +988,7 @@ acceptance:
       PATH に偽の podman があり、image inspect localhost/koya/web:latest は成功する。ps -a -q --filter label=koya.managed=true --filter label=koya.profile=web は c1 を返し、
       container inspect --format … c1 は「/koya-web-w-0123abcd<タブ>web<タブ>/w<タブ>exited<タブ><タブ>」と改行を返す。
       rm -f koya-web-w-0123abcd は、1 回目は成功し、2 回目からは標準エラーに「no such container」と出して終了コード 1 で終わる。volume ls は何も返さない
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya image rm web web を実行する。また、koya image rm -f web web を実行する
     then: >-
