@@ -4,8 +4,8 @@ story: STORY-0001-ISOLATED-ENV
 delegation: "2026-12-21T15:52:26Z"
 round: 1
 result: approved
-at: "2026-12-21T22:24:40Z"
-tool_version: 0.9.3
+at: "2026-12-22T00:22:09Z"
+tool_version: 0.9.4
 files:
     - path: spec/flows/FLOW-0001.yaml
       blob: 6d8357de1154b636478288161604dd099011c55f
@@ -18,7 +18,7 @@ files:
     - path: spec/flows/FLOW-0006.yaml
       blob: efc78ce12510bf40f80c9e0a67f7ded43277a725
     - path: spec/flows/FLOW-0007.yaml
-      blob: 2ac29b4e9c9d14178c38272e10f95c1ce94b96d7
+      blob: 86e4486ba018b57516768e57e2f17ad188f77594
     - path: spec/flows/FLOW-0008.yaml
       blob: e97a58614a17a688c04e83cabafa8b17ff008069
     - path: spec/flows/FLOW-0009.yaml
@@ -28,53 +28,57 @@ files:
     - path: spec/flows/FLOW-0011.yaml
       blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
     - path: spec/strategic/context-map.yaml
-      blob: 92a8eedfb37f6d2c413d26dfd7e971f5e9633496
+      blob: 9db7d388a50558bfc7d344bae63fb70139ef163c
     - path: spec/strategic/glossary.yaml
-      blob: 278a9220e851058dcca1acac45c1e700b26e2e4a
+      blob: 72fa4f1c5ad80c491f377d42d0a7515ee592c93e
 votes:
     - panelist: advocate-1
       stance: advocate
       vote: approve
-      reason: ストーリーの「なぜなら」にある「ホストのファイルや設定を壊されない」の約束を、人の 3 つ目の答え（設定ファイルで既定から変えたもの（home.enable・置き場所の変更・gpu = on）は、オプションと同じく約束の外）のとおりに、context-map の background（17 行目）と environment の INV-0003 の rationale へ食い違いなく入れています。 ほかの差分は、用語集の部品の足し漏れと、通しの約束の書き方を、旧版のコードと各 model（profile の INV-0112、update の INV-0409、environment の INV-0019）に合わせて正確にしたものです。振る舞いは変わらないので、「want」（プロファイルからコマンド一つで起動して入る）は崩れていません。 sdh check のエラーは 0 件です。残る警告は、この差分による審査の失効と詳細の古さだけで、戦略設計を前へ進めるのを止めるものではありません。
+      reason: ストーリーの so_that「ホストのファイルや設定を壊されない」と questions の 4・5 つ目の答えに照らすと、ゆるめるものだけの閉じた例外の一覧と、Windows コンテナも約束の内（カーネルの共有は既知の共有）という決定が、context-map の background に食い違いなく入り、--net none の扱いは AI の補足だと書き分けてあります。共有フォルダーのボリュームを先に別の依頼で作り、作成の要求に名前だけを入れる書き直しは internal/environment/application/run.go の 363〜391 行目と合い、want（コマンド一つで起動して入る）の振る舞いは変わりません。sdh check のエラーは 0 件で、次の工程へ進めてよいと判断します。
       concerns:
-          - 境目の一覧を、environment の INV-0003（戦術設計の側）に置いています。戦略設計の background からは参照しているだけなので、今後 INV-0003 を直すときは、background の言い回しと一緒に確かめる必要があります。
-          - E2E-0016 の「置き場所が決まらない」条件は、例として「HOME が空、など」と書いています。update の INV-0409 と同じ規則だとしていますが、言い回しがそろっていません（INV-0409 の書き方は「$XDG_CACHE_HOME が相対パスなら決まらない」）。仕様としての食い違いではありませんが、機能仕様で受入基準にするときは、Go の os.UserCacheDir がエラーを返す条件として 1 か所にまとめるとよいです。
-          - check の警告にある model・feature・verify の審査の失効と DETAIL-STALE（spec/detail/field.md）は、後の工程で確かめ直す必要があります。この合議の範囲の外として書き留めます。
+          - environment の INV-0003 の理由（spec/contexts/environment/model.yaml の 84 行目）は、まだ「--net」とだけ書いていて、background の「--net（none を除く）」とずれています。この合議の後に直すと知らされているので止めませんが、戦術設計の確かめの前に必ずそろえてください。
+          - 判断票 S6:term-対象 の問いは 17 語なのに、前の対処の理由は「16 語は」のままです。3 回目の合議でも指摘されています。今回の記録で 17 語に合わせてください。
+          - 例外の閉じた一覧には、環境変数で置き場所が変わる場合（XDG_DATA_HOME・XDG_CACHE_HOME など）の扱いが書かれていません。用語集の「設定ファイル」では既定の決め方の一部なので、約束の内と読めます。止める理由ではありませんが、戦術設計で一言添えると迷いません。
+          - FLOW-0007 の段に無い 2 つの経路（koya build と、koya run で TargetSettings を戻す経路）は受入基準のテストに任せています。機能仕様と検証で、そのテストがあることを確かめてください（この合議では見ていません）。
+          - SIGNOFF-STALE（feature・model・verify）は後の工程の確かめ直しが要ります。未観測 19 件・仮定 1 件の中身は、渡された材料に無く、見ていません。
     - panelist: advocate-2
       stance: advocate
       vote: approve
-      reason: 'ストーリーの so_that「ホストのファイルや設定を壊されない」と、questions の 3 つ目の答え（stage: model）に照らしました。 設定ファイルで既定から変えたもの（home.enable・置き場所の変更・gpu = on）を約束の外とする答えは、context-map の background（人が決めた、日付と出どころ付き）と environment の INV-0003 の rationale（約束の内と外の一覧）に、食い違いなく入っています。 残りの差分（E2E-0004/0011/0013/0016/0017、用語集、REL のコメント）は書き方を正確にしただけで、want「プロファイルからコマンド一つで起動」の振る舞いは旧版のまま（ADR-0001）なので、次の工程は迷わず進めます。'
+      reason: ストーリーの so_that「ホストのファイルや設定を壊されない」について、questions の 4・5 つ目の答え（例外はゆるめるものだけの閉じた一覧、Windows コンテナも約束の内でカーネルの共有は既知の共有）が、context-map の background に食い違いなく入り、AI の補足（--net none）も人の決定と書き分けてあります。共有フォルダーのボリュームを先に別の依頼で作ること、エンジンの性質の判定にユーザーを単独で渡すことは、internal/environment/application/run.go の create（CreateUncVolume の後に CreateContainer、e.Traits(engineUser(...))）と一致し、want「コマンド一つで起動して入る」の振る舞いは旧版のままです。sdh check のエラーは 0 件で、次の工程が迷う欠けは見当たりません。
       concerns:
-          - context-map の background で、2 つ目の答えへの AI の補足に続けて、人の決定「設定ファイルで既定から変えたものは約束の外」が並んでいます。 人の決定のほうは「人が決めた（2026-12-21）」と書き分けてあるので、出どころは区別できます。合議を止める理由にはしません。
-          - E2E-0013 が「値の中の ; はエスケープしない（読み戻し方は environment の INV-0019）」と書いています。 一方、INV-0019 の本文で ; を含む値の扱いが読み取れるかは、今回の範囲では確かめていません。 旧版と同じという約束なので戦略設計の段では問題ありません。戦術設計の再審査（model）で、INV-0019 の本文とずれていないかを見てください。
-          - model・feature・verify の審査の失効の警告と DETAIL-STALE が残っています。 これは今回の差分が先の工程へ伝わったもので、strategy を通した後に、それぞれの工程で確かめ直す必要があります。
+          - environment の INV-0003 の理由（spec/contexts/environment/model.yaml 84 行目）は「--net」とだけ書いていて、background の「--net（none を除く）」とまだずれています。フックの順序による既知の残りなので止めませんが、この合議の直後に必ず直し、model の確かめ直しで一致を見てください。
+          - background 12 行目は「人が決めた」の文の続きに「（none を除く）」を含みます。17 行目で AI の補足と明記してあるので出どころは分かりますが、次に人に問いを出すときに一緒に確かめるとよいです。
+          - 閉じた一覧にしたので、名前の挙がっていない --home-scope・--pkg-cache（設定ファイルの home.scope・pkg-cache）は「ほかのオプションと設定」として約束の内になります。コードではつなぐ場所の単位と、既定で使うキャッシュの有無を変えるだけなので妥当ですが、INV-0003 を直すときに例として足すと読み違えが減ります。
+          - 判断票 S6:term-対象 の問いは 17 語、前の対処の理由は「16 語は…」のままです。3 回目の合議でも出た指摘で、記録し直すときに 17 語に合わせてください。
+          - feature・model・verify の SIGNOFF-STALE が残っています。strategy を通した後に、それぞれの工程で確かめ直す必要があります。未観測 19 件・仮定 1 件の中身は、この材料では見ていません。
     - panelist: neutral-1
       stance: neutral
       vote: approve
-      reason: ストーリーの so_that（「ホストのファイルや設定を壊されない」）と、questions の 3 つ目の答え（設定ファイルで既定から変えた home.enable・置き場所の変更・gpu = on は、オプションと同じく約束の外。振る舞いは旧版のまま）に照らして確かめました。答えは context-map の background に「人が決めた」として書かれ、境目の一覧も environment の INV-0003 に置かれていて、答えと一致しています。ほかの差分（用語集・E2E-0004/0011/0013/0016/0017・koya image rm のコメント）は、旧版のコードに合わせて書き方を正確にしたもので、want（プロファイルからコマンド一つで起動）の振る舞いは変えていません。sdh check のエラーは 0 件なので、次へ進めてよいと判断します。
+      reason: ストーリーの so_that（AI のエージェントに任せてもホストのファイルや設定を壊されない）の範囲が、人の 4・5 つ目の答え（例外はゆるめるものだけの閉じた一覧、Windows コンテナも約束の内）のとおりに context-map の background に入り、AI の補足（--net none など）も人の決定と書き分けてある。共有フォルダーのボリュームを先に別の依頼で作るという直しは internal/environment/application/run.go の create（CreateUncVolume の後に CreateContainer）と一致し、want（コマンド一つで起動して入る）の振る舞いは変えていない。sdh check のエラーは 0 件で、次の工程は迷わず進められる。
       concerns:
-          - 判断票の S6:term-対象 は「17 語」と書いていますが、前の対処の理由は「16 語は…」のままです（2 回目に skeptic-1 も指摘し、まだ直っていません）。止める理由にはしませんが、理由の数を 17 に合わせるか、残りの 1 語も同じ考え方で書き分けていることを確かめて、記録を合わせてください。
-          - 1 回目と 2 回目では、home.enable を約束の外にすることは AI の補足でした。今回それが人の答えで裏付けられ、範囲も置き場所の変更と gpu = on まで広がりました。INV-0003 の rationale は「約束の内」と「約束の外」を並べて書いていますが、実装と検証では、設定ファイルで既定から変えたときの振る舞いが旧版と同じことを、受入基準のテストで観測しておく必要があります（警告を出さないことを含みます）。
-          - E2E-0013 は「値の中の ; はエスケープしない」と書き、読み戻し方は environment の INV-0019 に任せています。-e や -v の値に ; が入ると目印を区切り違える余地があります。旧版と同じなので受け入れますが、INV-0019 の読み戻し方が、この場合の作り直しの警告まで旧版と一致することを、戦術設計の確かめ直しで見てください。
-          - E2E-0016 の「置き場所が決まらない」条件は、update の INV-0409 と同じ規則だと書いています。2 つの約束が同じ Go の os.UserCacheDir に頼っていることは、後の工程で片方だけ直したときに食い違う元になるので、覚えておいてください（止める理由ではありません）。
-          - SIGNOFF-STALE が feature・model・verify にも出ています。DETAIL-STALE も出ています（spec/detail/field.md は、ストーリーに答えを足した後に書き直されていません）。これらの工程の確かめ直しと書き直しが要ります。戦略設計を止める理由ではありません。
-          - 未観測 19 件・仮定 1 件の中身は、この材料では見ていません。
+          - environment の INV-0003 の理由（spec/contexts/environment/model.yaml 84 行目）は「--net」とだけ書き、background の「--net（none を除く）」とずれている。フックの都合で後から直すと知らされているので止めないが、戦術設計を通す前に必ず直すこと。
+          - --net none を例外に数えないのは、人の答えの一覧（--net）を AI が狭めた補足である。隔離を強めるものなので答えの趣旨に合い、明記もされているが、次に人に問いを出す機会に確かめるとよい。
+          - 閉じた一覧は、置き場所の変更を設定ファイルによるものだけとしている。用語集では、環境変数（XDG_DATA_HOME・XDG_CACHE_HOME・LOCALAPPDATA）でも既定の置き場所が変わる。文面どおりなら約束の内（koya が既定でつなぐもの）と読めるので止めないが、INV-0003 を直すときに一言書くと迷わない。
+          - FLOW-0007 の理由は、流れの段に無い 2 つの経路を受入基準のテストに任せている。機能仕様と検証の確かめ直しで、koya build の --isolation と、koya run のビルドと作成の --isolation が同じ値であることを見るテストが実際にあるかを確かめること（この合議では FEAT-0003・FEAT-0011 に --isolation の記述があることまでを見て、テストは見ていない）。
+          - 判断票 S6 の問いは 17 語だが、前の対処の理由は「16 語は」のまま（3 回目の合議でも指摘済み）。用語集で数えると 17 語なので、記録の数を合わせること。
+          - model・feature・verify の SIGNOFF-STALE は、この後の各工程で確かめ直しが要る。未観測 19 件・仮定 1 件の中身は、この材料では見ていない。
     - panelist: skeptic-1
       stance: skeptic
       vote: approve
-      reason: ストーリーの so_that「ホストのファイルや設定を壊されない」の範囲について、人の 3 つ目の答え（設定ファイルで既定から変えた home.enable・置き場所の変更・gpu = on も約束の外）が、context-map の background と、境目の一覧の environment INV-0003 の rationale に食い違いなく入っている。ほかの差分（E2E-0004/0011/0013/0016/0017・用語集・REL のコメント）は、振る舞いを変えずに旧版のコードと各 model（profile INV-0112、environment INV-0019、update INV-0409）に書き方を合わせたもので、want「プロファイルからコマンド一つで起動」を変えていない。sdh check のエラーは 0 件。
+      reason: ストーリーの so_that「ホストのファイルや設定を壊されない」の範囲が、人の 4・5 つ目の答え（例外はゆるめるものだけの閉じた一覧、Windows コンテナも約束の内）のとおりに context-map の background へ入っており、一覧は koya run のオプション（cmd/koya/main.go）と設定ファイルのキーに照らしても、ゆるめるものの抜けが見つからない。共有フォルダーのボリュームを先に別の依頼で作るという直しも internal/environment/application/run.go の create と一致し、want「コマンド一つで起動して入る」の振る舞いは変わらず、sdh check のエラーも 0 件なので、止める問題は無い。
       concerns:
-          - 判断票 S6:term-対象 の問いは「17 語」なのに、前の対処の理由は「16 語は…」のまま。2 回目の合議（spec/panels/strategy.yaml 68 行目）で既に指摘されたが、直っていない。止めるほどではないが、理由を 17 語に合わせるか、残る 1 語も同じ考え方でよいことを書き足してほしい。
-          - background の 10〜11 行目は、約束を「koya run にオプションを付けないとき」とだけ書いている。設定ファイルの変更も外とするのは 17 行目の追記で分かるが、10〜11 行目にも「設定ファイルも既定のまま」と書くと、読み違えが減る（INV-0003 の rationale はそう書いている）。書き方の話なので、反対の理由にはしない。
-          - E2E-0016 は「update の INV-0409 と同じ規則」と書く。INV-0409 は「Windows・macOS 以外は $XDG_CACHE_HOME、空なら ~/.cache」と書き、E2E-0016 は「macOS・Linux で HOME が空」と例を挙げている。両方とも os.UserCacheDir がエラーを返すときという点で一致していて、矛盾はない。戦術設計で書き方がずれないように見ておくとよい。
-          - 'sdh check の SIGNOFF-STALE（model・feature・verify）と DETAIL-STALE（field.md）は、strategy の後の工程の確かめ直しが要るという警告で、strategy を進めるのを止めるものではない。ただし、3 つ目の答えは stage: model の問いなので、model の確かめ直しで INV-0003 とのつながりを必ず見ること。'
+          - environment の INV-0003 の rationale（84 行目）は「--net」とだけ書き、background の「--net（none を除く）」とまだ食い違う。フックの都合でこの合議の後に直すと知らされているので止めないが、model の確かめ直しの前に必ずそろえること。
+          - background は既知の共有に「Windows コンテナの既定のプロセス分離」と書くが、コード（internal/profile/domain/values.go の BaseFor）では、ビルド番号によって既定が hyperv になる場合と、環境変数 KOYA_WIN_ISOLATION=process で利用者がプロセス分離を選ぶ場合がある。例外は閉じた一覧なので後者も約束の内と読めるが、INV-0003 を直すときに「プロセス分離のとき（環境変数で選んだときも含む）」と書くと迷わない。
+          - 「--net none は例外に数えない」と「利用者が作ったプロファイルが既定で使う永続ホームも約束の内」は AI の補足で、人の直接の答えではない。前者は答えの趣旨に沿い、どちらも出どころが明記されているので止めない。次に人へ問いを出すときに一緒に確かめるとよい。
+          - 判断票 S6:term-対象 の問いは 17 語だが、前の対処の理由は「16 語」のまま（前の合議でも指摘済み）。用語集で数えても 17 語なので、記録し直すときに数を合わせること。
+          - FLOW-0007 の E2E-0021 のうち、流れの段に無い 2 つの経路（koya build のビルドと、koya run で TargetSettings を戻す経路）は、受入基準のテストだけが頼り。そのテストが実際にあるかは今回見ていないので、機能仕様と検証の確かめ直しで確認すること。
+          - feature・model・verify の SIGNOFF-STALE は後の工程で確かめ直す必要がある。未観測 19 件・仮定 1 件の中身は、この材料では見ていない。
     - panelist: skeptic-2
       stance: skeptic
       vote: approve
-      reason: ストーリーの so_that（ホストのファイルや設定を壊されない）の約束の範囲が、questions の 3 つ目の答え（設定ファイルの home.enable・置き場所の変更・gpu = on は約束の外、振る舞いは旧版のまま）どおりに、context-map の background と environment の INV-0003 の理由へ同じ言葉で入っています。FLOW-0001・0003・0004 の書き直しは、internal/ のコードで裏を取ると振る舞いを変えない正確化で、want（プロファイルからコマンド一つで起動して入る）の経路も崩れていません。sdh check のエラーは 0 件です。
+      reason: ストーリーの「AI のエージェントに任せてもホストのファイルや設定を壊されない」の境目が、人の 4・5 つ目の答えどおり、ゆるめるものだけの閉じた一覧と Windows コンテナを含む形で context-map の background に書かれ、koya run の全オプション（cmd/koya/main.go）と設定ファイルの全キー（config.go）に照らしても一覧の漏れは見つからなかった。共有フォルダーのボリュームを先に別の依頼で作ること、エンジンの性質の判定がユーザーを単独で受け取ること、分離方式の 2 つの経路も、run.go・engine.go・container.go と一致しており、止める問題は無い。
       concerns:
-          - 約束の内に入れた「利用者が作ったプロファイルが既定で使う永続ホーム」は、2 回目のときから AI の補足のままです。利用者が自分で作るものなので、3 つ目の答えの「利用者が選ぶ例外」の側だと読むこともできます。止める理由にはしませんが、次に人に問いを出すときに、一緒に確かめるとよいです。
-          - feature・model・verify の SIGNOFF-STALE と DETAIL-STALE（spec/detail/field.md）が残っています。FEAT-0003・0004・0008・0009 の rationale は「置き場所は設定ファイルで決める」と書いていて、3 つ目の答え（置き場所を変えたら約束の外）にはまだ触れていません。strategy を通した後、この 3 工程と詳細を確かめ直すときに、INV-0003 の境目と揃えてください。
-          - 用語集の「作成の要求」は「作成時の設定（CreationOptions）は、目印 koya.opts として入る」と書いています。コードの ContainerSpec は、Net・Env・Ports・Home・PkgCache を実際の作成の引数にも使っています。目印にしか入らない、と読まれないように、戦術設計で書き分けを確かめてください（好みに近い範囲です）。
-          - 差分の裏取りの結果です（どれも internal/ と一致）。E2E-0004 は ParseUNC（\\?\・\\.\、サーバーと共有がそろわないものは false）と SplitUncVolume、E2E-0011 は profile/domain/values.go の v != ""、E2E-0013 は v= に置き換える前の値が入ること（unc_test.go・run_test.go）、E2E-0016 は os.UserCacheDir、E2E-0017 は run.go の ExtraUncVolumeName(spec.Name, i+1)（すべての -v の中の番号）。
-          - 未観測 19 件・仮定 1 件の中身は、この材料では見ていません。
+          - environment の INV-0003 の理由は、まだ --net を無条件で例外に数えていて、context-map の「--net（none を除く）」と食い違う。フックの順番のためで、後で直すと知らされているので止めないが、戦術設計の確かめの前に必ず直すこと。
+          - 既存のコンテナには作成時の設定がそのまま残る（run.go は入るときに作り直さない）。-v・--dood などで作ったコンテナに、後でオプションなしで入っても、ゆるめた隔離は続く。background の「選ばない限り」は「作成時に選ばない限り」と読めるので止めないが、INV-0003 を直すときに、作成時の選択で決まると 1 文足すと誤解が減る。
+          - FLOW-0007 の E2E-0021 は、koya build のビルドの経路と、koya run の TargetSettings の経路を、流れの段でなく受入基準のテストに任せている。機能仕様と検証の工程で、この 2 つのテストが実際にあるかを確かめること（この合議では、テストの有無は確かめていない）。
