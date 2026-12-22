@@ -544,6 +544,10 @@ requirements:
     touches:
       context: engine
       elements: [POL-0316]
+# 受入基準の共通の前提：koya のコマンドを動かす受入基準では、given・when に別の値を書いていない限り、本物のエンジン・設定・データに触れないように、次のとおりとする。
+# 環境変数 KOYA_RUNTIME は空、XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ
+# （Windows では APPDATA・LOCALAPPDATA・USERPROFILE も、macOS では HOME も一時ディレクトリ）。「AC-… と同じ偽の podman」と書いて引き継ぐものにも当てはまる。
+# given に「設定ファイルを置く」とあるときは、その一時ディレクトリの XDG_CONFIG_HOME の下に置く。
 acceptance:
   # 共通の前提（AC-0004-01 で定め、ほかの受入基準は「共通の前提」として参照する）
   - id: AC-0004-01

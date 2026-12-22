@@ -179,6 +179,10 @@ requirements:
       context: environment
       elements: [INV-0010, INV-0009, INV-0012]
       flows: [FLOW-0004]
+# 受入基準の共通の前提：koya のコマンドを動かす受入基準では、given・when に別の値を書いていない限り、本物のエンジン・設定・データに触れないように、次のとおりとする。
+# 環境変数 KOYA_RUNTIME は空、XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ
+# （Windows では APPDATA・LOCALAPPDATA・USERPROFILE も、macOS では HOME も一時ディレクトリ）。「AC-… と同じ偽の podman」と書いて引き継ぐものにも当てはまる。
+# given に「設定ファイルを置く」とあるときは、その一時ディレクトリの XDG_CONFIG_HOME の下に置く。
 acceptance:
   - id: AC-0010-01
     requirement: REQ-0010-01
@@ -322,6 +326,7 @@ acceptance:
     given: >-
       Linux の koya で、作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman があり、作業ディレクトリのプロファイル base のコンテナ koya-base-proj-12345678 が exited で、
       volume ls -q --filter name=koya-base-proj-12345678-unc に「koya-base-proj-12345678-unc-1」「koya-base-proj-12345678-uncx」「koya-base-proj-12345678-unc」を改行でつないで返す
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya rm base を実行する。また、volume rm -f koya-base-proj-12345678-unc-1 が標準エラーに「in use」と出して終了コード 1 で終わるようにして実行する。
       また、rm -f が失敗するようにして実行する。また、volume ls が終了コード 1 で終わるようにして実行する
@@ -343,6 +348,7 @@ acceptance:
     requirement: REQ-0010-12
     given: >-
       Linux の koya で、作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、ほかのコマンドは成功する
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --rm --no-gpu base -- true を実行する。また、ユーザーの登録の exec -u 0 … koya-setup … が終了コード 1 で終わるようにして koya run --no-gpu base -- true を実行する
     then: >-
@@ -379,6 +385,7 @@ acceptance:
     requirement: REQ-0010-02
     given: >-
       Linux の koya で、作業ディレクトリはホームでも最上位でもない。PATH に、渡された引数を記録する偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、コンテナは無く、ほかのコマンドは成功する
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --no-gpu -v //fs01/share:/x base -- true を実行する
     then: >-
