@@ -1,0 +1,63 @@
+format: sdh/signoff@1
+kind: approval
+bundle: verify
+by: ai-panel
+at: "2026-12-22T02:01:11Z"
+tool_version: 0.9.5
+files:
+    - path: spec/contexts/engine/model.yaml
+      blob: f9ba959c1d0e90be0adcd88fdbff92d8c1c42e4b
+    - path: spec/contexts/environment/model.yaml
+      blob: 2c6991c46975c83955d5047cfe4d983c7fe04759
+    - path: spec/contexts/profile/model.yaml
+      blob: 642e40cc07d562e7d92c5abfaa36b069ac942bb1
+    - path: spec/contexts/update/model.yaml
+      blob: 563ec5015c97036ed10b5288183b65f21cd7e422
+    - path: spec/features/FEAT-0001.yaml
+      blob: a897d7d78a79f556f540c24c69e7cb32b838d8f7
+    - path: spec/features/FEAT-0002.yaml
+      blob: 928c587fb81d838eb0cea63f62fa1c61e6547f1e
+    - path: spec/features/FEAT-0003.yaml
+      blob: 707a40bdbd97955e4966c0f54a013862112015a0
+    - path: spec/features/FEAT-0004.yaml
+      blob: 25289f2b74708954c02fcbf113e6223bb0736fb0
+    - path: spec/features/FEAT-0005.yaml
+      blob: dc1fe792accbb211df7a2a99087aa1296b4a7b25
+    - path: spec/features/FEAT-0006.yaml
+      blob: a2da20b335b52debab33e1cebe33ec4e49bb095b
+    - path: spec/features/FEAT-0007.yaml
+      blob: 3051358603f2e3ad9dfd26f9513d369f1f6d585d
+    - path: spec/features/FEAT-0008.yaml
+      blob: 56b077b614c47beb427063c3122bc46bb61f575b
+    - path: spec/features/FEAT-0009.yaml
+      blob: e16c6764b11a106bb42b7c1291a6df82c97b5a13
+    - path: spec/features/FEAT-0010.yaml
+      blob: 3ed612f0a376b0a6750c0efd653cdb17a667154d
+    - path: spec/features/FEAT-0011.yaml
+      blob: ece40c087d6a6bea748bd277235b9519806b1569
+    - path: spec/features/FEAT-0012.yaml
+      blob: 53da03d7a88443a82cf9095ce3440bd84b70ad6b
+    - path: spec/features/FEAT-0013.yaml
+      blob: 2703df5515b3ddff110eb14377d18da038042f40
+    - path: spec/flows/FLOW-0001.yaml
+      blob: 5b574fb3c433ca442102577f3a1ae66ed40b1e73
+    - path: spec/flows/FLOW-0002.yaml
+      blob: 507c8d9ad4c807ce3fcbb5b32425b749da90aaf5
+    - path: spec/flows/FLOW-0003.yaml
+      blob: 1e579c99a0d358ff7effdcb644bb144a36bb4780
+    - path: spec/flows/FLOW-0004.yaml
+      blob: 03bc84788bf81bffe9d9828b1927517fc1cfe230
+    - path: spec/flows/FLOW-0006.yaml
+      blob: a04bcad0bfa8cb059b8dc15f54ecad003e9c09b9
+    - path: spec/flows/FLOW-0007.yaml
+      blob: d4f4aa25cbd1e14a4b2fe78c8fa82a2f36a80812
+    - path: spec/flows/FLOW-0008.yaml
+      blob: 21a87ec4833c367c6bc876f331492960cfc48296
+    - path: spec/flows/FLOW-0009.yaml
+      blob: f35915a63cdacf190684884d838d97aedd00fb72
+    - path: spec/flows/FLOW-0010.yaml
+      blob: 5017c9ab6306a2e718c2aeeb098339b5b0cc8e6b
+    - path: spec/flows/FLOW-0011.yaml
+      blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
+round: 1
+epoch: 1
