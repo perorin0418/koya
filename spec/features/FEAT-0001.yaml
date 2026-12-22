@@ -2,10 +2,12 @@ format: sdh/feature@1
 id: FEAT-0001
 title: 入口（コマンドの振り分け・版・ヘルプ・詳細ログ・対象の選び方）
 purpose: 利用者が、覚えるコマンドを koya 一つにし、使い方や版をその場で確かめられるようにする（人が決めた：2026-12-18）
+stories: [STORY-0001-ISOLATED-ENV]
 requirements:
   - id: REQ-0001-01
     ears: >-
       koya を引数なしで実行したとき（--verbose だけを付けたときを含む）、システムは全体の使い方（AC-0001-01 の文）を標準出力に出し、終了コード 0 で終わらなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -16,6 +18,7 @@ requirements:
       コマンドラインの最初の -- より左に、ちょうど --verbose という引数があるとき、システムは、その引数をすべて取り除いた引数の第 1 引数でサブコマンドを選び、詳細ログを有効にしなければならない。
       -- とそれより後ろの引数は、--verbose を含めて、そのまま残さなければならない。
       環境変数 KOYA_VERBOSE が空でない（値は問わない）ときも、詳細ログを有効にしなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。どのコマンドのどこに書いてもよいようにするため、各コマンドのオプションとは別に扱う
     touches:
@@ -26,6 +29,7 @@ requirements:
       第 1 引数が run・attach・ls・list・container・image・stop・rm・profiles・build・self-update・win のどれかのとき、システムはそのサブコマンドを実行しなければならない（list は ls と同じサブコマンド）。
       第 1 引数がこれらと version・--version・help・-h・--help のどれでもないとき、システムは、エラー「"<第 1 引数>" というコマンドはありません（koya help で一覧を表示）」で終わらなければならない。
       <第 1 引数> は Go の strconv.Quote の規則で二重引用符で囲む（" は \" に、\ は \\ にする。日本語など表示できる文字はそのまま残す。表示できない文字は、\a・\b・\f・\n・\r・\t・\v に当たるものはその形、ほかは 0x80 未満なら \xNN、0xFFFF 以下なら \uNNNN、それより大きければ \UNNNNNNNN の形にする。UTF-8 として読めないバイトは \xNN にする）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。起動のたびの新しい版のお知らせ（environment の POL-0011）と、古い実行ファイルの片付け（update の INV-0408）は、FEAT-0012（本体の更新と起動時のお知らせ）で書く
     touches:
@@ -37,6 +41,7 @@ requirements:
       <版> は、ビルドのときに -ldflags "-X main.version=<値>" で埋め込んだ値が空でなければその値、
       空なら Go のビルド情報の本体のモジュールの版（Main.Version）が空でも (devel) でもなければその値（go install …@v0.3.0 なら v0.3.0）、
       どちらでもなければ dev とする
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。本体の更新が比べる版（update の INV-0402）と同じ値を出す
     touches:
@@ -47,6 +52,7 @@ requirements:
       第 1 引数が help・-h・--help のどれかのとき、システムは、第 2 引数が run なら koya run の使い方（AC-0001-06）、config なら設定ファイルの説明（AC-0001-07）、
       win なら Windows コンテナの説明（AC-0001-08）、container なら koya container の使い方（AC-0001-09）、image なら koya image の使い方（AC-0001-10）、
       それ以外（第 2 引数が無いときを含む）なら全体の使い方（AC-0001-01）を標準出力に出し、終了コード 0 で終わらなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -60,6 +66,7 @@ requirements:
       (2) Windows の koya で、常駐のコンテナに入ったコマンド（子のプロセス。engine の POL-0316）が終わったとき：その終了コード（0 を含む）。起動できなかったときは当たらず、REQ-0001-10 の (3) の文で「koya: <エラーの文>」と終了コード 1 になる。
       (3) 各サブコマンドのオプションでヘルプを求めたとき（REQ-0001-07 の -h・-help・--h・--help）：0。
       Linux・macOS の koya で常駐のコンテナに入るときは、koya のプロセスがエンジンのコマンドに置き換わるので、終了コードはエンジンのコマンドのものになる
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -73,6 +80,7 @@ requirements:
       container・image・win は、2 つ目の引数を、- で始まっていてもそのまま 2 段目のサブコマンドの名前として取り、オプションはそれより後ろだけを読む（REQ-0001-13〜15。koya image --win --linux ls は、--win という名前の知らない 2 段目のサブコマンドのエラーになる）。
       -h・-help・--h・--help を読んだとき、システムは、そのサブコマンドの使い方を標準出力に出し、終了コード 0 で終わらなければならない。
       それ以外で読めないとき、システムは、エラー「<flag パッケージのエラーの文>」、空行、そのサブコマンドの使い方を、この順でつないだ文で終わらなければならない（--verbose=true のように、ちょうど --verbose でないものは REQ-0001-02 で取り除かれないので、ここで「flag provided but not defined: -verbose」になる）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。すべてのサブコマンド（environment が受け持つ run・attach・ls・container・stop・rm・image rm、profile が受け持つ profiles・build・image ls・image prune、update が受け持つ self-update、engine が受け持つ win）に共通の読み方で、入口（environment の表示層）が受け持つ
     touches:
@@ -88,6 +96,7 @@ requirements:
       (3) 常駐のコンテナに入るコマンド（Linux・macOS ではプロセスを置き換え、Windows では子のプロセスとして動かすもの）は「実行（ここからはコンテナの中）: <コマンドライン>」だけ。
       <経過> は Go の time.Duration の String の書き方（例：10s、1m0s、1.234s、12ms。小数の末尾の 0 は落とすので、12.010 秒は 12.01s、12.000 秒は 12s）にする。
       詳細ログが無効なときは、何も出さず、10 秒ごとの表示もしない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。どのコマンドで止まっているかを分かるようにするため、終わらないコマンドは 10 秒ごとに知らせる
     touches:
@@ -100,6 +109,7 @@ requirements:
       (2) (1) で直した引数が改行を含むか 200 バイトを超えれば「<N 文字の引数>」にする（N はバイト数）。
       (3) (2) に当たらず、空か、空白・タブ・"・' のどれかを含む引数は、REQ-0001-03 と同じ strconv.Quote の規則で二重引用符で囲む（" は \" に、\ は \\ にする。日本語など表示できる文字はそのまま残す。表示できない文字は、\a・\b・\f・\n・\r・\t・\v に当たるものはその形、ほかは 0x80 未満なら \xNN、0xFFFF 以下なら \uNNNN、それより大きければ \UNNNNNNNN の形にする。UTF-8 として読めないバイトは \xNN にする）。
       (4) どれにも当たらなければ、そのまま
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。共有フォルダーのパスワードを画面に出さないため、CIFS の o= では password を最後に置く（engine の INV-0307）
     touches:
@@ -113,6 +123,7 @@ requirements:
       (3) 常駐のコンテナに入るコマンドと、使い捨てのコンテナに入るコマンドを起動できなかったときは、Go が返すエラーの文をそのまま使う。
       <実行ファイルのファイル名> は、その OS のパスの区切りで分けた最後の部分。
       (2) のコマンドの標準出力は、koya の出力と混ざらないよう、標準エラーへ流さなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -123,6 +134,7 @@ requirements:
       --win と --linux を受け付けるサブコマンド（run・attach・ls・stop・rm・container・image・profiles・build）で、両方を付けたとき、システムはエラー「--win と --linux は同時に指定できません」で終わらなければならない。
       確かめるのは、オプションを読み終えたらすぐ（ほかのエラーに先立って）とする。ただし run と attach は、ほかの検査との順をそれぞれの機能仕様で決める（run は FEAT-0004 の REQ-0004-06。environment の POL-0012・POL-0015。attach は FEAT-0006 の REQ-0006-11）。
       どちらも付けないとき、システムは Linux コンテナを対象にしなければならない（全体の使い方の文は、旧版のまま attach を挙げない）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。profile が受け持つ profiles・build・image ls・image prune も、environment の POL-0012 と同じ規則で選ぶ
     touches:
@@ -135,6 +147,7 @@ requirements:
       見つけたらすぐに、rootless かを 1 回だけ判定する（podman は info --format {{.Host.Security.Rootless}}、docker・nerdctl は info --format {{json .SecurityOptions}}。engine の POL-0314）。このコマンドも詳細ログに出る。
       KOYA_RUNTIME を指定して見つからないとき、システムはエラー「KOYA_RUNTIME=<値> が見つかりません」で終わらなければならない。
       KOYA_RUNTIME が空でどれも見つからないとき、システムはエラー「podman・docker・nerdctl のどれも見つかりません。どれかをインストールしてください」で終わらなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -146,6 +159,7 @@ requirements:
       2 つ目の引数が無いか、help・-h・--help なら、koya container の使い方（AC-0001-09）を標準出力に出して終了コード 0 で終わる。
       ls か list なら koya ls、stop なら koya stop、rm なら koya rm を、3 つ目からの引数で実行する。
       それ以外なら、エラー「koya container <2 つ目の引数> というコマンドはありません」、空行、koya container の使い方を、この順でつないだ文で終わる（<2 つ目の引数> は引用符で囲まない）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -160,6 +174,7 @@ requirements:
       そのうえで、2 つ目の引数が ls か list なら image ls、rm なら image rm、prune なら image prune を実行し（それぞれの中身は FEAT-0003）、
       help・-h・--help なら koya image の使い方を標準出力に出して終了コード 0 で終わる。
       それ以外なら、エラー「koya image <2 つ目の引数> というコマンドはありません」、空行、koya image の使い方を、この順でつないだ文で終わる（<2 つ目の引数> は引用符で囲まない）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。image rm は environment、image ls・image prune は profile が受け持つが、2 つ目の引数の振り分けは入口が行う（POL-0016）
     touches:
@@ -175,6 +190,7 @@ requirements:
       koya の標準エラーをそのファイルに向け、エラーで終わるときは「koya: <エラーの文>」と改行をそのファイルに書く（終了コードは 1。main が出す「koya: <エラーの文>」は、閉じたファイルに向かうので、どこにも出ない）。ファイルに向かうのは、koya が標準エラーに出すメッセージと、標準入出力をつないで実行するエンジンのコマンド（REQ-0001-10 の (2)）の標準出力と標準エラーである。向け先が変わらないのは詳細ログ（REQ-0001-08）の行だけで、起動したときの標準エラーに出す。
       そのうえで、2 つ目の引数が status・setup・uninstall・_install・_start・_uninstall なら、それを実行する（中身は FEAT-0011）。
       それ以外なら、エラー「koya win <2 つ目の引数> というコマンドはありません（koya help win）」で終わる（help・-h・--help もここに当たる。<2 つ目の引数> は引用符で囲まない）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。--log は、koya が Windows コンテナ用のデーモンを管理者権限で扱うために自分自身を実行するとき、呼び出し元の koya に出力を見せるためのもの（engine の INV-0311）
     touches:

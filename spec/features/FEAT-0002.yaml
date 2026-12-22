@@ -2,6 +2,7 @@ format: sdh/feature@1
 id: FEAT-0002
 title: 設定ファイル（~/.config/koya/config の場所・読み方・各キー・既定値・エラー）
 purpose: 毎回同じオプションを打たずに、永続ホーム・GPU・パッケージのキャッシュの既定を利用者ごとに決められるようにする（人が決めた：2026-12-18）
+stories: [STORY-0001-ISOLATED-ENV]
 requirements:
   - id: REQ-0002-01
     ears: >-
@@ -12,6 +13,7 @@ requirements:
       (2) 空で、Windows の koya なら、環境変数 APPDATA が空でなければ <APPDATA>\koya（Go の os.UserConfigDir）。
       (3) それ以外（Linux・macOS の koya、または Windows で APPDATA も空のとき）は、ホームディレクトリ（Go の os.UserHomeDir。Linux・macOS は環境変数 HOME、Windows は環境変数 USERPROFILE）が空でなければ <ホーム>/.config/koya（macOS も ~/Library ではなく ~/.config/koya）。
       (4) ホームディレクトリも空なら、設定ディレクトリは空とし、設定ファイルのパスは config（今のディレクトリの config）とする
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。設定ファイルの値を使うのは koya run だけ（永続ホーム・GPU・パッケージのキャッシュ）なので、ほかのサブコマンドは読まない
     touches:
@@ -26,6 +28,7 @@ requirements:
       例として、Linux・macOS の koya で設定ファイルがディレクトリなら「read <パス>: is a directory」になる。
       1 行が長すぎるとき（行末の \n、\r\n なら 2 バイトを含めて 65536 バイトを超える行、または改行で終わらない最後の行で 65536 バイト以上のもの）は「bufio.Scanner: token too long」になる。
       <パス> は REQ-0002-01 で決めたパス。エラーは REQ-0001-06 のとおり「koya: <エラーの文>」として標準エラーに出て、終了コード 1 になる
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。設定ファイルは書かなくても使えるようにするため、無いことはエラーにしない
     touches:
@@ -41,6 +44,7 @@ requirements:
       (5) キーに応じて REQ-0002-04 のとおり値を受け取る。
       エラーになったら、その行で読むのをやめ、それより下の行は読まない（koya run はそのエラーで終わる）。
       <パス> は REQ-0002-01 で決めたパス
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。外部のライブラリなしで読めるようにするため
     touches:
@@ -62,6 +66,7 @@ requirements:
       (8) それ以外のキー（空のキーを含む）：エラー「<パス>:<行番号>: 不明なキー <キー>」で終わる。<キー> は REQ-0001-03 と同じ Go の strconv.Quote の規則で二重引用符で囲む（空なら ""、先頭に UTF-8 の BOM があれば "\ufeff…" の形になる）。
       同じキーを何度も書いたら、いちばん下の行の値を使う。
       永続ホーム・GPU・パッケージのキャッシュを実際に使うかどうかの決め方（オプションとの組み合わせとプロファイルの既定）は、FEAT-0004（koya run）と FEAT-0008（GPU）で書く
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。home.dir は旧名で、Windows コンテナ用の home.win.dir を足したときに home.linux.dir へ名前を変えた。両方を書くとどちらが効くかが分かりにくいので、エラーにする
     touches:
@@ -72,6 +77,7 @@ requirements:
       home.linux.dir・home.dir・home.win.dir・pkg-cache.linux.dir の値を受け取るとき、システムは、値がちょうど ~ か、~/ で始まり、かつホームディレクトリ（Go の os.UserHomeDir）が空でなければ、
       ホームディレクトリと、値の先頭の ~ を除いた残りを Go の filepath.Join でつないだもの（~ と ~/ はホームディレクトリそのもの。重なった区切り・末尾の区切り・. と .. は整えられる）にしなければならない。
       それ以外（~user/… や、Windows の ~\… や、ホームディレクトリが空のとき）は、値を書いたまま（相対パスも今のディレクトリから見たパスとして）使わなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -84,6 +90,7 @@ requirements:
       (2) Windows コンテナは、永続ホームの置き場所（Windows コンテナ用）が空でなければそれ、空なら、永続ホームの置き場所（Linux コンテナ用）が空でなければ、それを Go の filepath.Clean で整えたもの（末尾の区切りは取れる）に -win を付けたもの、それも空なら空とする。
       永続ホームを使うときに、求めた置き場所が空なら、システムはエラー「永続ホームの置き場所が決められません（設定ファイルに <キー> を書いてください）」で終わらなければならない。<キー> は Linux コンテナなら home.linux.dir、Windows コンテナなら home.win.dir。
       パッケージのキャッシュを使うとき（Linux コンテナでだけ使う。environment の INV-0020）に、パッケージのキャッシュの置き場所が空なら、システムはエラー「パッケージのキャッシュの置き場所が決められません（設定ファイルに pkg-cache.linux.dir を書くか、--no-pkg-cache を付けてください）」で終わらなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows コンテナの永続ホームは中身の形式が違うため、Linux コンテナ用と混ぜない
     touches:
@@ -103,6 +110,7 @@ requirements:
       home.linux.dir・home.dir を空にすると永続ホームの置き場所（Linux コンテナ用）は空に、永続ホームの置き場所（Linux コンテナ用）に -win を付けて求める永続ホームの置き場所（Windows コンテナ用）も（home.win.dir が空なら）空になり、REQ-0002-06 のエラーになる。
       pkg-cache.linux.dir を空にすると、パッケージのキャッシュを使うときに REQ-0002-06 のエラーになる。
       home.win.dir を空にすると、書いていないのと同じになる。home.enable を空にすると、それまでの行の並びを捨てて空の並びになる（どのプロファイルも、設定ファイルでは使うと決めない）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:

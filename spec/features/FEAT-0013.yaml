@@ -2,6 +2,7 @@ format: sdh/feature@1
 id: FEAT-0013
 title: リリースのスクリプト（scripts/build-release.sh）
 purpose: 配布する人が、各 OS・CPU 向けの配布物と checksums.txt を、本体の更新が探す形で取り違えずに作れるようにする（人が決めた：2026-12-18）
+stories: [STORY-0001-ISOLATED-ENV]
 requirements:
   - id: REQ-0013-01
     ears: >-
@@ -14,6 +15,7 @@ requirements:
       Windows かを確かめる [ "$os" = windows ] && bin=koya.exe の [ … ] が偽になるのは、&& の左側なので止まらない。
       版が無いか空なら、システムは、何も作らず消さずに（dist も、その中身も、そのまま残る）、bash の ${1:?…} の書き方で、標準エラーに「<スクリプトのパス>: line 6: 1: 使い方: <スクリプトのパス> <バージョン（例: v0.3.0）>」と改行を出し、終了コード 1 で終わらなければならない。
       <スクリプトのパス> は、実行したときのパス（$0。例：scripts/build-release.sh）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。スクリプトは koya の実行ファイルの一部ではないので、どの規則に従うかは、配布物の規則（update の Release の INV-0401）と版の規則（INV-0402）に寄せる。
       バイト単位で同じにするのは、エラーの文の行番号（line 6）を含めて、旧版と同じ振る舞いにするため
@@ -30,6 +32,7 @@ requirements:
       (4) リポジトリの最上位の README.md を dist/<フォルダーの名前>/ に写し、
       (5) Windows なら dist の中で python3 -m zipfile -c <フォルダーの名前>.zip <フォルダーの名前> を実行して配布物 dist/<フォルダーの名前>.zip を作り、それ以外なら tar -C dist -czf dist/<フォルダーの名前>.tar.gz <フォルダーの名前> を実行して配布物 dist/<フォルダーの名前>.tar.gz を作り（どちらもフォルダー <フォルダーの名前>/ ごと入る）、
       (6) dist/<フォルダーの名前> を消す、を (1)〜(6) の順に行わなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。配布物の名前は、本体の更新が探す名前（update の INV-0401・POL-0403）と一致させる。CGO_ENABLED=0 で、C のライブラリに頼らない実行ファイルにする
     touches:
@@ -41,6 +44,7 @@ requirements:
       続けて ls -l dist を実行して、その出力を標準出力に出し、終了コード 0 で終わらなければならない。
       この機能仕様で配布物と呼ぶのは、REQ-0013-02 の (5) で作るアーカイブだけで、checksums.txt は配布物に含めない（koya_* に当たらないので、checksums.txt 自身の行も無い）。
       配布物の名前は、フォルダーの名前の末尾へ拡張子 .zip か .tar.gz を足したもの
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。本体の更新が、配布物を checksums.txt の SHA-256 で照合するため
     touches:

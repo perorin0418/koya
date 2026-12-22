@@ -2,6 +2,7 @@ format: sdh/feature@1
 id: FEAT-0008
 title: GPU（koya run の --gpu・--no-gpu と設定の gpu）
 purpose: 機械学習など GPU が要る作業を、隔離環境の中でも行えるようにする（人が決めた：2026-12-18）
+stories: [STORY-0001-ISOLATED-ENV]
 requirements:
   - id: REQ-0008-01
     ears: |
@@ -10,6 +11,7 @@ requirements:
       どちらもエンジンには何も出さない。
       確かめる順は、koya run のオプションの組み合わせの検査（environment の POL-0015 の (4)・(5)。全体の順と文言の一覧は FEAT-0004 の REQ-0004-03）とする。
       --gpu=false・--no-gpu=false は、この組み合わせの検査（REQ-0004-03 の「付けた」の読み方）と GPU の方式の決定（REQ-0008-02）では、付けないのと同じに扱う。ただし、作成時の設定のオプションを付けたかの判定では、書いたことになる（FEAT-0004）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。GPU は Linux コンテナだけで使える
     touches:
@@ -20,6 +22,7 @@ requirements:
       koya run で GPU の方式を決めるとき、システムは、--gpu（有効）があれば on、そうでなく --no-gpu（有効）か --win があれば off、どれも無ければ設定ファイルの gpu の値（auto・on・off のどれか。書いていなければ auto。読み方は FEAT-0002）にしなければならない。
       on は「必ず使う」、auto は「GPU があれば使う」、off は「使わない」を表す。
       GPU の方式は koya run だけで決め、ほかのサブコマンドは GPU を扱わない。Windows コンテナ（--win）では GPU の方式が常に off なので、GPU を探さず、渡さない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。--gpu・--no-gpu が設定ファイルより優先する
     touches:
@@ -32,6 +35,7 @@ requirements:
       この値は、既存のコンテナの koya.opts に gpu があるかと比べて、作り直すよう警告するかを決めるのにだけ使う（警告の文と比べ方は FEAT-0004。environment の INV-0019 の (3)）。
       既存のコンテナに GPU を渡し直したり外したりはしない（作成時のまま入る）。
       そのため、GPU の方式が auto なら、この比べ方で警告になることは無い
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。GPU は作るときにだけ効く（environment の INV-0011）。auto では、GPU を付ける前に作ったコンテナで毎回警告が出ないようにするため
     touches:
@@ -49,6 +53,7 @@ requirements:
       GPU を決めるのは、koya run の手順（environment の POL-0003）の (10) のはじめで、コンテナの名前を決めて状態を読み戻し終えたらすぐ、DooD のソケットを探す（FEAT-0009）のに先立って行う。
       そのため、(1) のエラーで終わるときも、プロファイルのイメージの用意と、永続ホーム・パッケージのキャッシュのディレクトリの作成は済んでいる。
       --rm のときは、既存のコンテナがあっても、毎回探す
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。デバイスはコンテナを作るときだけ探す。auto で開けないときは、使えない GPU を渡さず、理由と直し方を 1 行で知らせる
     touches:
@@ -66,6 +71,7 @@ requirements:
       渡すデバイスは /dev/kfd、/dev/dri の順、開けないデバイスは /dev/kfd、/dev/dri/renderD*（名前の昇順）の順とする。
       所有 GID は /dev/kfd と /dev/dri/renderD* のものだけを集める（/dev/dri そのものの GID は集めない）。
       探すのは koya を動かしているマシンの /dev で、エンジンが別のマシン（VM など）で動いていても、そちらは見ない。CDI や NVIDIA のデバイスは扱わない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。AMD の GPU（ROCm）は /dev/kfd と /dev/dri を、そのほか（Intel など）は /dev/dri を使う。デバイスを開くには所有グループ（render・video）に入っている必要がある
     touches:
@@ -76,6 +82,7 @@ requirements:
     ears: |
       Linux 以外（macOS・Windows）で動く koya が GPU のデバイスを探すとき、システムは、/dev を見ずに、常にエラー「--gpu は Linux でだけ使えます」としなければならない。
       つまり、GPU の方式が on なら（設定ファイルの gpu = on で --gpu を付けていないときも、同じ文で）このエラーで終わり、auto なら何も出さずに GPU を渡さない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。GPU のデバイスを渡せるのは Linux のホストの Linux コンテナだけ
     touches:
@@ -86,6 +93,7 @@ requirements:
       koya run で GPU を渡すと決めたとき（REQ-0008-03 で渡すと決めたときを含む）、システムは、今回の作成時の設定の文字列 koya.opts に gpu を入れなければならない（文字列の中での並びは FEAT-0004 の koya.opts の作り方による。pkg-cache=… の右、dood の左）。
       渡さないと決めたときは gpu を入れない。
       コンテナを作るときは、この koya.opts を目印 koya.opts の値にする（使い捨ての隔離環境も同じ）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。既存のコンテナが GPU 付きで作られたかを、次の koya run で読み戻すため
     touches:
@@ -100,6 +108,7 @@ requirements:
       rootful なら、集めた所有 GID を小さい順に並べ、0 でないものを 1 つずつ --group-add <GID>（10 進の数字）。
       (3) 条件なしに --security-opt label=disable。
       SELinux が有効かどうかは判定しない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。rootless の podman ではユーザー名前空間の中でホストの GID を指定できないので、ホストのユーザーの補助グループを引き継ぐ。
       rootless のエンジンを docker の CLI から使うときは、補助グループがそのまま引き継がれる。SELinux が有効なホストでもコンテナからデバイスを開けるよう、ラベルによる隔離を外す
