@@ -431,7 +431,7 @@ func TestAC_0012_39_RecordDecodingCLI(t *testing.T) {
 		t.Logf("実際: %s: 終了コード=%d", x.name, r.code)
 		t.Logf("実際: %s: 標準エラー=%s", x.name, actualQ(r.stderr))
 		logAPI(t)
-		if len(apiRequests()) != x.reqs || got != x.notice || r.code != 1 || !strings.HasSuffix(r.stderr, fooLine+"\n") {
+		if len(apiRequests()) != x.reqs || got != x.notice || r.code != 1 || r.stderr != noticeThen(x.notice) {
 			t.Errorf("%s: %+v 要求 %d 回", x.name, r, len(apiRequests()))
 		}
 		if x.reqs == 1 {
@@ -469,7 +469,7 @@ func TestAC_0012_43_RecordNullCLI(t *testing.T) {
 		t.Logf("実際: %s: 終了コード=%d", x.name, r.code)
 		t.Logf("実際: %s: 標準エラー=%s", x.name, actualQ(r.stderr))
 		logAPI(t)
-		if len(apiRequests()) != x.reqs || got != x.notice || r.code != 1 || !strings.HasSuffix(r.stderr, fooLine+"\n") {
+		if len(apiRequests()) != x.reqs || got != x.notice || r.code != 1 || r.stderr != noticeThen(x.notice) {
 			t.Errorf("%s: %+v 要求 %d 回", x.name, r, len(apiRequests()))
 		}
 		if x.reqs == 1 {
@@ -478,4 +478,12 @@ func TestAC_0012_43_RecordNullCLI(t *testing.T) {
 			}
 		}
 	}
+}
+
+// noticeThen は、お知らせ（無ければ空）のあとに fooLine だけが出る標準エラーの全体。ほかの行（記録を読めないというエラーなど）が混ざれば一致しない。
+func noticeThen(notice string) string {
+	if notice != "" {
+		notice += "\n"
+	}
+	return notice + fooLine + "\n"
 }

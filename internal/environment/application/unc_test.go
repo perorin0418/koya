@@ -427,3 +427,19 @@ func TestAC_0010_13_UncCreateArgsInRun(t *testing.T) {
 		t.Errorf("koya.opts: %q", opts)
 	}
 }
+
+// AC-0010-23-RUN-FAILURE: 共有フォルダーを使うとき、作成の run が失敗したら、コンテナとボリュームを消し、run のエラーで終わる
+// （パスワードの入ったボリュームを残さない。environment の INV-0009 の (2)）。
+func TestAC_0010_23_RunFailureOnShare(t *testing.T) {
+	h := newUncHarness(t, `\\fs01\share\proj`)
+	n := h.name("base")
+	h.onPrefix("volume ls -q --filter name="+n+"-unc", reply{out: n + "-unc\n"})
+	h.onPrefix("run --init", reply{stderr: "boom", code: 1})
+	expectErr(t, h.run(noGPU(opts("base", "true"))), "docker.exe run: boom")
+	j := h.fe.joined()
+	logActual(t, "エンジンの呼び出し", j)
+	eqs(t, j[len(j)-3:], []string{"rm -f " + n, "volume ls -q --filter name=" + n + "-unc", "volume rm -f " + n + "-unc"})
+	if h.fe.has("exec") {
+		t.Errorf("作れなかったのに exec が出た: %q", j)
+	}
+}

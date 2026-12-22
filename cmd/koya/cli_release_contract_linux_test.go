@@ -52,7 +52,7 @@ func TestAC_0013_07_ReleaseMatchesSelfUpdate(t *testing.T) {
 	}
 	for _, tool := range []string{"go", "python3", "sha256sum", "tar"} {
 		if _, err := exec.LookPath(tool); err != nil {
-			t.Skip(tool + " がない")
+			t.Fatalf("%s が無い: %v", tool, err)
 		}
 	}
 	// リポジトリの作業ツリーを一時フォルダーに写し、そこでリリースのスクリプトを動かす（リポジトリの dist/ には触れない）。

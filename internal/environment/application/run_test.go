@@ -973,3 +973,46 @@ func TestAC_0011_42_SameIsolation(t *testing.T) {
 		}
 	}
 }
+
+// AC-0004-44（koya run の処理の全体）: podman の run の失敗では、作り直さず、共有フォルダーを使わないので後始末もしない。
+func TestAC_0004_44_NoCleanupWithoutShare(t *testing.T) {
+	h := newHarness(t)
+	h.onPrefix("run", reply{stderr: "tini missing", code: 1})
+	expectErr(t, h.run(noGPU(opts("base", "true"))), "podman run: tini missing")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	if len(h.fe.find("run")) != 1 || h.fe.has("rm") || h.fe.has("volume") || h.fe.has("exec") {
+		t.Errorf("%q", h.fe.joined())
+	}
+}
+
+// AC-0004-65（koya run --win の処理の全体）: 置き場所が空でもエラーにならず、キャッシュのディレクトリを作らず、koya.opts に pkg-cache= が入らない。
+func TestAC_0004_65_WinRunWithoutPkgCache(t *testing.T) {
+	h, m := windowsHarness(t, `C:\work\proj`)
+	if err := os.MkdirAll(filepath.Join(h.env["APPDATA"], "koya"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(h.env["APPDATA"], "koya", "config"), []byte("pkg-cache.linux.dir =\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fe := winTargetEngine(h)
+	o := opts("base", "true")
+	o.Win = true
+	h.mustRun(o)
+	run := fe.find(append(append([]string(nil), engdomain.WindowsEnginePrefix()...), "run")...)
+	if len(run) != 1 {
+		t.Fatalf("%q", fe.joined())
+	}
+	logActual(t, "run の引数", run[0])
+	logActual(t, "作ったディレクトリ", m.made)
+	if strings.Contains(strings.Join(run[0], " "), "pkg-cache") || strings.Contains(strings.Join(m.made, " "), "pkg-cache") {
+		t.Errorf("キャッシュを使っている: %q %q", run[0], m.made)
+	}
+}
+
+// AC-0004-56 の 4 つ目（koya run の処理の全体）: 今のユーザーを得られないときのエラー。
+func TestAC_0004_56_AccountError(t *testing.T) {
+	h := newHarness(t)
+	h.svc.Account = func() (domain.HostAccount, error) { return domain.HostAccount{}, errors.New("boom") }
+	expectErr(t, h.run(noGPU(opts("base", "true"))), "ユーザー情報を取得できません: boom")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+}
