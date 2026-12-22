@@ -53,7 +53,7 @@ value_objects:
   - name: EngineTraits
     convention: { format: koya-engine-traits }
   # DooD の結果。作るコンテナ 1 つについての結果で、作る前（エンジンの種類・ソケット・GID・nerdctl の置き場所・警告）と作った後（要るコマンドがあるか・案内するパッケージ）の 2 回に分けて差し出す。エンジンの性質（EngineTraits）とは分ける（POL-0317）。
-  # 作る前に差し出したものは、隔離環境がそのまま作成の要求に添えて戻す（REL-0001。FLOW-0008）。警告と種類も入るが、作成の引数には使わない。
+  # 作る前に差し出したものは、隔離環境がそのまま作成の要求に添えて戻す（REL-0001。FLOW-0008）。警告も入るが、作成の引数には使わない（種類は、引数を組み分けるのに使う）。
   - name: DoodResult
     convention: { format: koya-dood-result }
   - name: ContainerState
