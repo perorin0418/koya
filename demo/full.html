@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="sdh demo">
+<meta name="sdh-demo-digest" content="98ef6e3cd4a8ec96">
+<title>ホストを汚さない隔離環境のお披露目</title>
+<style>
+:root{--bg:#f6f5f1;--fg:#1d1d1b;--mute:#6b6a64;--card:#fff;--line:#dedbd2;--accent:#2f6f5e;--accent2:#c2673a;--term:#1c1f24;--termfg:#d8dee9}
+@media (prefers-color-scheme:dark){:root{--bg:#16171a;--fg:#ecebe6;--mute:#a19f97;--card:#202226;--line:#34363b;--accent:#6cc2a6;--accent2:#e39a6f;--term:#0f1114}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif}
+.stage{position:relative;height:calc(100% - 56px);overflow:hidden}
+.slide{position:absolute;inset:0;padding:clamp(16px,4vw,48px);display:flex;flex-direction:column;gap:16px;opacity:0;transform:translateX(40px);transition:opacity .6s ease,transform .6s ease;pointer-events:none}
+.slide.on{opacity:1;transform:none;pointer-events:auto}
+.slide.off{transform:translateX(-40px)}
+.title-slide{justify-content:center;align-items:flex-start;max-width:900px;margin:0 auto}
+.kind{color:var(--accent);font-weight:700;letter-spacing:.08em;margin:0}
+h1{font-size:clamp(28px,5vw,52px);margin:.2em 0;line-height:1.25}
+.story{font-size:clamp(16px,2.2vw,22px);line-height:1.8;border-left:4px solid var(--accent2);padding:.2em 0 .2em 1em;margin:.4em 0}
+.summary{color:var(--mute);font-size:clamp(15px,1.8vw,19px);line-height:1.8}
+.on .story,.on .summary,.on h1{animation:rise .8s ease both}
+.on .story{animation-delay:.3s}.on .summary{animation-delay:.6s}
+header{display:flex;align-items:center;gap:12px}
+.no{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;flex:none}
+h2{margin:0;font-size:clamp(20px,3vw,30px)}
+.body{flex:1;min-height:0;display:flex;gap:24px;align-items:stretch}
+.pair{flex:2;display:grid;grid-template-columns:1fr 1fr;gap:16px;min-height:0}
+.screen{flex:2;margin:0;display:flex;flex-direction:column;min-height:0;position:relative}
+.pair .screen{flex:none;height:100%}
+.tag{position:absolute;top:-10px;left:12px;z-index:2;background:var(--accent2);color:#fff;font-size:13px;font-weight:700;padding:2px 10px;border-radius:12px}
+.pair .screen:last-child .tag{background:var(--accent)}
+.win{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.on .win{animation:pop .7s cubic-bezier(.2,.8,.2,1) both .15s}
+.bar{height:28px;flex:none;display:flex;gap:6px;align-items:center;padding:0 10px;border-bottom:1px solid var(--line)}
+.bar i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.win iframe{flex:1;width:100%;border:0;background:#fff}
+.win img{flex:1;min-height:0;width:100%;object-fit:contain;background:#fff}
+.term{background:var(--term);border-color:#000}
+.term .bar{border-color:#2a2e35}
+.term pre{margin:0;padding:14px 16px;color:var(--termfg);font:14px/1.6 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;overflow:auto;white-space:pre-wrap}
+.ln{display:block;opacity:0}
+.on .ln{animation:type .35s steps(12) both;animation-delay:calc(.4s + var(--i)*.18s)}
+.ln.cmd{color:#a3e6c8}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px}
+.points{flex:1;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;justify-content:center;min-width:200px}
+.points li{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:10px 14px;line-height:1.6;opacity:0}
+.on .points li{animation:rise .6s ease both;animation-delay:calc(.8s + var(--j)*.35s)}
+.cap{margin:0;font-size:clamp(15px,2vw,20px);line-height:1.7;background:rgba(0,0,0,.72);color:#fff;padding:10px 16px;border-radius:8px;align-self:center;max-width:min(1000px,100%)}
+.controls{height:56px;display:flex;align-items:center;gap:8px;padding:0 16px;border-top:1px solid var(--line);background:var(--card)}
+.controls button{font:inherit;font-size:14px;background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+.controls button:hover{border-color:var(--accent)}
+.controls button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.slide .points li,.slide .win{cursor:pointer}
+.slide .points li.hit{border-left-color:var(--accent2);background:var(--bg)}
+.progress{flex:1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .4s ease}
+.pos{color:var(--mute);font-size:13px;min-width:54px;text-align:right}
+.credit{color:var(--mute);font-size:12px;white-space:nowrap}
+@media (max-width:760px){.credit{display:none}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes type{from{opacity:0;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0 0 0 0)}}
+@media (max-width:760px){.body{flex-direction:column}.pair{grid-template-columns:1fr}.points{min-width:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.ln,.points li{opacity:1}}
+</style>
+</head>
+<body>
+<main class="stage" id="stage"><section class="slide title-slide" data-ms="5000" data-audio="audio/full/a123edd7a457c4de.mp3"><p class="kind">全体のデモ</p><h1>ホストを汚さない隔離環境のお披露目</h1><p class="story"><b>開発者</b>として、<b>今いるディレクトリをマウントした隔離環境を、用途ごとのプロファイルからコマンド一つで起動して入りたい</b>。<br>なぜなら、ホストを汚さずに作業でき、AI のエージェントに権限の確認なしで任せても、ホストのファイルや設定を壊されないから。</p><p class="summary">今いるフォルダーだけをつないだ隔離環境に、コマンド一つで入れます。</p></section><section class="slide" data-ms="12320" data-audio="audio/full/6d2a0af02844aa47.mp3"><header><span class="no">1</span><h2>用途を選ぶ</h2></header><div class="body"><figure class="screen"><div class="win term"><div class="bar"><i></i><i></i><i></i></div><pre><span class="ln cmd" style="--i:0">$ koya profiles</span><span class="ln out" style="--i:1">NAME    SOURCE   BASE  IMAGE</span><span class="ln out" style="--i:2">base    builtin  -     ビルド済み</span><span class="ln out" style="--i:3">claude  builtin  node  ビルド済み</span><span class="ln out" style="--i:4">go      builtin  base  ビルド済み</span><span class="ln out" style="--i:5">node    builtin  base  ビルド済み</span><span class="ln out" style="--i:6">python  builtin  base  ビルド済み</span><span class="ln out" style="--i:7">&nbsp;</span><span class="ln out" style="--i:8">ユーザー定義プロファイルの置き場所: /mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/x/cfg/koya/profiles-linux/&lt;名前&gt;/Dockerfile</span></pre></div><figcaption>使えるプロファイルの一覧</figcaption></figure><ul class="points"><li style="--j:0">base・claude・go・node・python の 5 つ</li><li style="--j:1">自分で作ったプロファイルも足せる</li></ul></div><p class="cap">用途ごとのプロファイルが、はじめから 5 つ入っています。AI のエージェントには claude、Python なら python を選びます。</p></section><section class="slide" data-ms="13280" data-audio="audio/full/ec51da3c2cb261f8.mp3"><header><span class="no">2</span><h2>コマンド一つで入る</h2></header><div class="body"><figure class="screen"><div class="win term"><div class="bar"><i></i><i></i><i></i></div><pre><span class="ln cmd" style="--i:0">$ ls</span><span class="ln out" style="--i:1">app.js</span><span class="ln cmd" style="--i:2">$ koya run --net none base -- ls</span><span class="ln out" style="--i:3">koya: GPU（/dev/dri）を渡します</span><span class="ln out" style="--i:4">koya: コンテナ koya-base-myapp-f9c5c53b を作成します</span><span class="ln out" style="--i:5">koya: パッケージのキャッシュ /mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/x/cache/koya/pkg-cache/base を /var/cache/koya にマウントします</span><span class="ln out" style="--i:6">app.js</span><span class="ln cmd" style="--i:7">$ koya run --net none base -- sh -c 'cat /etc/os-release | head -2; whoami; pwd'</span><span class="ln out" style="--i:8">NAME=&quot;Fedora Linux&quot;</span><span class="ln out" style="--i:9">VERSION=&quot;45 (Container Image)&quot;</span><span class="ln out" style="--i:10">perorin</span><span class="ln out" style="--i:11">/mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/myapp</span></pre></div><figcaption>--net none は、撮影した環境に合わせて付けた（最後の場面を参照）</figcaption></figure><ul class="points"><li style="--j:0">初回は環境を作ってから実行する</li><li style="--j:1">2 回目からは同じ環境にすぐ入る</li></ul></div><p class="cap">開発者がプロジェクトのフォルダーで koya run と打つと、隔離環境ができて、すぐ中でコマンドが動きます。今いるフォルダーは、中でも同じ場所に見えます。</p></section><section class="slide" data-ms="8320" data-audio="audio/full/fa079ca957ba19bb.mp3"><header><span class="no">3</span><h2>作ったファイルは手元に残る</h2></header><div class="body"><figure class="screen"><div class="win term"><div class="bar"><i></i><i></i><i></i></div><pre><span class="ln cmd" style="--i:0">$ koya run --net none base -- sh -c 'echo 中で書いた &gt; note.txt'</span><span class="ln cmd" style="--i:1">$ ls -l note.txt</span><span class="ln out" style="--i:2">-rw-r--r--. 1 perorin perorin 16 Dec 22 02:02 note.txt</span><span class="ln cmd" style="--i:3">$ cat note.txt</span><span class="ln out" style="--i:4">中で書いた</span></pre></div><figcaption>中で書いて、外で読む</figcaption></figure><ul class="points"><li style="--j:0">コピーは要らない</li><li style="--j:1">持ち主も変わらない</li></ul></div><p class="cap">隔離環境の中で書いたファイルは、そのまま手元のフォルダーにあります。持ち主も、自分のままです。</p></section><section class="slide" data-ms="8960" data-audio="audio/full/7a25ae862f0f44ef.mp3"><header><span class="no">4</span><h2>ほかのファイルは見えない</h2></header><div class="body"><figure class="screen"><div class="win term"><div class="bar"><i></i><i></i><i></i></div><pre><span class="ln cmd" style="--i:0">$ ls ..</span><span class="ln out" style="--i:1">bin</span><span class="ln out" style="--i:2">env.sh</span><span class="ln out" style="--i:3">myapp</span><span class="ln out" style="--i:4">secret.txt</span><span class="ln out" style="--i:5">x</span><span class="ln cmd" style="--i:6">$ koya run --net none base -- ls -A ..</span><span class="ln out" style="--i:7">myapp</span></pre></div><figcaption>上が手元、下が隔離環境の中</figcaption></figure><ul class="points"><li style="--j:0">隣のファイルは中に無い</li><li style="--j:1">見えないものは壊せない</li></ul></div><p class="cap">手元では隣に secret.txt がありますが、隔離環境の中からは、今いるフォルダーしか見えません。</p></section><section class="slide" data-ms="11040" data-audio="audio/full/f2657c7008fd11b5.mp3"><header><span class="no">5</span><h2>中で壊しても、手元は無事</h2></header><div class="body"><figure class="screen"><div class="win term"><div class="bar"><i></i><i></i><i></i></div><pre><span class="ln cmd" style="--i:0">$ koya run --net none base -- git --version</span><span class="ln out" style="--i:1">git version 2.56.1</span><span class="ln cmd" style="--i:2">$ koya run --net none base -- rm -rf /usr/bin/git /etc/passwd</span><span class="ln cmd" style="--i:3">$ koya run --net none base -- git --version</span><span class="ln out" style="--i:4">Error: crun: executable file `git` not found in $PATH: No such file or directory: OCI runtime attempted to invoke a command that was not found</span><span class="ln out" style="--i:5">Error: read unixpacket @-&gt;/proc/self/fd/15/attach: read: connection reset by peer</span><span class="ln cmd" style="--i:6">$ git --version</span><span class="ln out" style="--i:7">git version 2.56.1</span><span class="ln cmd" style="--i:8">$ wc -l /etc/passwd</span><span class="ln out" style="--i:9">16 /etc/passwd</span><span class="ln cmd" style="--i:10">$ cat ../secret.txt</span><span class="ln out" style="--i:11">ホストに置いた大事なメモ</span></pre></div><figcaption>中で消してから、手元を確かめる</figcaption></figure><ul class="points"><li style="--j:0">中の git は動かなくなる</li><li style="--j:1">手元の git とメモは無事</li></ul></div><p class="cap">隔離環境の中で git と利用者の一覧のファイルを消しても、壊れるのは中だけです。手元の git も、メモも、そのまま使えます。</p></section><section class="slide" data-ms="7840" data-audio="audio/full/4c3638644560f541.mp3"><header><span class="no">6</span><h2>壊れたら作り直す</h2></header><div class="body"><figure class="screen"><div class="win term"><div class="bar"><i></i><i></i><i></i></div><pre><span class="ln cmd" style="--i:0">$ koya rm -f base</span><span class="ln out" style="--i:1">削除しました: base (koya-base-myapp-f9c5c53b)</span><span class="ln cmd" style="--i:2">$ koya run --net none base -- git --version</span><span class="ln out" style="--i:3">koya: GPU（/dev/dri）を渡します</span><span class="ln out" style="--i:4">koya: コンテナ koya-base-myapp-f9c5c53b を作成します</span><span class="ln out" style="--i:5">koya: パッケージのキャッシュ /mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/x/cache/koya/pkg-cache/base を /var/cache/koya にマウントします</span><span class="ln out" style="--i:6">git version 2.56.1</span></pre></div><figcaption>消して、作り直す</figcaption></figure><ul class="points"><li style="--j:0">koya rm で消す</li><li style="--j:1">次の koya run で新しくできる</li></ul></div><p class="cap">壊れた隔離環境は、消してもう一度 koya run と打てば、元の状態から始められます。</p></section><section class="slide" data-ms="10720" data-audio="audio/full/0aa259cf1958b899.mp3"><header><span class="no">7</span><h2>AI のエージェントを中で動かす</h2></header><div class="body"><figure class="screen"><div class="win term"><div class="bar"><i></i><i></i><i></i></div><pre><span class="ln cmd" style="--i:0">$ koya run --net none claude -- claude --version</span><span class="ln out" style="--i:1">koya: GPU（/dev/dri）を渡します</span><span class="ln out" style="--i:2">koya: コンテナ koya-claude-myapp-f9c5c53b を作成します</span><span class="ln out" style="--i:3">koya: 永続ホーム /mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/x/data/koya/home/claude を /home/perorin にマウントします</span><span class="ln out" style="--i:4">koya: パッケージのキャッシュ /mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/x/cache/koya/pkg-cache/claude を /var/cache/koya にマウントします</span><span class="ln out" style="--i:5">2.1.354 (Claude Code)</span><span class="ln cmd" style="--i:6">$ koya run --net none node -- node app.js</span><span class="ln out" style="--i:7">koya: GPU（/dev/dri）を渡します</span><span class="ln out" style="--i:8">koya: コンテナ koya-node-myapp-f9c5c53b を作成します</span><span class="ln out" style="--i:9">koya: パッケージのキャッシュ /mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/x/cache/koya/pkg-cache/node を /var/cache/koya にマウントします</span><span class="ln out" style="--i:10">hello</span><span class="ln cmd" style="--i:11">$ koya ls</span><span class="ln out" style="--i:12">PROFILE  STATUS   SESSIONS  NAME</span><span class="ln out" style="--i:13">base     running  -         koya-base-myapp-f9c5c53b</span><span class="ln out" style="--i:14">claude   running  -         koya-claude-myapp-f9c5c53b</span><span class="ln out" style="--i:15">node     running  -         koya-node-myapp-f9c5c53b</span></pre></div><figcaption>claude と node を動かして、一覧を見る</figcaption></figure><ul class="points"><li style="--j:0">claude がすぐ動く</li><li style="--j:1">ログイン情報は専用のホームに残る</li></ul></div><p class="cap">claude のプロファイルには、AI のエージェントが入っています。同じフォルダーで、用途の違う隔離環境を並べて使えます。</p></section><section class="slide" data-ms="8160" data-audio="audio/full/d72d0924d602e349.mp3"><header><span class="no">8</span><h2>片付けても、作ったものは残る</h2></header><div class="body"><figure class="screen"><div class="win term"><div class="bar"><i></i><i></i><i></i></div><pre><span class="ln cmd" style="--i:0">$ koya rm -f</span><span class="ln out" style="--i:1">削除しました: base (koya-base-myapp-f9c5c53b)</span><span class="ln out" style="--i:2">削除しました: claude (koya-claude-myapp-f9c5c53b)</span><span class="ln out" style="--i:3">削除しました: node (koya-node-myapp-f9c5c53b)</span><span class="ln cmd" style="--i:4">$ koya ls</span><span class="ln out" style="--i:5">このディレクトリのコンテナはありません（koya ls -a で全ディレクトリ）</span><span class="ln cmd" style="--i:6">$ ls</span><span class="ln out" style="--i:7">app.js</span><span class="ln out" style="--i:8">note.txt</span></pre></div><figcaption>片付けた後のフォルダー</figcaption></figure><ul class="points"><li style="--j:0">このフォルダーの分をまとめて消す</li><li style="--j:1">app.js と note.txt は残る</li></ul></div><p class="cap">使い終えたら、まとめて消せます。消えるのは隔離環境だけで、プロジェクトのファイルは残ります。</p></section><section class="slide" data-ms="13760" data-audio="audio/full/bf1a14a8d0e02ecd.mp3"><header><span class="no">9</span><h2>困りごとは、どう解けたか</h2></header><div class="body"><figure class="screen"><div class="win term"><div class="bar"><i></i><i></i><i></i></div><pre><span class="ln cmd" style="--i:0">$ ls</span><span class="ln out" style="--i:1">app.js</span><span class="ln out" style="--i:2">note.txt</span></pre></div><figcaption>片付けた後も残っている、手元のファイル</figcaption></figure><ul class="points"><li style="--j:0">見せていないこと：Windows コンテナの実物での動き（テストでは確かめた）</li><li style="--j:1">撮影した環境はネットワークを作れなかったので、--net none を付けた</li><li style="--j:2">古い Windows（Windows 10 など）では、同梱の Windows 用プロファイルをビルドできない</li></ul></div><p class="cap">手元を汚さずに作業でき、AI に任せても、約束したフォルダーの外は壊されません。手元のフォルダーをつなぐ -v などのオプションを付けたときは、この約束の外です。</p></section></main>
+<nav class="controls" aria-label="再生">
+<button id="prev" title="前へ（←）">◀</button>
+<button id="play" title="再生・一時停止（Space）">▶ 再生</button>
+<button id="next" title="次へ（→）">▶▶</button>
+<button id="voice" title="読み上げ（VOICEVOX）">◉ 読み上げ：入</button>
+<button id="snd" title="場面が替わるときなどに短い音を鳴らす" aria-pressed="true">♪ 音</button>
+<div class="progress"><div id="bar"></div></div>
+<span class="pos" id="pos">1 / 10</span>
+<span class="credit">音声：VOICEVOX:冥鳴ひまり</span>
+</nav>
+<script>
+(function(){
+  var slides=[].slice.call(document.querySelectorAll('.slide')),i=0,playing=false,timer=null,voice=true,audio=new Audio();
+  var bar=document.getElementById('bar'),pos=document.getElementById('pos'),play=document.getElementById('play'),vbtn=document.getElementById('voice'),sbtn=document.getElementById('snd');
+  // 効果音（Web Audio の短い音）。設計書の図と同じ設定（sdh-snd）を覚えて共有する
+  var SND=true,AC=null;try{SND=localStorage.getItem('sdh-snd')!=='0'}catch(e){}
+  function tone(f,d,type,vol,dl){if(!SND)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();var t=AC.currentTime+(dl||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.07,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+0.05)}catch(e){}}
+  var FX={tick:function(){tone(1046,0.07,'sine',0.04)},step:function(k){tone(392*Math.pow(2,(k%8)/5),0.22,'triangle',0.07)},start:function(){tone(523,0.18,'sine',0.06);tone(784,0.22,'sine',0.06,0.1)},end:function(){tone(659,0.3,'sine',0.07);tone(784,0.3,'sine',0.07,0.12);tone(1047,0.5,'sine',0.07,0.24)}};
+  function syncSnd(){sbtn.setAttribute('aria-pressed',SND);sbtn.textContent=SND?'♪ 音：入':'♪ 音：切'}
+  sbtn.onclick=function(){SND=!SND;try{localStorage.setItem('sdh-snd',SND?'1':'0')}catch(e){}syncSnd();FX.tick()};syncSnd();
+  // 要点や画面を押すと、そこを光らせる（クリックで確かめながら見られる）
+  document.addEventListener('click',function(e){var li=e.target.closest&&e.target.closest('.slide.on .points li,.slide.on .win');if(!li)return;li.classList.remove('hit');void li.offsetWidth;li.classList.add('hit');FX.tick()});
+  var last=-1;
+  function show(n){
+    i=Math.max(0,Math.min(slides.length-1,n));
+    if(i!==last){FX.step(i);last=i}
+    slides.forEach(function(s,k){s.classList.toggle('on',k===i);s.classList.toggle('off',k<i)});
+    bar.style.width=(slides.length>1?i/(slides.length-1)*100:100)+'%';
+    pos.textContent=(i+1)+' / '+slides.length;
+    if(playing)run();
+  }
+  function stop(){clearTimeout(timer);timer=null;audio.onended=audio.onerror=null;audio.pause()}
+  function run(){
+    stop();
+    var s=slides[i],ms=+s.dataset.ms||5000,src=s.dataset.audio,spoken=!(voice&&src),waited=false;
+    function done(){if(spoken&&waited){if(i<slides.length-1)show(i+1);else{toggle(false);FX.end()}}}
+    timer=setTimeout(function(){waited=true;done()},ms);
+    if(!spoken){
+      audio.onended=audio.onerror=function(){spoken=true;setTimeout(done,500)};
+      audio.src=src;audio.currentTime=0;
+      var p=audio.play();if(p&&p.catch)p.catch(function(){spoken=true;done()});
+    }
+  }
+  function toggle(on){playing=on;play.textContent=on?'❚❚ 一時停止':'▶ 再生';if(on)run();else stop()}
+  document.getElementById('prev').onclick=function(){show(i-1)};
+  document.getElementById('next').onclick=function(){show(i+1)};
+  play.onclick=function(){if(!playing&&i===slides.length-1)show(0);if(!playing)FX.start();else FX.tick();toggle(!playing)};
+  vbtn.onclick=function(){voice=!voice;vbtn.textContent=voice?'◉ 読み上げ：入':'○ 読み上げ：切';if(playing)run()};
+  if(!slides.some(function(s){return s.dataset.audio})){vbtn.textContent='○ 音声なし（字幕だけ）';vbtn.disabled=true}
+  document.addEventListener('keydown',function(e){
+    if(e.key==='ArrowRight')show(i+1);else if(e.key==='ArrowLeft')show(i-1);else if(e.key===' '){e.preventDefault();play.onclick()}
+  });
+  SND=false;show(0);try{SND=localStorage.getItem('sdh-snd')!=='0'}catch(e){SND=true}
+})();
+</script>
+</body>
+</html>
