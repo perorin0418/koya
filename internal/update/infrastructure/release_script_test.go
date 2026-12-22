@@ -199,7 +199,7 @@ func TestAC_0013_01_MissingVersion(t *testing.T) {
 		{"bash", []string{"scripts/build-release.sh", ""}},
 		{"scripts/build-release.sh", nil},
 	} {
-		r := e.run(t, e.root, nil, c.name, c.args...)
+		r := e.run(t, e.root, []string{"LC_ALL=C"}, c.name, c.args...)
 		if r.code != 1 || r.stderr != want || r.stdout != "" {
 			t.Errorf("%s %q: %+v", c.name, c.args, r)
 		}

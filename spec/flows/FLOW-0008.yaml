@@ -8,7 +8,7 @@ steps:
   - context: engine
     via: REL-0001                # ソケット（nerdctl では名前空間・スナップショッター・置き場所・CNI・本体のパス・パスの前に付ける / も）を一度だけ探し、podman・docker で補助グループが要るときだけ（コンテナの中で UID 0 として動かすときと podman の rootless のときは調べない）、GID を調べる（engine の POL-0307・POL-0308）
   - context: environment
-    via: REL-0005                # エンジンの種類と DooD の結果（ソケット・コンテナの中の場所・GID・nerdctl の置き場所・警告）を受け取り、作成の前に知らせと警告を出す（environment の POL-0007）
+    via: REL-0005                # DooD の結果（エンジンの種類・ソケット・コンテナの中の場所・GID・nerdctl の置き場所・警告）を受け取り、作成の前に知らせと警告を出す（environment の POL-0007）
   - context: engine
     via: REL-0001                # --dood の作成の要求に DooD の結果を添えて作る（ソケットの引数はエンジンが組む）。作成の後の手順（ユーザーの登録 → nerdctl のスクリプト → dnf のキャッシュの設定。順番は environment の POL-0003）が終わってから、要るコマンドを確かめる
   - context: environment

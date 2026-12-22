@@ -1,0 +1,108 @@
+format: sdh/panel@1
+bundle: feature
+story: STORY-0001-ISOLATED-ENV
+delegation: "2026-12-21T15:52:26Z"
+round: 1
+result: approved
+at: "2026-12-22T01:40:43Z"
+tool_version: 0.9.5
+files:
+    - path: spec/contexts/engine/model.yaml
+      blob: f9ba959c1d0e90be0adcd88fdbff92d8c1c42e4b
+    - path: spec/contexts/environment/model.yaml
+      blob: 2c6991c46975c83955d5047cfe4d983c7fe04759
+    - path: spec/contexts/profile/model.yaml
+      blob: 642e40cc07d562e7d92c5abfaa36b069ac942bb1
+    - path: spec/contexts/update/model.yaml
+      blob: 563ec5015c97036ed10b5288183b65f21cd7e422
+    - path: spec/features/FEAT-0001.yaml
+      blob: a897d7d78a79f556f540c24c69e7cb32b838d8f7
+    - path: spec/features/FEAT-0002.yaml
+      blob: 928c587fb81d838eb0cea63f62fa1c61e6547f1e
+    - path: spec/features/FEAT-0003.yaml
+      blob: 707a40bdbd97955e4966c0f54a013862112015a0
+    - path: spec/features/FEAT-0004.yaml
+      blob: 25289f2b74708954c02fcbf113e6223bb0736fb0
+    - path: spec/features/FEAT-0005.yaml
+      blob: dc1fe792accbb211df7a2a99087aa1296b4a7b25
+    - path: spec/features/FEAT-0006.yaml
+      blob: a2da20b335b52debab33e1cebe33ec4e49bb095b
+    - path: spec/features/FEAT-0007.yaml
+      blob: 3051358603f2e3ad9dfd26f9513d369f1f6d585d
+    - path: spec/features/FEAT-0008.yaml
+      blob: 56b077b614c47beb427063c3122bc46bb61f575b
+    - path: spec/features/FEAT-0009.yaml
+      blob: e16c6764b11a106bb42b7c1291a6df82c97b5a13
+    - path: spec/features/FEAT-0010.yaml
+      blob: 3ed612f0a376b0a6750c0efd653cdb17a667154d
+    - path: spec/features/FEAT-0011.yaml
+      blob: ece40c087d6a6bea748bd277235b9519806b1569
+    - path: spec/features/FEAT-0012.yaml
+      blob: 53da03d7a88443a82cf9095ce3440bd84b70ad6b
+    - path: spec/features/FEAT-0013.yaml
+      blob: 2703df5515b3ddff110eb14377d18da038042f40
+    - path: spec/flows/FLOW-0001.yaml
+      blob: 5b574fb3c433ca442102577f3a1ae66ed40b1e73
+    - path: spec/flows/FLOW-0002.yaml
+      blob: 507c8d9ad4c807ce3fcbb5b32425b749da90aaf5
+    - path: spec/flows/FLOW-0003.yaml
+      blob: 1e579c99a0d358ff7effdcb644bb144a36bb4780
+    - path: spec/flows/FLOW-0004.yaml
+      blob: 03bc84788bf81bffe9d9828b1927517fc1cfe230
+    - path: spec/flows/FLOW-0006.yaml
+      blob: a04bcad0bfa8cb059b8dc15f54ecad003e9c09b9
+    - path: spec/flows/FLOW-0007.yaml
+      blob: d4f4aa25cbd1e14a4b2fe78c8fa82a2f36a80812
+    - path: spec/flows/FLOW-0008.yaml
+      blob: 21a87ec4833c367c6bc876f331492960cfc48296
+    - path: spec/flows/FLOW-0009.yaml
+      blob: f35915a63cdacf190684884d838d97aedd00fb72
+    - path: spec/flows/FLOW-0010.yaml
+      blob: 5017c9ab6306a2e718c2aeeb098339b5b0cc8e6b
+    - path: spec/flows/FLOW-0011.yaml
+      blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
+votes:
+    - panelist: advocate-1
+      stance: advocate
+      vote: approve
+      reason: 今回の差分は仕様の説明と受入基準をコードに合わせた直しで、ストーリーの「コマンド一つで隔離環境に入りたい」「ホストのファイルや設定を壊されない」を支える要求は弱まっておらず、「振る舞いは旧版のまま」という人の答えとも食い違わない。共有フォルダーで作成に失敗したときにパスワード入りのボリュームを残さないこと（AC-0010-23）と、GITHUB_TOKEN を別のホストへ引き継がないこと（AC-0012-44）が確かめられる形になったので、次へ進めてよい。
+      concerns:
+          - 見た範囲：1 回目の後の差分の全部、判断票の項目、テストの案、レビューの記録。テストと sdh check は自分では動かしておらず、合格と「エラー 0 件」は呼び出し元の説明による（今回は sdh check の出力を渡されていない）。
+          - AC-0012-44 のテストは、まだリポジトリに無い。案の中身は受入基準と合っている。合議の後に必ず入れ、リポジトリの中で合格を確かめてから、実装と検証の工程を通すこと。
+          - ビルド番号 17763〜20347 のホスト（Windows 10 など）では、タグが ltsc2019 に決まると、同梱の Windows コンテナ用のプロファイルはビルドに失敗し、そのままでは --win で入れない。旧版のままの制限なので止める理由にはしないが、今は REQ-0011-03 の理由にしか書かれていないので、人に伝え、利用者向けの説明に書くかを決めてもらうとよい。取得元にタグが無いことは、自分では確かめていない。
+          - FEAT-0008 の受入基準 4 件（AC-0008-04・05・07・08）と AC-0008-12 は、アプリケーション層の検査に変わり、AC-0008-05・07 は終了コードを直接には確かめなくなった。エラーから終了コード 1 への変換は FEAT-0001 の REQ-0001-06 が受け持つので、欠けとは見ない。
+    - panelist: advocate-2
+      stance: advocate
+      vote: approve
+      reason: 差分は、仕様の説明と受入基準を今のコードに合わせた直しで、koya の振る舞いは変えず、「コマンド一つで隔離環境に入る」「ホストを壊されない」というストーリーと人の答えに食い違わない。AC-0010-23（作成に失敗したときパスワード入りのボリュームを残さない）と AC-0012-44（GITHUB_TOKEN を別のホストへ渡さない）で守りの確かめも増え、sdh check はエラー 0 件との報告なので、進めてよい。
+      concerns:
+          - AC-0012-44 のテストは、まだリポジトリに無い（案の中身は受入基準と合い、取得のコードも仕様どおりに読める。合格は依頼文の報告で、自分では動かしていない）。合議の後に必ず入れ、受領証で合格を確かめること
+          - REQ-0011-03 に書き足した制限（ビルド番号 17763〜20347 のホストでは、同梱の Windows コンテナ用のプロファイルのビルドが失敗する）は、その環境では --win の「コマンド一つで起動」ができないという意味になる。旧版のままなので ADR-0001 に沿い、反対の理由にはしないが、人への報告に書き、直すかどうかは別の変更として人に決めてもらうのがよい
+          - AC-0011-42・43 の ltsc2019 の場合は偽のエンジンで引数を確かめるだけで、本物のビルドの成功は示さない。上の制限と合わせて読むこと
+          - 'FEAT-0008 の 5 件は、終了コードと「koya: 」付きの表示でなく、処理が返すエラーで確かめる形になった。エラーから終了コードと表示への変換は FEAT-0001 の REQ-0001-06 の受入基準で確かめる分担なので、問題ない'
+    - panelist: neutral-1
+      stance: neutral
+      vote: approve
+      reason: ストーリーの「隔離環境をコマンド一つで起動して入る」「ホストのファイルや設定を壊されない」を支える要求は 1 回目から弱まっておらず、差分は、仕様の説明をコードとテストに合わせた直しと、共有フォルダーで作成に失敗したときにパスワードの入ったボリュームを残さないこと（AC-0010-23）、リダイレクト先の別のホストへ GITHUB_TOKEN を送らないこと（AC-0012-44）の確かめの追加にとどまる。人の答え（振る舞いは旧版のまま）とも合い、sdh check のエラーも 0 件と渡されているので、進めてよい。
+      concerns:
+          - AC-0012-44-REDIRECT-HEADERS のテストは、まだリポジトリに無い（案の http_test.go は読み、受入基準の内容と合っていた。合格は渡された説明によるもので、自分では動かしていない）。合議の後に必ず入れ、リポジトリの中で合格を確かめること。
+          - ビルド番号 17763〜20347 の Windows では、同梱の Windows コンテナ用のプロファイルがビルドに失敗する、と REQ-0011-03 の理由に書かれた。該当する利用者は、base を置き換えない限り --win でストーリーの「コマンド一つで起動」ができない。旧版のままという人の決定の内なので反対の理由にはしないが、理由の欄だけでは利用者に届かないので、人に伝え、利用者向けの説明に書くか、後の変更要求で扱うとよい。
+          - 'FEAT-0008 の 5 件は、確かめるものが終了コードと「koya: 」付きの表示から、処理がエラーを返すかどうかに変わった。返ったエラーが表示と終了コード 1 になることは、FEAT-0001 の REQ-0001-06 の側の受入基準に頼る。検査の層と合う書き方なので、進めるのは妨げない。'
+          - 1 回目に挙げた、koya.home=true のプロファイル（claude など）の作成の引数の全体を固定する受入基準は、今回の差分にも無い。振る舞いは REQ-0004-10・REQ-0004-18 で決まっているので、後で足せばよい。
+    - panelist: skeptic-1
+      stance: skeptic
+      vote: approve
+      reason: 差分は、ストーリーの「コマンド一つで隔離環境に入る」「ホストを壊されない」の振る舞いを変えず、questions の答え（振る舞いは旧版のまま・Windows も約束の内）とも食い違わない。add-path.ps1 の渡し方、同梱の base に ltsc2019 が無い制限、取得の見出しの付け方は、リポジトリの Dockerfile・add-path.ps1・Go のコードと合っていて、止めるほどの問題は無い。
+      concerns:
+          - 止める理由ではない：AC-0012-44-REDIRECT-HEADERS のテストは、まだリポジトリに無い。案（scratchpad の http_test.go）は受入基準の文と合うが、合格したことは依頼文の説明だけで、私は確かめていない。この合議の後に必ず入れ、実装と検証の合議までに受領証で合格を示すこと。
+          - 止める理由ではない：ビルド番号 17763〜20347 のホスト（Windows 10 など）では、同梱の Windows コンテナ用のプロファイルがビルドに失敗し、koya run --win claude をそのままでは使えない。旧版のままの制限で、振る舞いは旧版のままという人の答えに沿うが、今は仕様の rationale とモデルに書いてあるだけなので、人への最後の報告で伝えること。
+          - 前回挙げた、koya run claude（既定で永続ホームも使う）の引数の全体を 1 つの受入基準で固定していない点は、仕様では今も同じ。既存の受入基準の組み合わせで補えるので、止める理由にはしない。
+    - panelist: skeptic-2
+      stance: skeptic
+      vote: approve
+      reason: ストーリーの「コマンド一つで隔離環境に入る」と「ホストのファイルや設定を壊されない」に照らし、1 回目の後の差分をコード・同梱のプロファイル・テストと突き合わせた。確かめた直しはコードに合っており、koya の要求の振る舞いや、人の答えで決めた約束の境目を変えるものは無く、止めるほどの問題は見つからなかった。テストは動かさず、読んで確かめた。
+      concerns:
+          - AC-0012-44 のテストはまだリポジトリに無い。案（http_test.go）は受入基準の中身と合い、internal/update/infrastructure/http.go の作りとも合うと読んだが、合格したという報告は自分では確かめていない。合議の後に必ず入れ、受領証で合格を確かめること。
+          - R6 の前の理由の「427 件」は今の数と合わない。機能仕様の id を数えると、要求 182 件・受入基準 434 件（前からの 427 件と、足した 7 件：AC-0004-66・AC-0007-34・AC-0010-22・AC-0010-23・AC-0011-42・AC-0011-43・AC-0012-44）。AC-0012-44 のほかの 6 件はテストがリポジトリにある。
+          - 'FEAT-0008 の 5 件をアプリケーション層の検査に合わせたので、AC-0008-07 は GPU が見つからないときの「koya: 」付きの表示と終了コード 1 を直接は確かめなくなった。エラーの出し方は FEAT-0001 の REQ-0001-06 の共通の規則で決まるので、止める理由にはしない。'
+          - ビルド番号 17763〜20347 の Windows では、同梱の Windows コンテナ用のプロファイルがビルドに失敗するという制限が、REQ-0011-03 の rationale に書かれた。番号の範囲はコードと合うが、取得元に ltsc2019 が無いことは自分では確かめていない。旧版のままの制限なので止めないが、利用者向けの説明にも書くかを、後で人に確かめるとよい。

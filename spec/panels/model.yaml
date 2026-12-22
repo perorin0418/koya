@@ -1,0 +1,88 @@
+format: sdh/panel@1
+bundle: model
+story: STORY-0001-ISOLATED-ENV
+delegation: "2026-12-21T15:52:26Z"
+round: 1
+result: approved
+at: "2026-12-22T01:37:15Z"
+tool_version: 0.9.5
+files:
+    - path: spec/contexts/engine/model.yaml
+      blob: f9ba959c1d0e90be0adcd88fdbff92d8c1c42e4b
+    - path: spec/contexts/environment/model.yaml
+      blob: 2c6991c46975c83955d5047cfe4d983c7fe04759
+    - path: spec/contexts/profile/model.yaml
+      blob: 642e40cc07d562e7d92c5abfaa36b069ac942bb1
+    - path: spec/contexts/update/model.yaml
+      blob: 563ec5015c97036ed10b5288183b65f21cd7e422
+    - path: spec/field.yaml
+      blob: a74439109a74d7d7f2c5495ce092b1ebf2441eff
+    - path: spec/flows/FLOW-0001.yaml
+      blob: 5b574fb3c433ca442102577f3a1ae66ed40b1e73
+    - path: spec/flows/FLOW-0002.yaml
+      blob: 507c8d9ad4c807ce3fcbb5b32425b749da90aaf5
+    - path: spec/flows/FLOW-0003.yaml
+      blob: 1e579c99a0d358ff7effdcb644bb144a36bb4780
+    - path: spec/flows/FLOW-0004.yaml
+      blob: 03bc84788bf81bffe9d9828b1927517fc1cfe230
+    - path: spec/flows/FLOW-0006.yaml
+      blob: a04bcad0bfa8cb059b8dc15f54ecad003e9c09b9
+    - path: spec/flows/FLOW-0007.yaml
+      blob: d4f4aa25cbd1e14a4b2fe78c8fa82a2f36a80812
+    - path: spec/flows/FLOW-0008.yaml
+      blob: 21a87ec4833c367c6bc876f331492960cfc48296
+    - path: spec/flows/FLOW-0009.yaml
+      blob: f35915a63cdacf190684884d838d97aedd00fb72
+    - path: spec/flows/FLOW-0010.yaml
+      blob: 5017c9ab6306a2e718c2aeeb098339b5b0cc8e6b
+    - path: spec/flows/FLOW-0011.yaml
+      blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
+    - path: spec/polestars.yaml
+      blob: e4ceccddb72924ff0d55f4a4e4f24e97d8497c2c
+    - path: spec/strategic/context-map.yaml
+      blob: 1547d3ea572680e14cdb20d96a2e0f02139c7dc9
+    - path: spec/strategic/glossary.yaml
+      blob: f090b2ed35ab74152e5bbde2404e790d43728741
+votes:
+    - panelist: advocate-1
+      stance: advocate
+      vote: approve
+      reason: 今回の差分は説明をコードに合わせた直しだけで、ストーリーの「何をしたい」（用途ごとのプロファイルからコマンド一つで起動して入る）の手順も、「なぜなら」（ホストを壊されない）の境目（INV-0003）と人の答えも変わらない。本番の手順が呼ぶ遷移の操作、DoodResult に種類が入ること、INV-0306 でエンジンが見る条件、add-path.ps1 のカンマ区切りは、コードと同梱のファイルを検索して合っていたので、次へ進めてよい。
+      concerns:
+          - engine の POL-0317 の中で、DooD の結果の「作る前」の中身の並び（ソケット・GID・nerdctl の置き場所・警告）に、エンジンの種類が入っていない。同じ文の前半・POL-0307・POL-0308・DoodResult の注釈には入るとあり、意味は取れるので止めないが、次に直すときに足してほしい
+          - INV-0112 の補足のとおり、タグが ltsc2019 に決まるホスト（ビルド番号 17763〜20347）では、同梱の Windows コンテナ用のプロファイルはそのままではビルドできず、ストーリーの「コマンド一つで起動」が満たせない。旧版のままの制限で ADR-0001 に沿い、避け方も REQ-0011-03 にあるので反対しないが、人への報告に入れてほしい（イメージが無いこと自体は、自分では確かめていない）
+          - UncShare の変換と、ビルドに渡す WindowsBase（REL-0002）には通しの約束が無い。WindowsBase は REQ-0011-03 の受入基準（AC-0011-43-BUILD-ISOLATION）で確かめる形になっている。UncShare の側も、検証の工程で受入基準のテストが当たっていることを確かめてほしい
+          - 3 回目の sdh check はエラー 0 件と伝えられたが、出力は渡されておらず、自分では確かめていない。INV-0404 のリダイレクト先の見出しと、POL-0016 の版の行の出し方も、コードとは突き合わせていない
+    - panelist: advocate-2
+      stance: advocate
+      vote: approve
+      reason: 差分は仕様の説明をコードに合わせた直しだけで、読んで確かめた範囲（本番の手順が呼ぶ隔離環境とデーモンの遷移、DoodResult の種類と警告、INV-0306 の判定の分担、add-path.ps1 の param の形）はコードと一致する。ストーリーの「コマンド一つで起動して入る」と「ホストのファイルや設定を壊されない」を支える規則も、questions の答えに沿う INV-0003 の境目も変わっておらず、sdh check のエラーも 0 件と報告されているので、次の工程へ進めてよい。
+      concerns:
+          - INV-0112 の補足のとおり、タグが ltsc2019 に決まるホスト（ビルド 17763 以上 20348 未満。Windows 10 の多くを含む）では、同梱のプロファイルは --win でそのままビルドできない。旧版のままの制限で、既定の Linux コンテナには影響しないので止めないが、利用者に見える制限として人への報告に添えること
+          - 値が通らない型（environment の ProfileDefaults・UpdateNotice・EngineTraits・WindowsBase）が残る。理由は注釈にあるので止めないが、これらの型を直しても振る舞いは変わらないことを、後の変更で見落とさないこと
+          - ltsc2019 のイメージが取得元に無いことは、私は確かめていない（材料の記述による）
+    - panelist: neutral-1
+      stance: neutral
+      vote: approve
+      reason: 差分は仕様の説明をコードに合わせた直しで、ストーリーの「コマンド一つで起動して入る」手順と「ホストを壊されない」の境目（INV-0003）は変わらず、questions の答えとも食い違わない。集約の操作の呼び出し、DooD の結果の種類と警告、INV-0306 の受け持ち、版の行を入口が出すこと、add-path.ps1 の引数の形は、コードと実物のファイルで確かめて一致した。残るのは言葉の小さなずれだけで、次の工程を止めるものではない。
+      concerns:
+          - engine の POL-0317 の「DooD の結果」の文は、作る前に差し出すものを「ソケット・GID・nerdctl の置き場所・警告」と書いたままで、エンジンの種類が抜けている。同じ POL-0317 の前の文、POL-0307・POL-0308、値オブジェクトの注釈には種類が入っているので誤読はしにくいが、次に直すときにそろえること（rationale の同じ列挙も）
+          - INV-0112 の補足のとおり、タグが ltsc2019 に決まる Windows（ビルド番号 17763〜20347）では、同梱のプロファイルはそのままではビルドできず、ストーリーの「コマンド一つで」が --win では成り立たない。旧版のままの制限（ADR-0001）で、避け方（base の置き換えか KOYA_WIN_BASE_TAG の指定）も FEAT-0011 にあるので進めてよいが、利用者向けの説明にも書くのが望ましい。windows/server に ltsc2019 が無いこと自体は、私は取得元で確かめていない
+          - 集約の遷移の多くは、本番の手順が操作として呼ばない「起こりうる変化の定義」だと明記された。実装と検証では、呼ばれない遷移の単体の検査が通っても、本番の振る舞いを確かめたことにはならない点に注意すること
+          - GITHUB_TOKEN の見出しのリダイレクト先への引き継ぎ（INV-0404）、RtlGetVersion の値の扱い、作成の要求の対象をエンジンが読まないことは、コードの中身まで追っていない。テストの実行と、旧版のコードとの突き合わせもしていない
+    - panelist: skeptic-1
+      stance: skeptic
+      vote: approve
+      reason: ストーリーの so_that「ホストのファイルや設定を壊されない」の境目（INV-0003）には今回手が入っておらず、人の答えと合ったまま。差分のうち、本番の手順が呼ぶ遷移の操作、DooD の結果の種類と警告、目印を 1 つずつ文字列で渡すこと、INV-0306 の分担、版の行の出し方、add-path.ps1 の引数、INV-0404 の見出しは、このブランチのコードと同梱ファイルに照らして一致した。want「コマンド一つで起動して入る」の振る舞いは変わらず、sdh check のエラーも 0 件と知らされているので、止める問題は無い。
+      concerns:
+          - INV-0112 に足した制限により、タグが ltsc2019 に決まるホスト（ビルド番号 17763〜20347。Windows 10 を含む）では、同梱のプロファイルでの koya run --win がそのままではビルドに失敗し、want「コマンド一つで」がかなわない。旧版のままの制限で、base の Dockerfile の注釈（windows/server は ltsc2022 以降にしかない）とも合い、避け方も FEAT-0011 の REQ-0011-03 にあるので止めない。ただし README で Windows 10・Windows Server 2019・ltsc を検索しても記述が無かったので、利用者に伝える場所を決めるとよい。
+          - engine と profile のアプリケーション層の ImageState と、profile の Defaults は、検索した範囲では本番の手順から呼ばれていない。INV-0112 や POL-0317 の説明とは矛盾しないが、「まとまった型では渡さない」と書いた今、読む人が迷う。実装と検証で、残す理由を書くか消すかを決めること。
+          - INV-0003 の「ホームそのものは作業ディレクトリに選べない」は、文字列の比較なので、シンボリックリンク経由などでは通る（2 回目に挙げたもの）。振る舞いは旧版のままでよく、次に直すときに「文字列で比べる」と足すと正確になる。
+          - 旧版（main の枝）のコードとの突き合わせはしていない。windows/server に ltsc2019 が無いことも、取得元では確かめておらず、Dockerfile の注釈と FEAT-0011 の記述で見ただけ。未観測・仮定の中身も見ていない。
+    - panelist: skeptic-2
+      stance: skeptic
+      vote: approve
+      reason: 差分は説明をコードに合わせた直しで、ストーリーの「コマンド一つで起動して入る」の手順（POL-0003）も「ホストを壊されない」の境目（INV-0003）も変わらず、questions の答えとの食い違いも無い。集約の操作の呼ばれ方、値の通らない型、DooD の結果の種類と警告、目印の 1 つずつの読み取り、INV-0306 の確かめ、版の行の出し方、add-path.ps1 の引数、INV-0404 の見出しを internal/・cmd/・profiles/ と読み比べ、一致していた（テストは動かしていない）。
+      concerns:
+          - タグが ltsc2019 に決まるホスト（ビルド番号 17763〜20347）では、同梱の Windows コンテナ用のプロファイルがそのままではビルドできず、ストーリーの「コマンド一つで起動」が果たせない。旧版のままの制限（ADR-0001）で、INV-0112 と REQ-0011-03 に書いてあるので止めないが、利用者向けの案内（README など）に書くかを人に伝えるとよい。windows/server に ltsc2019 が無いことは、同梱の Dockerfile の注釈（ltsc2022 以降にしかない）とは合うが、取得元では確かめていない。
+          - POL-0317 のビルド番号の説明は、Windows で RtlGetVersion が失敗したときのエラーに触れていない。REQ-0011-03 に文言まで決まっているので、次の工程は困らない。

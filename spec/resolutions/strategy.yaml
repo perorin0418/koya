@@ -41,3 +41,11 @@ entries:
       by: 16815485+perorin0418@users.noreply.github.com
       at: "2026-12-18T15:42:43Z"
       via: examine
+    - key: S3:tr-TR-0001-PROFILE-DEFAULTS
+      rule: S3
+      title: engine → profile で、ProfileDefaults の format が変わります（TR-0001-PROFILE-DEFAULTS）。この変換でよいですか。
+      how: accepted
+      note: engine は目印の文字列を整えて差し出し（POL-0317）、profile がちょうど true のときだけ真にする（INV-0110・INV-0115）。受け持ちの切り分けが用語集・両方の model・FEAT-0004/0006 で一致しており、旧版と同じ振る舞い（ADR-0001）を保ったまま、隠れていた変換を宣言しただけなので、ストーリーの「プロファイルの既定で起動」を変えません。
+      by: ai-panel
+      at: "2026-12-21T16:22:05Z"
+      via: panel

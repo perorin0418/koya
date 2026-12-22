@@ -60,10 +60,16 @@ func (h *harness) volumeOpts() []string {
 
 // winTargetEngine は --win の Windows コンテナ用のエンジン（偽物）を差す。
 func winTargetEngine(h *harness) *fakeEngine {
+	return winTargetEngineFor(h, profdomain.WindowsBase{Tag: "ltsc2022", Isolation: "process"}, true)
+}
+
+// winTargetEngineFor は、ベースイメージを選べる winTargetEngine。built が偽なら、イメージはまだ無い（image inspect が失敗する）。
+func winTargetEngineFor(h *harness, base profdomain.WindowsBase, built bool) *fakeEngine {
 	e, fe := winEngine()
-	base := profdomain.WindowsBase{Tag: "ltsc2022", Isolation: "process"}
 	fe.handle = func(args []string) (reply, bool) {
 		switch {
+		case args[0] == "image" && !built:
+			return reply{code: 1, stderr: "no such image"}, true
 		case len(args) == 5 && args[0] == "image" && args[3] == `{{index .Config.Labels "koya.hash"}}`:
 			hs, _ := profapp.NewStore(profdomain.WindowsSettings(base), "").Hash(strings.TrimSuffix(strings.TrimPrefix(args[4], "localhost/koya/"), ":latest"))
 			return reply{out: string(hs) + "\n"}, true
@@ -419,5 +425,21 @@ func TestAC_0010_13_UncCreateArgsInRun(t *testing.T) {
 	logActual(t, "koya.opts", opts)
 	if !contains(opts, `v=C:\src:/src`) || !contains(opts, `v=\\fs02\pub\a:/a:ro,z`) {
 		t.Errorf("koya.opts: %q", opts)
+	}
+}
+
+// AC-0010-23-RUN-FAILURE: 共有フォルダーを使うとき、作成の run が失敗したら、コンテナとボリュームを消し、run のエラーで終わる
+// （パスワードの入ったボリュームを残さない。environment の INV-0009 の (2)）。
+func TestAC_0010_23_RunFailureOnShare(t *testing.T) {
+	h := newUncHarness(t, `\\fs01\share\proj`)
+	n := h.name("base")
+	h.onPrefix("volume ls -q --filter name="+n+"-unc", reply{out: n + "-unc\n"})
+	h.onPrefix("run --init", reply{stderr: "boom", code: 1})
+	expectErr(t, h.run(noGPU(opts("base", "true"))), "docker.exe run: boom")
+	j := h.fe.joined()
+	logActual(t, "エンジンの呼び出し", j)
+	eqs(t, j[len(j)-3:], []string{"rm -f " + n, "volume ls -q --filter name=" + n + "-unc", "volume rm -f " + n + "-unc"})
+	if h.fe.has("exec") {
+		t.Errorf("作れなかったのに exec が出た: %q", j)
 	}
 }

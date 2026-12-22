@@ -9,6 +9,8 @@ steps:
     via: REL-0001                # 目印 koya.opts として記録する
   - context: environment
     via: REL-0005                # 次に入るときに、目印 koya.opts を読み戻して比べる（E2E-0014）
+# E2E-0012（コンテナの名前）と E2E-0017（共有フォルダーのボリュームの名前と後片付け）は、作成時の設定（koya.opts）と同じく、作るときに決めて目印・名前としてコンテナに残し、
+# 次に入るとき・消すときに使う約束なので、この流れに置く。作業ディレクトリの文字列の決め方は FLOW-0001 の E2E-0019 が持ち、E2E-0012 はそれを参照する。
 end_to_end:
   - id: E2E-0012
     statement: >-
@@ -21,8 +23,9 @@ end_to_end:
   - id: E2E-0013
     statement: >-
       目印 koya.opts は、作成時の設定を次の順に並べ、; でつないだ文字列にする（設定の無い項目は書かない。何も無ければ空）。
-      net=<ネットワーク>、ro（読み取り専用のとき）、e=<環境変数>（-e の値を文字列の順に並べて 1 つずつ）、p=<ポート>（同じく）、v=<追加のマウント>（同じく）、
-      home=<永続ホームのホストのディレクトリ>、pkg-cache=<パッケージのキャッシュのホストのディレクトリ>、gpu（GPU を渡すとき）、dood（ホストのエンジンを渡すとき）
+      net=<ネットワーク>、ro（読み取り専用のとき）、e=<環境変数>（-e の値をバイト列としての昇順（Go の sort.Strings）に並べて 1 つずつ）、p=<ポート>（同じく）、v=<追加のマウント>（同じく。共有フォルダーのボリュームに置き換える前の、利用者が書いたままの値）、
+      home=<永続ホームのホストのディレクトリ>、pkg-cache=<パッケージのキャッシュのホストのディレクトリ>、gpu（GPU を渡すとき）、dood（ホストのエンジンを渡すとき）。
+      値の中の ; はエスケープしない（読み戻し方は environment の INV-0019）
     tolerance: 0
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。書き方が違うと、旧版で作ったすべてのコンテナに作り直しの警告が出るため
@@ -54,7 +57,7 @@ end_to_end:
     statement: >-
       パッケージのキャッシュは、--pkg-cache を付けたか設定ファイルの pkg-cache が on（書いていなければ on）で、--no-pkg-cache を付けておらず、Linux コンテナのときに使う（--win で --pkg-cache を付けたらエラー）。
       ホストのディレクトリは <pkg-cache.linux.dir>/<プロファイル>（無ければ 0700 で作る）で、pkg-cache.linux.dir を書いていなければ既定の、OS のキャッシュの置き場所（Go の os.UserCacheDir）の下の koya/pkg-cache
-      （Linux は $XDG_CACHE_HOME か ~/.cache、macOS は ~/Library/Caches、Windows は %LOCALAPPDATA%）。置き場所が決まらなければエラーにする。ディレクトリは、コンテナの中の /var/cache/koya にマウントする。
+      （Linux は $XDG_CACHE_HOME か ~/.cache、macOS は ~/Library/Caches、Windows は %LOCALAPPDATA%）。置き場所が決まらなければ（XDG_CACHE_HOME が / で始まらない、macOS・Linux で HOME が空、など。Go の os.UserCacheDir がエラーを返すとき。update の INV-0409 と同じ規則）エラーにする。ディレクトリは、コンテナの中の /var/cache/koya にマウントする。
       環境変数 XDG_CACHE_HOME=/var/cache/koya、npm_config_cache=/var/cache/koya/npm、GOMODCACHE=/var/cache/koya/go-mod、UV_LINK_MODE=copy を、
       利用者が -e で渡した環境変数より前に置き、利用者が上書きできるようにする
     tolerance: 0
@@ -62,7 +65,7 @@ end_to_end:
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。2 回目以降のセットアップを速くするため。利用者が自分のキャッシュの置き場所を使いたいときに、koya が邪魔をしないため
   - id: E2E-0017
     statement: >-
-      共有フォルダーのボリュームの名前は、作業ディレクトリのものが <コンテナの名前>-unc、追加のマウント（-v）のものが <コンテナの名前>-unc-<-v の番号（1 から）>。
+      共有フォルダーのボリュームの名前は、作業ディレクトリのものが <コンテナの名前>-unc、追加のマウント（-v）のものが <コンテナの名前>-unc-<-v の番号（1 から。共有フォルダーでないものも含めた、すべての -v の中の順番）>。
       パスワードは、詳細ログでは password=*** と伏せて表示する。
       ボリュームは、koya rm・koya image rm -f・--rm のコマンドの終わり・コンテナの作成の失敗のとき（environment の INV-0009 の範囲で）に、コンテナと一緒に消す。
       ただし --rm では、koya が Ctrl-C 以外のシグナルで終わったとき、Ctrl-C を無視し始めるより手前で Ctrl-C で終わったとき、Windows の koya が Ctrl-C・Ctrl-Break で終わったとき（environment の INV-0012・INV-0013）は、コンテナもボリュームも残る（koya rm で消せる）。

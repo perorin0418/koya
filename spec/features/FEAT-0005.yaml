@@ -2,6 +2,7 @@ format: sdh/feature@1
 id: FEAT-0005
 title: koya run --rm（使い捨ての隔離環境）
 purpose: 一度きりのコマンドを、終わったらコンテナを消す隔離環境で実行できるようにする（人が決めた：2026-12-18）
+stories: [STORY-0001-ISOLATED-ENV]
 requirements:
   - id: REQ-0005-01
     ears: >-
@@ -17,6 +18,7 @@ requirements:
       Windows コンテナでは「run -d --name <使い捨ての名前> --entrypoint powershell.exe --label koya.oneshot=true <常駐と同じ作成の引数> localhost/koya/<プロファイル>:latest -NoLogo -NoProfile -Command while ($true) { Start-Sleep -Seconds 3600 }」になる。
       目印 koya.profile・koya.workdir・koya.hash・koya.opts の値は、同じオプションで常駐の隔離環境を作るときと同じ値にする。
       作成の失敗は、常駐の隔離環境と同じエラーの文（FEAT-0004）で終える
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。一時的な検証のため、毎回新しいコンテナで動かす
     touches:
@@ -27,6 +29,7 @@ requirements:
       koya run に --rm を付けたとき、システムは、使い捨ての隔離環境を作るのに先立って標準エラーへ出す、常駐の隔離環境の作成時の表示
       （「koya: コンテナ <名前> を作成します」、永続ホームのマウントの表示、パッケージのキャッシュのマウントの表示、共有フォルダーを CIFS でつなぐ表示。文は FEAT-0004・FEAT-0010）を、1 つも出してはならない。
       GPU を渡す表示（FEAT-0008）、DooD の検出の表示（FEAT-0009）、DooD の作成の直後の案内（FEAT-0009）、共有フォルダーのパスワードの問い合わせ（FEAT-0010）は、常駐の隔離環境を作るときと同じに出さなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -37,6 +40,7 @@ requirements:
       koya run に --rm を付けたとき、システムは、常駐の隔離環境の状態をエンジンから読み戻す（container inspect。FEAT-0004 の手順 (9)）が、常駐の隔離環境には触れてはならない。
       常駐の隔離環境があっても（running でも stopped でも）、それを起動せず、それに exec で入らず、それを消さず、
       作成時の設定の違いの警告と、イメージの更新の知らせ（environment の INV-0019。FEAT-0004 の REQ-0004-28・REQ-0004-29）を出してはならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。使い捨ては毎回新しく作るので、既存のコンテナに当てはまる INV-0011・INV-0019 は当てはまらない
     touches:
@@ -49,6 +53,7 @@ requirements:
       常駐の隔離環境が無いときと同じに行わなければならない。
       永続ホームとパッケージのキャッシュは、常駐の隔離環境と同じホストのディレクトリを使い（永続ホームの単位が project のときも、ディレクトリの名前は使い捨ての名前ではなくコンテナの名前とする）、
       常駐の隔離環境に入るときと同じに、無ければ作らなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -65,6 +70,7 @@ requirements:
       標準入力が端末で標準出力が端末でないときのシェルの警告（FEAT-0004 の REQ-0004-16）は、ここではなく、FEAT-0004 の手順 (12) で、常駐の隔離環境のときと同じに出す
       （使い捨ての隔離環境を作るのに先立って出すので、作成に失敗したときも出ている）。
       詳細ログは、この exec について「実行: <コマンドライン>」の行だけを出す（FEAT-0001 の REQ-0001-08 の (2)）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。終わったあとにコンテナを消すため、プロセスを置き換えない。
       Ctrl-C はコンテナの中のプロセスに届くので、Linux・macOS では koya 自身は終わらないようにする（Windows では Ctrl-C で koya も終わる。REQ-0005-08）
@@ -78,6 +84,7 @@ requirements:
       (2) 子プロセスの終了コードが 0 以外なら、koya 自身は標準エラーに何も足さずに、その終了コード（コンテナの中のコマンドの終了コードのほか、エンジン自身の失敗による終了コードも含む。子プロセスがシグナルで終わったときは、Go の ExitCode が -1 を返し os.Exit(-1) になるので、Linux・macOS では 255）。
       (3) exec の子プロセスを起動できなかったときは、標準エラーに「koya: <Go が返すエラーの文>」を出して 1（FEAT-0001 の REQ-0001-06・REQ-0001-10 の (3)）。
       どの場合も、使い捨ての隔離環境は消さなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。スクリプトから使ったときに、コンテナの中のコマンドの成否を受け取れるようにするため
     touches:
@@ -91,6 +98,7 @@ requirements:
       使い捨ての隔離環境を作るのに失敗したときは、この消し方を行わず、作成の失敗時の片付け（FEAT-0004 の REQ-0004-23。environment の INV-0009）だけを行う。
       そのため、作成の失敗で片付けなかったか片付けに失敗したコンテナは残る。名前がプロセス ID を含むので次の --rm では入らない。
       止まって残ったもの（作られて起動していないもの）は koya rm で、起動中のまま残ったもの（ユーザーの登録が済んでいないものなど）は koya rm -f（または koya image rm -f）で消せる
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。共有フォルダーのボリュームの設定にパスワードが残るため、コンテナと一緒に消す
     touches:
@@ -105,6 +113,7 @@ requirements:
       Windows の koya では、Go のランタイムは Ctrl-C と Ctrl-Break をどちらも SIGINT として扱い、コンソールを閉じる・ログオフ・シャットダウンを SIGTERM として扱う。
       signal.Ignore(os.Interrupt) をしても、Go のコンソールのハンドラーは、無視した SIGINT を「扱わなかった」として Windows に返すので、Windows の既定の処理が koya のプロセスを終わらせる。
       つまり Windows の koya では、REQ-0005-05 の (2) より後ろでも、Ctrl-C・Ctrl-Break で koya は終わり、使い捨ての隔離環境は消さない。コンソールを閉じたとき・ログオフ・シャットダウンのときも同じに消さない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Ctrl-C はコンテナの中のプロセスに任せる
     touches:
@@ -117,11 +126,16 @@ requirements:
       (2) --win を付けたら、Windows コンテナの使い捨ての隔離環境を作る（REQ-0005-01 の Windows コンテナの形）。--win と組めないオプション（--gpu・--dood・--pkg-cache）は、--rm が無いときと同じエラーにする（FEAT-0004）。
       (3) セッションは使わない。--session を明示したら（--session=false を除く）エラーにし、プロファイルの既定で有効なときは黙って使わない（FEAT-0006 の REQ-0006-03・REQ-0006-04）。
       (4) 使い捨ての隔離環境は、存在する間、常駐の隔離環境と同じ目印 koya.managed・koya.profile・koya.workdir を持つので、koya ls・koya stop・koya rm（FEAT-0007）と koya image rm（FEAT-0003）の対象になる。koya attach は常駐の隔離環境の名前しか見ないので、使い捨ての隔離環境にはつながない（FEAT-0006 の REQ-0006-11）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。使い捨ては毎回新しく作るので、「コンテナを作るときだけ効く」オプションも毎回効く
     touches:
       context: environment
       elements: [OneShotEnvironment, INV-0012, POL-0013, POL-0015, INV-0020, POL-0009, POL-0010]
+# 受入基準の共通の前提：koya のコマンドを動かす受入基準では、given・when に別の値を書いていない限り、本物のエンジン・設定・データに触れないように、次のとおりとする。
+# 環境変数 KOYA_RUNTIME は空、XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ
+# （Windows では APPDATA・LOCALAPPDATA・USERPROFILE も、macOS では HOME も一時ディレクトリ）。「AC-… と同じ偽の podman」と書いて引き継ぐものにも当てはまる。引き継ぐ元の受入基準が別の値を書いているときは、その値も引き継ぐ。
+# given に「設定ファイルを置く」とあるときは、その一時ディレクトリの XDG_CONFIG_HOME の下に置く。
 acceptance:
   - id: AC-0005-01
     requirement: REQ-0005-01
@@ -129,6 +143,7 @@ acceptance:
       Linux の機械で、作業ディレクトリ /tmp/x/proj（ホームでも最上位でもない）で、PATH に、渡された引数を記録する偽の podman がある。
       偽の podman は、info では rootless でないことを返し、base のイメージは今の内容のハッシュでビルド済み（image inspect が今のハッシュを返す）で、
       常駐の隔離環境の container inspect は失敗し（無い）、run・exec（ユーザーの登録の exec -u 0 と、コンテナに入る exec）・rm -f は成功し、volume ls は何も出さない
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ、KOYA_RUNTIME は空である（本物の設定・永続ホーム・キャッシュ・エンジンに触れない）
     when: >-
       koya run --rm --no-gpu --no-pkg-cache -e A=1 base -- true を実行する（koya のプロセス ID を <PID> とする）
     then: >-
@@ -243,7 +258,8 @@ acceptance:
     when: >-
       koya run --rm --no-gpu --no-pkg-cache base -- true を実行する（権限を外すのは、偽の podman が exec -u 0 を受け取ったとき、偽の podman 自身が行う）
     then: >-
-      標準エラーに「koya: 」で始まる、Go の exec の起動の失敗の文（permission denied を含む）が出て、終了コードは 1 である
+      標準エラーに「koya: 」で始まる、Go の exec の起動の失敗の文（permission denied を含む）が出て、終了コードは 1 である。
+      また、コンテナに入る exec の子プロセスだけを起動できないものに差し替えた、koya の処理の単体の検査では、起動の失敗のあとに rm -f <使い捨ての名前> が出る
   - id: AC-0005-14
     requirement: REQ-0005-07
     given: >-
@@ -329,6 +345,7 @@ acceptance:
       （info --format {{json .SecurityOptions}} には [] を返し、base のイメージは今の内容のハッシュでビルド済みで、常駐の隔離環境の container inspect は失敗し、run・exec -u 0・rm -f は成功し、volume ls は何も出さない）。
       コンテナに入る exec は、印のファイルを作ってから 10 秒待ち、終了コード 0 で終わる。作業ディレクトリはホームでも最上位でもないローカルのディレクトリ。
       koya は新しいプロセスグループ（CREATE_NEW_PROCESS_GROUP）で、コンソールを持って起動する
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME・APPDATA・LOCALAPPDATA・USERPROFILE は、それぞれ空の一時ディレクトリ、KOYA_RUNTIME は空である（本物の設定・永続ホーム・キャッシュ・エンジンに触れない）
     when: >-
       koya run --rm --no-gpu base -- true を実行し、印のファイルができたら、GenerateConsoleCtrlEvent で koya のプロセスグループに CTRL_BREAK_EVENT を送る
     then: >-

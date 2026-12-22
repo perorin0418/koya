@@ -2,12 +2,14 @@ format: sdh/feature@1
 id: FEAT-0012
 title: 本体の更新（self-update）と新しい版のお知らせ・古い実行ファイルの片付け
 purpose: 利用者が、新しい版に気づき、中身を確かめたうえで手間なく入れ替えられるようにする（人が決めた：2026-12-18）
+stories: [STORY-0001-ISOLATED-ENV]
 requirements:
   - id: REQ-0012-01
     ears: >-
       koya を起動したとき、システムは、引数の解釈（--verbose を取り除くことを含む）とサブコマンドの振り分けに先立って、条件によらず（引数が無くても、知らないサブコマンドでも、version・help でも）、
       本体の更新に古い実行ファイルの片付け（REQ-0012-18）を 1 回頼まなければならない。
       片付けの結果は、利用者に何も出さず、終了コードにも影響させない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。入れ替えのときに退避した古い実行ファイルを、どのサブコマンドで起動しても次の起動で片付けるため
     touches:
@@ -19,6 +21,7 @@ requirements:
       （<実行ファイル>.old。例：C:\Tools\koya.exe なら C:\Tools\koya.exe.old）を消さなければならない（Go の os.Remove。中身のあるフォルダーは消さない）。
       パスが分からないとき・消せないとき・ファイルが無いときは何もせず、エラーを返さない。
       Windows 以外の koya では、何もしない（<実行ファイル>.old があっても消さない）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows では実行中のファイルを上書きできないので、本体の更新は元のファイルを .old に退避して置き換える（REQ-0012-16）。その古い実行ファイルを片付けるため
     touches:
@@ -36,6 +39,7 @@ requirements:
       判定は (2)(3)(4)(5) の順に行う。
       どれにも当たらなければ（知らないサブコマンド、win の 2 つ目の引数が無いか _ で始まらないとき、各サブコマンドの -h を含む）、本体の更新に問い合わせ（REQ-0012-03〜05）、お知らせの文が返れば、標準エラーに「koya: <お知らせの文>」と改行を出し、
       それに続けてサブコマンドを振り分けなければならない（知らないサブコマンドなら、新しい版のお知らせの行に続けて FEAT-0001 の REQ-0001-03 のエラーの行が出る）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。標準エラーが端末（POL-0005）のときだけ確かめ、スクリプトから呼ばれたときに出力を汚したり待たせたりしないため。
       self-update・version・help は版そのものを扱うか一覧を出すだけなので確かめない。win の _ で始まるものは、管理者権限で動く自分自身の子なので確かめない
@@ -49,6 +53,7 @@ requirements:
       版の確認の記録の場所は、キャッシュの置き場所（Go の os.UserCacheDir が返すフォルダー）の下の koya/update-check.json とする。
       キャッシュの置き場所は、Linux など（Windows・macOS 以外）では環境変数 XDG_CACHE_HOME が空でなければその値（絶対パスでなければ決まらない）、空なら環境変数 HOME に /.cache を付けたもの（HOME も空なら決まらない）、
       macOS では HOME に /Library/Caches を付けたもの（HOME が空なら決まらない）、Windows では環境変数 LocalAppData の値（空なら決まらない）とする。キャッシュの置き場所が決まらないときを「記録の場所が決まらない」とする
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。開発版などは比べられないので確かめない
     touches:
@@ -70,6 +75,7 @@ requirements:
       (4) 書き換えた記録を、{"checked_at":"<時刻>","latest":"<タグ>"} の形（空白も改行も無く、checked_at、latest の順。<時刻> は Go の time.Time の JSON の形で、RFC 3339 に秒の小数を末尾の 0 を落として付け、時差は今の地域のもの）にし、
       記録のファイルのフォルダーを権限 0755 で作り（あれば作らない。途中のフォルダーも作る）、ファイルを権限 0644 で書く（あれば中身を置き換える。権限は umask で減る）。
       フォルダーを作れない・書けないときは、何も出さずに無視する
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。GitHub への問い合わせは 1 日に数回にし、それ以外の起動では前回の結果を使う。
       問い合わせに失敗しても確認した時刻は記録し、オフラインのときに毎回待たされないようにする。起動を遅くしないよう待ち時間を短くする。
@@ -83,6 +89,7 @@ requirements:
       お知らせの文「新しい版があります: <今の版> → <latest>（koya self-update で更新できます）」を入口に返さなければならない（入口が「koya: 」を付けて標準エラーに 1 行出す。REQ-0012-02）。
       latest が空か読めないとき、今の版が latest と同じか新しいときは、お知らせの文を返さない。
       <今の版> と <latest> は、読み方で捨てる部分（先頭の v・- と + から右）も含めて、元の文字列のまま出す
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -95,6 +102,7 @@ requirements:
       読めないとき（位置引数より右にあっても）は、エラー「<flag パッケージのエラーの文>」、空行、self-update の使い方を、この順でつないだ文で終わる。
       最後まで読めて、位置引数が 1 つでもあるときは、self-update の使い方の文そのものをエラーの文にして終わる（標準エラーには「koya: 」に続けて使い方の文が出て、使い方の末尾の改行に、エラーの行の改行が続く）。
       これらのときは、GitHub に問い合わせない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。名前を upgrade にしなかったのは、イメージやコンテナの更新と区別するため
     touches:
@@ -111,6 +119,7 @@ requirements:
       取得が失敗したとき（REQ-0012-08 の 200 以外を含む）は、エラー「最新リリースを調べられません: <取得のエラーの文>」で終わる。
       本文の Unmarshal がエラーを返すとき（構文の誤り・型の不一致を含む。{"tag_name":1} も当たる）は、エラー「最新リリースの情報を読めません: <Go 1.24 の encoding/json のエラーの文>」で終わる。
       tag_name が無い・空のときは、最新のタグを空とする（エラーにしない）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。リリースの配布物は GitHub Releases に添付する
     touches:
@@ -119,14 +128,16 @@ requirements:
   - id: REQ-0012-08
     ears: >-
       本体の更新と新しい版のお知らせが HTTP で GET するとき（最新のリリース・checksums.txt・配布物のどれも）、システムは、すべての要求に見出し User-Agent: koya-self-update を付けなければならない。
-      取得先の URL が <API の基点>（本番は https://api.github.com/）で始まるときだけ、Accept: application/vnd.github+json と、環境変数 GITHUB_TOKEN が空でなければ Authorization: Bearer <GITHUB_TOKEN の値> を付ける（それ以外の URL、たとえば配布物の取得には付けない）。
+      取得先の URL が <API の基点>（本番は https://api.github.com/）で始まるときだけ、Accept: application/vnd.github+json と、環境変数 GITHUB_TOKEN が空でなければ Authorization: Bearer <GITHUB_TOKEN の値> を付ける（それ以外の URL、たとえば配布物を最初に要求するときは付けない）。
       本番の <API の基点> は https://api.github.com/ で固定（REQ-0012-07）なので、本番ではこの条件は update の INV-0404 の条件（取得先の URL の文字列が https://api.github.com/ で始まる）と同じになる。
       受入基準で <API の基点> を偽の API のサーバーに差し替えたときは、偽の API のサーバー（http:// でポート付きの URL）への要求にも Accept と Authorization が付く（差し替えは受入基準のためだけ）。
       リダイレクトは Go の http.Client の既定どおりたどる（9 回までたどり、10 回目のリダイレクトでは要求を出さずに、Go の http.Client の既定の CheckRedirect が返すエラーの文（Get "<10 回目のリダイレクト先の URL>": に続けて、10 回のリダイレクトで止めたことを示す英語の文。正確な文は AC-0012-22）とする）。
       応答の状態が 200 以外なら、エラー「<URL>: <状態>」とする（<URL> はリダイレクトで移った URL でなく、最初に要求した URL。<状態> は Go の Response.Status。例：404 Not Found）。
       つながらないとき・タイムアウトのときは Go の http.Client のエラーの文（例：Get "<URL>": context deadline exceeded (Client.Timeout exceeded while awaiting headers)）とする。
       200 なら本文をすべて読む（大きさの上限は設けない）。
-      タイムアウト（要求を出す時から本文を読み終える時まで）は、self-update の取得では 2 分、版の確認の問い合わせでは 3 秒とする
+      タイムアウト（要求を出す時から本文を読み終える時まで）は、self-update の取得では 2 分、版の確認の問い合わせでは 3 秒とする。
+      Accept と Authorization を付けるかは、最初に要求する URL で決める。リダイレクトされたときに見出しを引き継ぐかは、Go の http.Client の既定のとおりとする（Accept は引き継ぎ、Authorization は同じホストかそのサブドメインのときだけ引き継ぐ）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。GITHUB_TOKEN は、API の回数制限に引っかかったとき用（任意）
     touches:
@@ -137,6 +148,7 @@ requirements:
       版を読むとき、システムは、(1) 先頭の v を 1 つだけ除き（V は除かない）、(2) 最初の - か + から右をすべて捨て、(3) 残りを . で分けて、ちょうど 3 つになり、どれも Go の strconv.Atoi で整数として読めるときだけ、読めるとしなければならない（01 は 1 と読む。空の部分・数字以外の文字・int に収まらない数があれば読めない）。
       2 つの版を比べるときは、どちらかが読めなければ「比べられない」とし、どちらも読めれば 3 つの数を左から順に比べ、最初に違う数の大小で決め、3 つとも同じなら同じとする（捨てた部分は比べないので、v0.4.0-dev と v0.4.0 は同じ、v1.2.3 と 1.2.3 は同じ）。
       Go の疑似版（v0.0.0-<日時>-<コミット>）は 0.0.0 として読める
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。本体の更新（POL-0401）と新しい版のお知らせ（POL-0402）の両方がこの読み方を使う
     touches:
@@ -150,6 +162,7 @@ requirements:
       (2) --check も --force も無いときは、比べられなければ、エラー「今の koya の版（<今の版>）が分からないため、更新するか判断できません。最新版 <タグ> に入れ替えるなら --force を付けてください」で終わる。
       今の版が同じか新しければ「最新です（<今の版>）」と改行を標準出力に出し、入れ替えずに終了コード 0 で終わる。今の版が古ければ REQ-0012-11 の入れ替えを行う。
       (3) --force があり --check が無いときは、比べた結果によらず（比べられなくても、同じでも、今の版の方が新しくても）REQ-0012-11 の入れ替えを行う
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。版が分からない開発版を、利用者の意図なしに入れ替えないため
     touches:
@@ -161,6 +174,7 @@ requirements:
       (2) 標準エラーに「koya: <タグ> を取ってきます」と改行を出し、(3) 配布物を取って確かめ、実行ファイルを取り出し（REQ-0012-12〜14）、(4) (1) のパスの実行ファイルを入れ替え（REQ-0012-15〜17）、
       (5) 標準出力に「koya を更新しました: <今の版> → <タグ>（<(1) のパス>）」と改行を出して終了コード 0 で終わる、を (1)〜(5) の順に行わなければならない。
       (3)(4) が失敗したときは、そのエラーの文で終わる（(2) の行は出たまま）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -172,6 +186,7 @@ requirements:
       その名前の添付がリリースの添付に無ければ、エラー「<タグ> には <GOOS>/<GOARCH> 向けのファイル（<配布物の名前>）がありません」で終わる。
       リリースの添付に checksums.txt が無ければ、エラー「<タグ> に checksums.txt がないため、中身を確かめられません」で終わる。
       確かめる順は、配布物、checksums.txt の順とし、どちらかで終わるときは何も取得しない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。リリースのスクリプトが作る名前（FEAT-0013）と一致させるため
     touches:
@@ -185,6 +200,7 @@ requirements:
       (3) 配布物を取得し（失敗したら、エラー「<配布物の名前> を取ってこられません: <取得のエラーの文>」で終わる）、
       (4) 配布物の SHA-256 を小文字の 16 進にしたものが期待値と違えば、エラー「<配布物の名前> のチェックサムが合いません（期待: <期待値>、実際: <計算した値>）」で終わる、を (1)〜(4) の順に行わなければならない。
       これらのどれかで終わるとき、実行ファイルには触れない（一時ファイルも作らない）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。checksums.txt は sha256sum の出力の形（<ハッシュ>  <名前>、バイナリの印の * 付きも読む）
     touches:
@@ -199,6 +215,7 @@ requirements:
       当てはまる項目が無ければ、エラー「<配布物の名前> の中に <koya.exe か koya> がありません」で終わる。
       zip・gzip・tar として読めないとき、項目を開けないとき、選んだ項目の中身を読むときに失敗したとき（zip の CRC が合わない、tar が途中で切れているなど）は、
       Go の archive/zip・compress/gzip・archive/tar・io のエラーの文をそのままエラーの文にして終わる（例：zip: not a valid zip file、gzip: invalid header、zip: checksum error、unexpected EOF）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。配布物は、フォルダー <名前>/ の中に実行ファイルを入れたもの（INV-0401）
     touches:
@@ -213,6 +230,7 @@ requirements:
       (5) Windows 以外の koya では、一時ファイルの名前を入れ替える先のパスへ変える（Go の os.Rename。失敗したら REQ-0012-17 の文で終わる）、Windows の koya では REQ-0012-16 のとおりにしなければならない。
       一時ファイルは、成否にかかわらず、終えるときに消そうとする（名前を変え終えていれば、もう無いので何も起きない。消せなくても無視する）。
       (1)〜(5) のどこで失敗したときも、入れ替える先のファイルは元のまま残る。ただし、Windows で REQ-0012-16 の (3) と、.old を戻すことがどちらも失敗したときを除く（そのときは入れ替える先が無く、<入れ替える先>.old が残る）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。同じフォルダーに一時ファイルを書いてから名前を変えるので、途中で失敗しても元のファイルは壊れない
     touches:
@@ -225,6 +243,7 @@ requirements:
       (3) 一時ファイルの名前を入れ替える先のパスへ変える、を (1)〜(3) の順に行わなければならない。
       (3) が失敗したときは、<入れ替える先>.old の名前を入れ替える先のパスへ戻し（結果は見ない）、(3) のエラーの文（REQ-0012-17 の案内は付けない）で終わる。
       成功したときは、<入れ替える先>.old を残す（次の起動で REQ-0012-18 が消す）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Windows では実行中のファイルを上書きできないが、名前は変えられるため
     touches:
@@ -235,11 +254,16 @@ requirements:
       一時ファイルを作れなかったとき（REQ-0012-15 の (2)）、Windows 以外で一時ファイルの名前を変えられなかったとき（REQ-0012-15 の (5)）、Windows で入れ替える先の名前を変えられなかったとき（REQ-0012-16 の (2)）、
       システムは、そのエラーが権限のエラー（Go の errors.Is(err, os.ErrPermission)）なら、エラー「<入れ替える先のフォルダー> に書き込めません。管理者権限で実行するか（例: sudo koya self-update）、書き込める場所に置いた koya で実行してください: <Go のエラーの文>」で終わり、
       権限のエラーでなければ、Go のエラーの文をそのままエラーの文にして終わらなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。/usr/local/bin など書き込めない場所に置いている場合は sudo koya self-update を使ってもらうため
     touches:
       context: update
       elements: [INV-0407]
+# 受入基準の共通の前提：koya のコマンドを動かす受入基準では、given・when に別の値を書いていない限り、本物のエンジン・設定・データに触れないように、次のとおりとする。
+# 環境変数 KOYA_RUNTIME は空、XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ
+# （Windows では APPDATA・LOCALAPPDATA・USERPROFILE も、macOS では HOME も一時ディレクトリ）。「AC-… と同じ偽の podman」と書いて引き継ぐものにも当てはまる。引き継ぐ元の受入基準が別の値を書いているときは、その値も引き継ぐ。
+# given に「設定ファイルを置く」とあるときは、その一時ディレクトリの XDG_CONFIG_HOME の下に置く。
 acceptance:
   - id: AC-0012-01
     requirement: REQ-0012-01
@@ -532,6 +556,16 @@ acceptance:
       koya self-update を実行する
     then: >-
       標準エラーの 2 行目は「koya: checksums.txt を取ってこられません: <偽の配布のサーバーの URL>/sums: 404 Not Found」（リダイレクト先でなく、最初に要求した URL）で、終了コードは 1 である
+  - id: AC-0012-44-REDIRECT-HEADERS
+    requirement: REQ-0012-08
+    given: >-
+      取得の処理の単体の検査で、<API の基点> は偽の API のサーバーの URL（ホストは 127.0.0.1）、GITHUB_TOKEN の値は abc である。偽の API のサーバーは、/other への要求に、別のホスト名（localhost）の偽のサーバーの /got への 302 を返し、
+      /same への要求に、同じホスト（127.0.0.1）の /got への 302 を返す。どちらの /got も、受けた要求の見出しを記録して 200 を返す
+    when: >-
+      <API の基点>other と <API の基点>same を、それぞれ取得する
+    then: >-
+      どちらの取得も成功し、最初の要求には User-Agent: koya-self-update、Accept: application/vnd.github+json、Authorization: Bearer abc が付く。
+      リダイレクト先の /got への要求には、どちらも User-Agent: koya-self-update と Accept: application/vnd.github+json が付く。Authorization: Bearer abc は、同じホストの /got には付き、別のホスト名の /got には付かない
   - id: AC-0012-23
     requirement: REQ-0012-09
     given: >-

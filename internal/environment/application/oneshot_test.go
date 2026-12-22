@@ -417,3 +417,33 @@ func TestAC_0005_28_WinConflictsWithRm(t *testing.T) {
 		}
 	}
 }
+
+// AC-0010-22-KEEP-HOME: 使い捨てのコンテナを消しても、永続ホームとパッケージのキャッシュのディレクトリは残る。
+func TestAC_0010_22_OneshotKeepsHome(t *testing.T) {
+	h := newHarness(t)
+	var keep []string
+	for _, d := range []string{filepath.Join(h.data, "koya", "home", "base"), filepath.Join(h.cache, "koya", "pkg-cache", "base")} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		f := filepath.Join(d, "keep")
+		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		keep = append(keep, f)
+	}
+	o := noGPU(opts("base", "true"))
+	o.Home = true
+	h.mustRun(rm(o))
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	if !h.fe.has("rm -f " + h.oneshot("base")) {
+		t.Fatalf("使い捨てが消されていない: %q", h.fe.joined())
+	}
+	for _, f := range keep {
+		_, err := os.Stat(f)
+		t.Logf("実際: %s の有無のエラー=%v", filepath.Base(filepath.Dir(filepath.Dir(f)))+"/base/keep", err)
+		if err != nil {
+			t.Errorf("消えている: %v", err)
+		}
+	}
+}

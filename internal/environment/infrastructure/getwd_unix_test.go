@@ -5,6 +5,7 @@ package infrastructure
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -38,6 +39,9 @@ func TestAC_0004_55_GetwdRemoved(t *testing.T) {
 	_, err := Getwd()
 	logActual(t, "エラー", err)
 	if err == nil || err.Error() != "getwd: no such file or directory" {
-		t.Skip("この OS では文が違う:", err)
+		if runtime.GOOS != "linux" {
+			t.Skip("Linux のほかでは文が違う:", err)
+		}
+		t.Fatalf("エラー %v", err)
 	}
 }

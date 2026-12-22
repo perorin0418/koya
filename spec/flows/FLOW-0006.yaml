@@ -4,7 +4,7 @@ title: プロファイルが決める既定を、イメージから隔離環境�
 carries: ProfileDefaults
 steps:
   - context: engine
-    produces: ImageState         # 読み戻したイメージの目印 koya.home・koya.session
+    produces: ImageState         # 読み戻したイメージの目印 koya.home・koya.session（1 つずつ文字列で渡す。REL-0006 の注釈）
   - context: profile
     via: REL-0006                # イメージの目印から、プロファイルが決める既定（永続ホーム・セッションを使うか）を作る
   - context: environment
@@ -15,7 +15,7 @@ end_to_end:
       プロファイルが決める既定は、プロファイルのイメージの目印 koya.home・koya.session の値が、前後の空白を取って true とちょうど同じ文字列のとき（大文字・小文字を区別する。True・TRUE は同じでない）「使う」、それ以外（目印が無い・イメージが無い・読めない）のとき「使わない」とする。
       永続ホームは E2E-0015 の順で、目印 koya.home を最後の候補として決める。
       セッションは、次の順に決める。(1) --session（値を付けない、--session=true、または --session=<false と true 以外の名前>）を付けたら使う。--session=false か --no-session を付けたら使わない。
-      (2) どれも付けていなければ、--rm でなく、標準入力と標準出力がどちらも端末で、既存のコンテナが古くなく（E2E-0009）、目印 koya.session の既定が「使う」のときだけ使う。
+      (2) どれも付けていなければ、--rm でなく、標準入力と標準出力がどちらも端末で、既存のコンテナが無いか、あっても古くなく（E2E-0009）、目印 koya.session の既定が「使う」のときだけ使う。
       (1) で使うと決まったときに、--rm ならエラー、標準入力と標準出力のどちらかが端末でなければエラーにする（(2) で決まるときは、これらに当たらない）
     tolerance: 0
     rationale: >-

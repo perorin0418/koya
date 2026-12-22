@@ -1,0 +1,51 @@
+format: sdh/resolutions@1
+bundle: field
+entries:
+    - key: F7:field-out-5
+      rule: F7
+      title: ""
+      how: fixed
+      note: 視野外の 5 件目（リリースのワークフロー）に入っていた決まり（タグ名の形で公開のしかたを分ける、正式版の番号、Go の版など）を ADR-0004 に移し、視野外には検査しないものと確かめ方だけを残した
+      by: 16815485+perorin0418@users.noreply.github.com
+      at: "2026-12-21T15:53:29Z"
+      via: resolve
+    - key: F3:field-map-1
+      rule: F3
+      title: '`cmd/koya/**` は、ほかの割り当て（`internal/{コンテキスト}/{層}/**`）と置き場所の形が違います。この下のコードは、隔離環境（environment） の presentation 層のコードとして検査されます。'
+      how: accepted
+      note: cmd/koya/ は利用者のコマンドを各コンテキストの表示層へ振り分けるだけの入口で、いちばん多く使う koya run が隔離環境のものです。environment の presentation 層に置くのは、ストーリーの『コマンド一つで入る』とも合っています。
+      by: ai-panel
+      at: "2026-12-21T16:00:04Z"
+      via: panel
+    - key: F3:field-map-10
+      rule: F3
+      title: '`profiles/**` は、ほかの割り当て（`internal/{コンテキスト}/{層}/**`）と置き場所の形が違います。この下のコードは、プロファイル（profile） の infrastructure 層のコードとして検査されます。'
+      how: accepted
+      note: profiles/ にあるのは同梱プロファイルのファイル（Dockerfile・bashrc・tmux.conf・.ps1）と、それを埋め込む embed.go だけです。プロファイルが読み込む外部のデータとして profile の infrastructure 層に置くのは筋が通っています。
+      by: ai-panel
+      at: "2026-12-21T16:00:04Z"
+      via: panel
+    - key: F3:field-map-19
+      rule: F3
+      title: '`scripts/**` は、ほかの割り当て（`internal/{コンテキスト}/{層}/**`）と置き場所の形が違います。この下のコードは、本体の更新（update） の infrastructure 層のコードとして検査されます。'
+      how: accepted
+      note: scripts/ にあるのは build-release.sh の 1 つだけで、配布物の名前と checksums.txt の約束を self-update と共有します。update の infrastructure 層に置けば、その約束を同じコンテキストで検査できます。
+      by: ai-panel
+      at: "2026-12-21T16:00:04Z"
+      via: panel
+    - key: F4:field-reader-dockerfile
+      rule: F4
+      title: 4 つの言語は、sdh コマンドが解析できないので、AI が読みます（目視）。
+      how: accepted
+      note: Dockerfile・シェル・tmux の設定・PowerShell は sdh コマンドが解析できません。profiles/ と scripts/ の実際のファイルの拡張子とファイル名は、4 つの目視の読み方で漏れなく覆われています。同梱プロファイルは旧版を 1 文字も変えずに持ち込むもので（ADR-0003）、ファイルそのものを目視で見るのが適切です。
+      by: ai-panel
+      at: "2026-12-21T16:00:04Z"
+      via: panel
+    - key: F6:field-out
+      rule: F6
+      title: 次の 10 件は、sdh コマンドが検査しません。検査しないまま進めてよいですか。
+      how: accepted
+      note: 10 件はどれも、koya のソースに無いもの（外部のソフト・OS・サービス・利用者の環境）か、sdh コマンドが読まないもの（2 つのワークフローと直下の設定）です。どの件にも、実機や Actions の実行、目視など、別の確かめ方が書いてあります。決まりを含んでいた視野外の 5 件目は、決まりを ADR-0004 へ移して直してあります。
+      by: ai-panel
+      at: "2026-12-21T16:00:04Z"
+      via: panel

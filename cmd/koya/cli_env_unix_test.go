@@ -562,3 +562,90 @@ func TestAC_0010_14_RmVolumesCLI(t *testing.T) {
 		t.Error("4: volume rm を出しました")
 	}
 }
+
+// 次の 6 つは、DooD のソケットや nerdctl の設定を調べられないとき、koya run --dood がそのエラーで終わり、作成の run を出さないこと。
+func expectDoodError(t *testing.T, c *cli, bin, name, want string) [][]string {
+	t.Helper()
+	r := c.run("run", "--dood", "--no-gpu", "base", "--", "true")
+	calls := c.calls(bin)
+	t.Logf("実際: %s: 終了コード=%d、標準エラー=%s", name, r.code, actualQ(r.stderr))
+	logCalls(t, bin, calls)
+	if r.code != 1 || !strings.HasSuffix(r.stderr, "koya: "+want+"\n") || createRun(calls) != nil {
+		t.Errorf("%s: %+v %q", name, r, lines(calls))
+	}
+	return calls
+}
+
+func podmanDoodCLI(t *testing.T, rootless bool, socket string) *cli {
+	c := newCLI(t)
+	c.fake("podman",
+		rule{`"info --format {{.Host.RemoteSocket.Path}}	{{.Host.RemoteSocket.Exists}}"`, socket},
+		rule{`"info --format {{.Host.Security.Rootless}}"`, "echo " + strconv.FormatBool(rootless) + "; exit 0"})
+	c.built("podman", "base")
+	c.env["KOYA_RUNTIME"] = "podman"
+	return c
+}
+
+func TestAC_0009_04_PodmanSocketMissingCLI(t *testing.T) {
+	const missing = "printf 'unix:///run/user/1000/podman/podman.sock\\tfalse\\n'; exit 0"
+	const head = "podman の API のソケット（/run/user/1000/podman/podman.sock）がありません。"
+	expectDoodError(t, podmanDoodCLI(t, true, missing), "podman", "rootless", head+"systemctl --user enable --now podman.socket で有効にしてください")
+	expectDoodError(t, podmanDoodCLI(t, false, missing), "podman", "rootful", head+"sudo systemctl enable --now podman.socket で有効にしてください")
+}
+
+func TestAC_0009_05_PodmanSocketErrorsCLI(t *testing.T) {
+	for _, x := range []struct{ name, body, want string }{
+		{"(a)", "echo boom >&2; exit 125", "podman の API のソケットの場所を調べられません: podman info: boom"},
+		{"(b)", "printf '\\ttrue\\n'; exit 0", "podman の API のソケット（true）がありません。systemctl --user enable --now podman.socket で有効にしてください"},
+		{"(c)", "printf 'unix://\\ttrue'; exit 0", "podman の API のソケットの場所が分かりません"},
+	} {
+		expectDoodError(t, podmanDoodCLI(t, true, x.body), "podman", x.name, x.want)
+	}
+}
+
+func TestAC_0009_11_NerdctlErrorsCLI(t *testing.T) {
+	help := func(s string) rule { return rule{`"--help"`, "/bin/cat <<'EOF'\n" + s + "\nEOF\nexit 0"} }
+	all := strings.Replace(sixDefaults, "CNIPATH", "/opt/cni/bin", 1)
+	five := strings.Join(strings.Split(all, "\n")[:5], "\n")
+	tcp := strings.Replace(all, "/run/containerd/containerd.sock", "tcp://10.0.0.1:1234", 1)
+	c := nerdctlCLI(t, "/opt/cni/bin", "/usr/bin/nerdctl", rule{`"info --format {{json .SecurityOptions}}"`, `echo '["name=rootless"]'; exit 0`})
+	calls := expectDoodError(t, c, "nerdctl", "(a)", "--dood は rootless の nerdctl では使えません")
+	if hasCall(calls, "--help") >= 0 {
+		t.Errorf("(a) --help が渡された")
+	}
+	expectDoodError(t, nerdctlCLI(t, "/opt/cni/bin", "/usr/bin/nerdctl", help(five)), "nerdctl", "(b)", "nerdctl の --cni-netconfpath の値が分かりません（nerdctl --help に既定値がありません）")
+	calls = expectDoodError(t, nerdctlCLI(t, "/opt/cni/bin", "/usr/bin/nerdctl", help(tcp)), "nerdctl", "(c)", "--dood はソケットでつなぐ containerd でだけ使えます（今のつなぎ先: tcp://10.0.0.1:1234）")
+	if hasCall(calls, "info", "--mode") >= 0 {
+		t.Errorf("(c) info --mode native が渡された")
+	}
+	expectDoodError(t, nerdctlCLI(t, "/opt/cni/bin", "/usr/bin/nerdctl", rule{`"--help"`, "echo bad >&2; exit 1"}), "nerdctl", "(d)", "nerdctl の設定を調べられません: nerdctl --help: bad")
+}
+
+func TestAC_0009_15_NerdctlInspectFailsCLI(t *testing.T) {
+	c := nerdctlCLI(t, "/opt/cni/bin", "/usr/bin/nerdctl", rule{`"inspect --mode"*`, "echo gone >&2; exit 1"})
+	calls := expectDoodError(t, c, "nerdctl", "inspect の失敗", "nerdctl の本体の場所を調べられません: nerdctl inspect: gone")
+	if hasCall(calls, "rm", "-f", "abc123") < 0 {
+		t.Errorf("調べるコンテナが消されていない: %q", lines(calls))
+	}
+}
+
+func TestAC_0009_21_NerdctlProbeFailsCLI(t *testing.T) {
+	for _, x := range []struct{ name, body, want string }{
+		{"(a)", "echo 'no image' >&2; exit 1", "nerdctl の本体の場所を調べるコンテナを作れません: nerdctl create: no image"},
+		{"(b)", "exit 0", "nerdctl の本体の場所を調べるコンテナの ID が分かりません"},
+	} {
+		c := nerdctlCLI(t, "/opt/cni/bin", "/usr/bin/nerdctl", rule{`"create --net"*`, x.body})
+		calls := expectDoodError(t, c, "nerdctl", x.name, x.want)
+		if hasCall(calls, "rm") >= 0 || hasCall(calls, "inspect", "--mode") >= 0 {
+			t.Errorf("%s: %q", x.name, lines(calls))
+		}
+	}
+}
+
+func TestAC_0009_22_NerdctlPluginsFailCLI(t *testing.T) {
+	c := nerdctlCLI(t, "/opt/cni/bin", "/usr/bin/nerdctl", rule{`"info --mode"*`, "echo 'no plugins' >&2; exit 1"})
+	calls := expectDoodError(t, c, "nerdctl", "プラグインの情報", "containerd のプラグインの情報を調べられません: nerdctl info: no plugins")
+	if hasCall(calls, "create") >= 0 {
+		t.Errorf("調べるコンテナを作っている: %q", lines(calls))
+	}
+}

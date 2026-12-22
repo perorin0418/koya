@@ -1,0 +1,114 @@
+format: sdh/panel@1
+bundle: verify
+story: STORY-0001-ISOLATED-ENV
+delegation: "2026-12-21T15:52:26Z"
+round: 1
+result: approved
+at: "2026-12-22T02:01:11Z"
+tool_version: 0.9.5
+files:
+    - path: spec/contexts/engine/model.yaml
+      blob: f9ba959c1d0e90be0adcd88fdbff92d8c1c42e4b
+    - path: spec/contexts/environment/model.yaml
+      blob: 2c6991c46975c83955d5047cfe4d983c7fe04759
+    - path: spec/contexts/profile/model.yaml
+      blob: 642e40cc07d562e7d92c5abfaa36b069ac942bb1
+    - path: spec/contexts/update/model.yaml
+      blob: 563ec5015c97036ed10b5288183b65f21cd7e422
+    - path: spec/features/FEAT-0001.yaml
+      blob: a897d7d78a79f556f540c24c69e7cb32b838d8f7
+    - path: spec/features/FEAT-0002.yaml
+      blob: 928c587fb81d838eb0cea63f62fa1c61e6547f1e
+    - path: spec/features/FEAT-0003.yaml
+      blob: 707a40bdbd97955e4966c0f54a013862112015a0
+    - path: spec/features/FEAT-0004.yaml
+      blob: 25289f2b74708954c02fcbf113e6223bb0736fb0
+    - path: spec/features/FEAT-0005.yaml
+      blob: dc1fe792accbb211df7a2a99087aa1296b4a7b25
+    - path: spec/features/FEAT-0006.yaml
+      blob: a2da20b335b52debab33e1cebe33ec4e49bb095b
+    - path: spec/features/FEAT-0007.yaml
+      blob: 3051358603f2e3ad9dfd26f9513d369f1f6d585d
+    - path: spec/features/FEAT-0008.yaml
+      blob: 56b077b614c47beb427063c3122bc46bb61f575b
+    - path: spec/features/FEAT-0009.yaml
+      blob: e16c6764b11a106bb42b7c1291a6df82c97b5a13
+    - path: spec/features/FEAT-0010.yaml
+      blob: 3ed612f0a376b0a6750c0efd653cdb17a667154d
+    - path: spec/features/FEAT-0011.yaml
+      blob: ece40c087d6a6bea748bd277235b9519806b1569
+    - path: spec/features/FEAT-0012.yaml
+      blob: 53da03d7a88443a82cf9095ce3440bd84b70ad6b
+    - path: spec/features/FEAT-0013.yaml
+      blob: 2703df5515b3ddff110eb14377d18da038042f40
+    - path: spec/flows/FLOW-0001.yaml
+      blob: 5b574fb3c433ca442102577f3a1ae66ed40b1e73
+    - path: spec/flows/FLOW-0002.yaml
+      blob: 507c8d9ad4c807ce3fcbb5b32425b749da90aaf5
+    - path: spec/flows/FLOW-0003.yaml
+      blob: 1e579c99a0d358ff7effdcb644bb144a36bb4780
+    - path: spec/flows/FLOW-0004.yaml
+      blob: 03bc84788bf81bffe9d9828b1927517fc1cfe230
+    - path: spec/flows/FLOW-0006.yaml
+      blob: a04bcad0bfa8cb059b8dc15f54ecad003e9c09b9
+    - path: spec/flows/FLOW-0007.yaml
+      blob: d4f4aa25cbd1e14a4b2fe78c8fa82a2f36a80812
+    - path: spec/flows/FLOW-0008.yaml
+      blob: 21a87ec4833c367c6bc876f331492960cfc48296
+    - path: spec/flows/FLOW-0009.yaml
+      blob: f35915a63cdacf190684884d838d97aedd00fb72
+    - path: spec/flows/FLOW-0010.yaml
+      blob: 5017c9ab6306a2e718c2aeeb098339b5b0cc8e6b
+    - path: spec/flows/FLOW-0011.yaml
+      blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
+votes:
+    - panelist: advocate-1
+      stance: advocate
+      vote: approve
+      reason: ストーリーの「コマンド一つで入りたい」「ホストのファイルや設定を壊されない」に照らし、オプション無しの koya run の作成の引数の全体を AC-0004-66 のテストが固定し、つなぐものが作業ディレクトリとパッケージのキャッシュ（GPU があればデバイスとラベルの無効化、プロファイルの既定なら永続ホーム）だけと確かめていて、人の答えとも合う。受領証（f37553f8、dirty でない）は受入基準 434 件すべて合格、go vet の指摘 0 件で、本番のコードの変更は注釈 2 か所だけなので「振る舞いは旧版のまま」も保たれており、次へ進めてよい。
+      concerns:
+          - 読む順を Windows → Linux に変えた件は、今の CI の実行 50948701443 の 2 つの結果でも確かめた。不合格はどちらも 0 件、Windows で skip したテストは 16 件（AC-0013-01〜06 と AC-0012 の 10 件）。AC-0013-01〜06 は Linux の結果で合格しており、順番の変更で不合格が隠れてはいない。ただし後に読んだ結果が上書きする作りなので、次からも不合格が 0 件かを両方の結果で確かめるとよい。
+          - AC-0012 の 10 件（本体の更新とお知らせの一部）は Windows では skip で、合格の根拠は Linux の実行である。Windows での入れ替えに固有の動きの確かめとは分けて読む必要がある。進めるのを止める理由にはならない。
+          - AC-0004-66・AC-0011-42 など、新しい受入基準の多くは偽のエンジンに渡す引数で確かめている。本物のエンジンでの隔離の強さそのものは、この受領証の範囲の外にある。
+          - AC-TEST の警告 7 件は、キーワード付きの ID（AC-0004-66-DEFAULT-MOUNTS など）をテスト名から短く読んだもの。受領証では 7 件とも正しい ID で pass になっている。sdh の側の課題として残すとよい。
+          - SIGNOFF-STALE は前の verify の審査が失効したという知らせで、今回の審査を記録すれば解ける見込み。記録の後に sdh check で消えたことを確かめてほしい。
+    - panelist: advocate-2
+      stance: advocate
+      vote: approve
+      reason: ストーリーの「コマンド一つで隔離環境に入る」と「ホストのファイルや設定を壊されない」に照らし、受領証（f37553f8…、dirty でない）で受入基準 434 件がすべて合格している。特に AC-0004-66-DEFAULT-MOUNTS が、オプションなしの koya run の作成の引数の全体を確かめ、ホストのものをつなぐのは作業ディレクトリとパッケージのキャッシュ（GPU があればデバイス）だけだと示しており、人の答えの約束の境目と合う。本番のコードの変更は注釈だけで、旧版の振る舞いを変えていない。
+      concerns:
+          - 読む順を Windows → Linux に変えた件は、結果を隠していない。CI の実行 50948701443 の 2 つの結果ファイルを検索し、fail は 0 件、Windows の skip は 16 件（AC-0013-01〜06 を含む）、Linux の skip は補助の TestHelperExecProcess の 1 件だけと確かめた。AC-0013-01〜06 は Linux の結果で合格している。
+          - 結果ファイルの中にはコミットの記録が無い。同じコミットの実行から取ってきたことは、材料の説明とファイルの置き場所の実行番号によるもので、GitHub の側では確かめていない。
+          - 判断票の V6 は読んだファイルを「1 件」と書いているが、受領証のコマンドは Windows と Linux の 2 件を読んでいる。記録の理由には 2 件と書くのがよい。
+          - キーワード付きの ID の AC-TEST の警告 7 件は、受領証では 7 件とも正しい ID で pass になっているので、進める妨げにならない。sdh の側の誤りとして別に知らせるとよい。
+          - SIGNOFF-STALE（verify の審査の失効）は、この合議の結果を記録し直して解消する必要がある。
+          - 多くの受入基準は偽のエンジンで確かめている。本物の Windows コンテナのデーモンを通した起動は、見た範囲の受領証の証拠には無い。振る舞いは旧版のままなので、反対の理由にはしない。
+    - panelist: neutral-1
+      stance: neutral
+      vote: approve
+      reason: ストーリーの「今いるディレクトリをマウントした隔離環境をコマンド一つで起動して入る」「ホストのファイルや設定を壊されない」に当たる受入基準が、既定でつなぐものの全体（AC-0004-66）・書いていないプロファイルのコンテナに触れない（AC-0007-34）・永続ホームを残す（AC-0010-22）も含めて 434 件すべて合格し、本番のコードの変更は注釈 2 か所だけで「振る舞いは旧版のまま」という人の答えとも合う。受領証は dirty でなく、読ませた CI の結果にも不合格が無いので、次へ進めてよい。
+      concerns:
+          - 受領証は後に読んだ結果が前の結果を上書きするので、読む順によっては不合格も隠れうる。今回は実行 50948701443 の 2 つのファイルを直接調べ、不合格は 0 件、Windows の skip は 16 件（AC-0013-01〜06 と AC-0012 の 10 件）、Linux の skip は補助の TestHelperExecProcess の 1 件だけだったので、隠れた不合格は無い。次からも、読む順と不合格 0 件の確認を記録に残すとよい。
+          - CI の実行 50948701443 がコミット f37553f8 のものであることは、呼び出し元の説明によるもので、結果のファイルからは確かめていない（GitHub を見る手段が無い）。記録する前に、実行のコミットを確かめておくこと。
+          - 受領証のコマンドが読む CI の結果は、一時的な scratchpad のパスにある。消えると同じコマンドでは再現できないので、実行の番号を判断の記録に残すとよい。
+          - V6 の前の対処の文にある「Linux の結果は、手元で合格しなかったテストの分だけを使う」は、今回は当たらない（Linux の結果を丸ごと、最後に読ませている）。前の文を使い回さないこと。
+          - sdh check の AC-TEST の警告 7 件は、どれもキーワード付きの ID（AC-0004-66-DEFAULT-MOUNTS など）のテストに出ている。受領証では 7 件とも正しい ID で合格しているので、進める妨げにはならない。SIGNOFF-STALE は、この確かめを記録すれば解ける見込み。
+          - 未観測 19 件・仮定 1 件の中身は、渡された材料に無く、確かめていない。カバレッジは 58.0% で、受入基準の合格とは別に、テストの通らないコードが残っている。
+    - panelist: skeptic-1
+      stance: skeptic
+      vote: approve
+      reason: ストーリーの「コマンド一つで起動して入る」「ホストのファイルや設定を壊されない」と人の答え（オプションなしの既定でつなぐもの・--win の約束）は、AC-0004-66（つなぐ引数の全体）・AC-0007-34・AC-0010-22・AC-0010-23・AC-0011-42・AC-0011-43 のテストが受入基準どおりに確かめており、受領証は対象のコミットで dirty でなく 434 件すべて pass で、止めるほどの問題は見つからなかった。
+      concerns:
+          - 読む順を変えたこと（Windows → Linux）は、不合格を隠していない。今回の実行 50948701443 の 2 つの結果ファイルを検索し、fail は 0 件、Windows の skip は 16 件、Linux の skip は検査の子プロセス用の TestHelperExecProcess の 1 件だけだった。ただし、後に読んだ結果が勝つ作りなので、次からも Windows → Linux の順で読ませる必要がある。順の理由を記録に残すとよい
+          - 隔離の約束の検査は、主に偽のエンジンに渡る引数を見るもので、Windows コンテナとデーモンの操作も差し替えて確かめている。本物の Windows コンテナで koya run --win を通した証拠は、渡された材料には見当たらない。本番のコードの変更は注釈 2 か所だけで、受入基準も差し替えた検査と定めているので、止める理由にはしない
+          - カバレッジ 58.0% は手元の Linux の実行だけの値で、CI の Windows の実行の分は入っていない。cmd/koya/main.go は 242 文のうち 48 文だが、CLI のテストが別のプロセスで動かす分が数に入っていない可能性がある（未確認）
+          - sdh check の AC-TEST の警告 7 件は、どれも仕様にキーワード付きの ID（AC-0004-66-DEFAULT-MOUNTS など）があり、受領証でも pass なので、実害は無い。未観測 19 件と仮定 1 件の中身は、渡された出力に無く、確かめていない
+    - panelist: skeptic-2
+      stance: skeptic
+      vote: approve
+      reason: ストーリーの「コマンド一つで起動して入りたい」「ホストのファイルや設定を壊されない」に対し、受入基準 434 件がすべて合格で、既定でつなぐものが約束の内だけであることも AC-0004-66-DEFAULT-MOUNTS（run の引数の全体の一致）で確かめられており、人の答え（既定の共有は約束の内、振る舞いは旧版のまま）とも食い違わない。読む順を変えた件は、今回の CI の結果ファイルを直接見て、不合格を隠していないことを確かめたので、止める問題は無い。
+      concerns:
+          - 受領証は、同じ名前のテストの結果を後から読んだもので上書きする。今回の実行 50948701443 の 2 ファイルを検索し、fail は Linux・Windows とも 0 件、Windows だけの skip は 16 件（AC-0013-01〜06 の 6 件と FEAT-0012 の 10 件）で、1 つ前の実行の集計と同じだった。ただし Windows → Linux の順だと、将来 Windows だけで落ちたテストが Linux の合格で隠れうる。受領証を作る前に、両方の結果の fail が 0 件であることを毎回確かめるとよい（今回は直さなくてよい）
+          - 受領証のコマンドは、一時フォルダー（scratchpad）の CI の結果を指している。あとで同じ受領証を作り直すときに要るので、実行の番号 50948701443 と読んだ順を、判断票の対処の理由に残してほしい
+          - 追加された受入基準（AC-0004-66・AC-0010-23・AC-0011-42・43 など）は、偽のエンジンに渡る引数を見る単体の検査である。実物の Windows コンテナや共有フォルダーで動くことまでは、この受領証は示していない。受入基準の前提にそう書いてあるので、反対の理由にはしない
+          - sdh check の AC-TEST の警告 7 件は、キーワード付きの ID を短い番号で照合したためのもの。7 件とも仕様に受入基準があり、受領証でもキーワード付きの ID で pass になっている。sdh の側に知らせるとよい

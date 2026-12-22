@@ -45,19 +45,15 @@ out_of_field:
     reason: OS の内部で、ソースが無い。koya が呼ぶ API と渡す値までは検査するが、OS がどう扱うかは Windows の実機での動作確認で確かめる
   - item: GitHub のサービス側の振る舞い（GitHub Releases が提供されているか、releases/latest がどのリリースを返すか、GitHub の API の回数制限）
     reason: 外部のサービスで、koya のソースに無い。リリースの後に self-update を実機で試して確かめる
-  - item: リリースの作業を自動にする GitHub Actions のワークフロー（.github/workflows/release.yml。旧版（abf29d8）には無く、2026-12-16 に人が足すと決めた）。
-      目的は、手作業のビルドと添付の手間と、版や添付の取り違えを無くすこと。koya 自体の振る舞いは変えない。
-      タグ v* の push で動き、タグ名の形で分ける：v<数>.<数>.<数> ちょうどなら公開して最新のリリース（self-update が見る releases/latest）にし、
-      v<数>.<数>.<数>-<何か> ならプレリリース（releases/latest にならない）にし、それ以外の形なら何も作らずに失敗する。
-      本体の更新は - から後ろを比べない（update の INV-0403）ので、プレリリースを入れた利用者は、同じ番号の正式版へ koya self-update --force で更新する（人が決めた：koya の振る舞いは変えない）。
-      正式版のタグ（v<数>.<数>.<数>）は、前に打った正式版より大きい番号で打つ（人が決めた：古い系統の修正版は出さない。出すと、それが最新のリリースになるため。プレリリースの後に、同じ番号の正式版を打つのはよい）。
-      作るときは、そのタグ名をそのまま最初の引数（版）にしてリリースのスクリプト（scripts/build-release.sh。FEAT-0013）を呼び、
-      dist/ の配布物と checksums.txt を、同じタグ名のリリースの添付にする。このため、リリースのタグ（tag_name）と実行ファイルに埋め込む版は同じ文字列になる（update の POL-0403）。
-      同じタグのリリースがすでにあれば、上書きせずに失敗する（公開済みのリリースは変えない）。
-      ビルドに使う Go は、go.mod の go の行の <メジャー>.<マイナー> の系統の、最新の修正版とする（go の行は修正版まで書かず、toolchain の行も置かない。書くと、その版がそのまま使われるため）。リリースノートは GitHub が自動で作る
-    reason: 配布物の名前・中身と checksums.txt の約束は、リリースのスクリプト（FEAT-0013）の受入基準で検査済みで、ワークフローはそれを呼び、タグ名で公開のしかたを決めて GitHub Releases へ置くだけなので、検査の対象（code.include）に入れない。
-      動くのは GitHub Actions（外部のサービス）の上。タグを push したあと、実行が成功で終わり、リリースの添付がちょうど配布物（REQ-0013-02 の名前の組）と checksums.txt で、
-      self-update がそのタグへ更新できることを、実機で確かめる。形の違うタグで失敗することと、- を含むタグがプレリリースになることも、初めて使うときに確かめる
+  - item: リリースを作る GitHub Actions のワークフロー（.github/workflows/release.yml）の振る舞い。決まり（タグ名の形で公開のしかたを分けるなど）は ADR-0004
+    reason: GitHub Actions（外部のサービス）の上で動き、koya 自体の振る舞いを変えない。配布物の名前・中身と checksums.txt の約束は、ワークフローが呼ぶリリースのスクリプト（FEAT-0013）の受入基準で検査する。
+      ワークフローそのものは、タグを push したあと、実行が成功で終わること、リリースの添付が配布物と checksums.txt であること、self-update がそのタグへ更新できることを実機で確かめる（ADR-0004 の結果）
+  - item: テストを走らせる GitHub Actions のワークフロー（.github/workflows/test.yml）と、GitHub のランナー（ubuntu-latest・windows-latest。ubuntu では apt で podman を入れる）の振る舞い
+    reason: ワークフローのファイルはリポジトリにあるが、GitHub Actions（外部のサービス）の上で動くので、sdh コマンドは検査しない。ランナーは koya のソースに無い。Go は、リリースと同じく go.mod の系統の最新の修正版を使う（check-latest）。ワークフローは go test -json を走らせて結果を残すだけで、判定は sdh attest が受領証に読み込むときに行う。
+      確かめ方は、Actions の実行が成功で終わったことと、受領証に読み込んだ go-test-linux.json・go-test-windows.json が、受領証と同じコミットの実行から取ったものであること
+  - item: リポジトリの直下の設定（go.mod の go の行、.gitattributes の改行の扱い、配布物に入れる README.md）
+    reason: sdh コマンドは読まない（望遠鏡が読むのは Go のコード、目視は code.include の中だけ）。go.mod の go の行は、変えるときに目視で見る（ADR-0004 の結果）。
+      .gitattributes（* -text）は、同梱プロファイルとリリースのスクリプトを旧版とバイト単位で同じに保ち、内容のハッシュを OS で変えないためのもので、変えるときに目視で見る。README.md は利用者向けの説明で、koya の振る舞いを変えない
   - item: Docker の静的バイナリの配布元（download.docker.com）が、koya に固定した版を提供しているか
     reason: 外部のサービスで、koya のソースに無い。固定した版と SHA-256 は検査するが、取得できるかは Windows の実機でのインストールで確かめる
   - item: 同梱イメージに入るパッケージ（Fedora のパッケージ・Claude Code・各言語のツールなど）の中身と版

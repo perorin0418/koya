@@ -1,0 +1,159 @@
+format: sdh/demo@1
+kind: full
+story: STORY-0001-ISOLATED-ENV
+title: ホストを汚さない隔離環境のお披露目
+summary: 今いるフォルダーだけをつないだ隔離環境に、コマンド一つで入れます。
+scenes:
+  - title: "用途を選ぶ"
+    narration: "用途ごとのプロファイルが、はじめから 5 つ入っています。AI のエージェントには claude、Python なら python を選びます。"
+    say: "用途ごとのプロファイルが、はじめから、いつつ入っています。エーアイのエージェントにはクロード、パイソンならパイソンを選びます。"
+    points: ["base・claude・go・node・python の 5 つ", "自分で作ったプロファイルも足せる"]
+    screen:
+      kind: terminal
+      caption: "使えるプロファイルの一覧"
+      body: |-
+        $ koya profiles
+        NAME    SOURCE   BASE  IMAGE
+        base    builtin  -     ビルド済み
+        claude  builtin  node  ビルド済み
+        go      builtin  base  ビルド済み
+        node    builtin  base  ビルド済み
+        python  builtin  base  ビルド済み
+
+        ユーザー定義プロファイルの置き場所: /mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/x/cfg/koya/profiles-linux/<名前>/Dockerfile
+  - title: "コマンド一つで入る"
+    narration: "開発者がプロジェクトのフォルダーで koya run と打つと、隔離環境ができて、すぐ中でコマンドが動きます。今いるフォルダーは、中でも同じ場所に見えます。"
+    say: "開発者がプロジェクトのフォルダーで、コヤ、ランと打つと、隔離環境ができて、すぐ中でコマンドが動きます。今いるフォルダーは、中でも同じ場所に見えます。"
+    points: ["初回は環境を作ってから実行する", "2 回目からは同じ環境にすぐ入る"]
+    screen:
+      kind: terminal
+      caption: "--net none は、撮影した環境に合わせて付けた（最後の場面を参照）"
+      body: |-
+        $ ls
+        app.js
+        $ koya run --net none base -- ls
+        koya: GPU（/dev/dri）を渡します
+        koya: コンテナ koya-base-myapp-f9c5c53b を作成します
+        koya: パッケージのキャッシュ /mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/x/cache/koya/pkg-cache/base を /var/cache/koya にマウントします
+        app.js
+        $ koya run --net none base -- sh -c 'cat /etc/os-release | head -2; whoami; pwd'
+        NAME="Fedora Linux"
+        VERSION="45 (Container Image)"
+        perorin
+        /mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/myapp
+  - title: "作ったファイルは手元に残る"
+    narration: "隔離環境の中で書いたファイルは、そのまま手元のフォルダーにあります。持ち主も、自分のままです。"
+    say: "隔離環境の中で書いたファイルは、そのまま手元のフォルダーにあります。持ち主も、自分のままです。"
+    points: ["コピーは要らない", "持ち主も変わらない"]
+    screen:
+      kind: terminal
+      caption: "中で書いて、外で読む"
+      body: |-
+        $ koya run --net none base -- sh -c 'echo 中で書いた > note.txt'
+        $ ls -l note.txt
+        -rw-r--r--. 1 perorin perorin 16 Dec 22 02:02 note.txt
+        $ cat note.txt
+        中で書いた
+  - title: "ほかのファイルは見えない"
+    narration: "手元では隣に secret.txt がありますが、隔離環境の中からは、今いるフォルダーしか見えません。"
+    say: "手元では隣に、シークレットというファイルがありますが、隔離環境の中からは、今いるフォルダーしか見えません。"
+    points: ["隣のファイルは中に無い", "見えないものは壊せない"]
+    screen:
+      kind: terminal
+      caption: "上が手元、下が隔離環境の中"
+      body: |-
+        $ ls ..
+        bin
+        env.sh
+        myapp
+        secret.txt
+        x
+        $ koya run --net none base -- ls -A ..
+        myapp
+  - title: "中で壊しても、手元は無事"
+    narration: "隔離環境の中で git と利用者の一覧のファイルを消しても、壊れるのは中だけです。手元の git も、メモも、そのまま使えます。"
+    say: "隔離環境の中で、ギットと、利用者の一覧のファイルを消しても、壊れるのは中だけです。手元のギットも、メモも、そのまま使えます。"
+    points: ["中の git は動かなくなる", "手元の git とメモは無事"]
+    screen:
+      kind: terminal
+      caption: "中で消してから、手元を確かめる"
+      body: |-
+        $ koya run --net none base -- git --version
+        git version 2.56.1
+        $ koya run --net none base -- rm -rf /usr/bin/git /etc/passwd
+        $ koya run --net none base -- git --version
+        Error: crun: executable file `git` not found in $PATH: No such file or directory: OCI runtime attempted to invoke a command that was not found
+        Error: read unixpacket @->/proc/self/fd/15/attach: read: connection reset by peer
+        $ git --version
+        git version 2.56.1
+        $ wc -l /etc/passwd
+        16 /etc/passwd
+        $ cat ../secret.txt
+        ホストに置いた大事なメモ
+  - title: "壊れたら作り直す"
+    narration: "壊れた隔離環境は、消してもう一度 koya run と打てば、元の状態から始められます。"
+    say: "壊れた隔離環境は、消して、もう一度、コヤ、ランと打てば、元の状態から始められます。"
+    points: ["koya rm で消す", "次の koya run で新しくできる"]
+    screen:
+      kind: terminal
+      caption: "消して、作り直す"
+      body: |-
+        $ koya rm -f base
+        削除しました: base (koya-base-myapp-f9c5c53b)
+        $ koya run --net none base -- git --version
+        koya: GPU（/dev/dri）を渡します
+        koya: コンテナ koya-base-myapp-f9c5c53b を作成します
+        koya: パッケージのキャッシュ /mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/x/cache/koya/pkg-cache/base を /var/cache/koya にマウントします
+        git version 2.56.1
+  - title: "AI のエージェントを中で動かす"
+    narration: "claude のプロファイルには、AI のエージェントが入っています。同じフォルダーで、用途の違う隔離環境を並べて使えます。"
+    say: "クロードのプロファイルには、エーアイのエージェントが入っています。同じフォルダーで、用途の違う隔離環境を並べて使えます。"
+    points: ["claude がすぐ動く", "ログイン情報は専用のホームに残る"]
+    screen:
+      kind: terminal
+      caption: "claude と node を動かして、一覧を見る"
+      body: |-
+        $ koya run --net none claude -- claude --version
+        koya: GPU（/dev/dri）を渡します
+        koya: コンテナ koya-claude-myapp-f9c5c53b を作成します
+        koya: 永続ホーム /mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/x/data/koya/home/claude を /home/perorin にマウントします
+        koya: パッケージのキャッシュ /mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/x/cache/koya/pkg-cache/claude を /var/cache/koya にマウントします
+        2.1.354 (Claude Code)
+        $ koya run --net none node -- node app.js
+        koya: GPU（/dev/dri）を渡します
+        koya: コンテナ koya-node-myapp-f9c5c53b を作成します
+        koya: パッケージのキャッシュ /mnt/pool/workspace/git/perorin0418/koya/spec-sdh-093/dist/demo/x/cache/koya/pkg-cache/node を /var/cache/koya にマウントします
+        hello
+        $ koya ls
+        PROFILE  STATUS   SESSIONS  NAME
+        base     running  -         koya-base-myapp-f9c5c53b
+        claude   running  -         koya-claude-myapp-f9c5c53b
+        node     running  -         koya-node-myapp-f9c5c53b
+  - title: "片付けても、作ったものは残る"
+    narration: "使い終えたら、まとめて消せます。消えるのは隔離環境だけで、プロジェクトのファイルは残ります。"
+    say: "使い終えたら、まとめて消せます。消えるのは隔離環境だけで、プロジェクトのファイルは残ります。"
+    points: ["このフォルダーの分をまとめて消す", "app.js と note.txt は残る"]
+    screen:
+      kind: terminal
+      caption: "片付けた後のフォルダー"
+      body: |-
+        $ koya rm -f
+        削除しました: base (koya-base-myapp-f9c5c53b)
+        削除しました: claude (koya-claude-myapp-f9c5c53b)
+        削除しました: node (koya-node-myapp-f9c5c53b)
+        $ koya ls
+        このディレクトリのコンテナはありません（koya ls -a で全ディレクトリ）
+        $ ls
+        app.js
+        note.txt
+  - title: "困りごとは、どう解けたか"
+    narration: "手元を汚さずに作業でき、AI に任せても、約束したフォルダーの外は壊されません。手元のフォルダーをつなぐ -v などのオプションを付けたときは、この約束の外です。"
+    say: "手元を汚さずに作業でき、エーアイに任せても、約束したフォルダーの外は壊されません。手元のフォルダーをつなぐオプションなどを付けたときは、この約束の外です。"
+    points: ["見せていないこと：Windows コンテナの実物での動き（テストでは確かめた）", "撮影した環境はネットワークを作れなかったので、--net none を付けた", "古い Windows（Windows 10 など）では、同梱の Windows 用プロファイルをビルドできない"]
+    screen:
+      kind: terminal
+      caption: "片付けた後も残っている、手元のファイル"
+      body: |-
+        $ ls
+        app.js
+        note.txt

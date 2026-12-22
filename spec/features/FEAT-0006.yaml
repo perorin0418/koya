@@ -2,6 +2,7 @@ format: sdh/feature@1
 id: FEAT-0006
 title: セッション（koya run --session・--no-session）と koya attach
 purpose: 端末を閉じても隔離環境の中の作業（AI のエージェントなど）を続け、あとで戻れるようにする（人が決めた：2026-12-18）
+stories: [STORY-0001-ISOLATED-ENV]
 requirements:
   - id: REQ-0006-01
     ears: >-
@@ -10,6 +11,7 @@ requirements:
       --session を何度書いても、いちばん右に書いたものにしなければならない。
       また、--session を値が何であれ 1 度でも書いたら（--session=false を含む）、「--session を指定した」としなければならない（REQ-0006-03 で使う）。
       --no-session は真偽のオプションとして読まなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。名前を書かずに --session だけ付けられるようにするため、真偽のオプションとして扱う
     touches:
@@ -20,6 +22,7 @@ requirements:
       koya run で、--session が「有効」（REQ-0006-01）で、かつ --no-session を付けたとき、システムは、エラー「--session と --no-session は同時に指定できません」で終わらなければならない。
       --session が「無効」（--session=false）で --no-session を付けたときは、エラーにしてはならない。
       このエラーと、ほかのオプションの組み合わせの検査との順は、FEAT-0004 の REQ-0004-03 の (2) のとおりとする（順の受入基準は FEAT-0004 に置く）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -33,19 +36,22 @@ requirements:
       (3) --session を指定しておらず、--no-session も付けていないときは、次の (a)〜(d) にすべて当たるときだけ使う（既定）。
       (a) --rm を付けていない。(b) 端末から使っている（koya の標準入力と標準出力がどちらも端末）。
       (c) 常駐の隔離環境が古いコンテナでない（古いコンテナは、目印 koya.hash が空でなく、プロファイルの今の内容のハッシュと違うもの。常駐の隔離環境が無いときは当たる）。
-      (d) エンジンに「image inspect --format {{index .Config.Labels "koya.session"}} localhost/koya/<プロファイル>:latest」を出し、成功して、出力の前後の空白を取ったもの（Go の strings.TrimSpace）が <no value> でなく、ちょうど true である（大文字・小文字を区別する。この判定は profile の INV-0115、目印の読み方は profile の INV-0110・engine の POL-0317 による）。
+      (d) プロファイルが決める既定（ProfileDefaults）のセッションが「使う」である。プロファイルは、エンジンに「image inspect --format {{index .Config.Labels "koya.session"}} localhost/koya/<プロファイル>:latest」を出し、成功して、出力の前後の空白を取ったもの（Go の strings.TrimSpace）が <no value> でなく、ちょうど true のときに「使う」とする（大文字・小文字を区別する。この判定は profile の INV-0115、目印の読み方は profile の INV-0110・engine の POL-0317 による）。
       (d) の image inspect は、(a)〜(c) にすべて当たるときだけ出し、当たらないときは出してはならない。image inspect が失敗したときは使わない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。古いコンテナには tmux・psmux が無いことがあるため、ラベルは新しいイメージのものでも使わない
     touches:
       context: environment
       elements: [POL-0013]
+      flows: [FLOW-0006, FLOW-0003]
   - id: REQ-0006-04
     ears: >-
       REQ-0006-03 の (1)（明示）でセッションを使うと決まったとき、システムは、--rm を付けていればエラー「--session と --rm は同時に指定できません」で、
       そうでなく端末から使っていなければエラー「--session は端末から実行してください（ssh なら -t を付けてください）」で終わらなければならない（--rm を先に確かめる）。
       このエラーは FEAT-0004 の手順 (11) で出すので、それより左の手順（イメージの用意、永続ホームとパッケージのキャッシュのディレクトリの作成、GPU・DooD の検出の表示、共有フォルダーのパスワードの問い合わせ）は済んでいる。
       REQ-0006-03 の (3)（既定）で決まるときは、この 2 つのエラーにならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ラベルで有効になる場合は、使えない状況では黙ってセッションなしで動かす
     touches:
@@ -58,6 +64,7 @@ requirements:
       (2) 空なら、-- より右にコマンドがあれば、その最初の語から、末尾の / と \ をすべて取り、残りの最後の / か \ より右（無ければ全体）を取り、それが .exe で終わる（大文字・小文字は区別しない）なら末尾の 4 文字を取ったものを元の名前とする。コマンドが無ければ shell を元の名前とする。
       (3) 元の名前の . と : と半角の空白を、それぞれ - に置き換える（タブ・改行・全角の空白は置き換えない）。
       (4) (3) の結果が空なら shell とする
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。tmux のセッションの名前では . と : が使えないため
     touches:
@@ -70,6 +77,7 @@ requirements:
       このとき、FEAT-0004 のシェルの選び方と、標準入力が端末で標準出力が端末でないときの警告は行わない。
       置き換えたコマンドで、FEAT-0004 の手順 (14)〜(15)（コンテナが無ければ作り、あれば警告を出し stopped なら起動し、exec で入る）を、セッションを使わないときと同じに進めなければならない。
       exec は端末から使うときにだけここに来るので、-t を付ける（FEAT-0004 の exec の引数）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。端末が切れても、コンテナの中の tmux でコマンドが動き続けるようにするため
     touches:
@@ -84,6 +92,7 @@ requirements:
       (4) 最初の引数をセッションの名前として取り除く。
       (5) 残りの引数が無ければ「tmux [-f /etc/koya/tmux.conf] new-session -A -D -s <名前>」、あれば「tmux [-f /etc/koya/tmux.conf] new-session -A -D -s <名前> -- <残りの引数…>」でプロセスを置き換える
       （同じ名前のセッションがあれば、コマンドを起動し直さずにつなぎ、ほかの tmux・psmux のクライアントを切り離す）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。手元の端末の種類の定義がコンテナに無いと tmux が起動できないため。exec は手元の端末が切れてもクライアントが残るので、つなぐたびに古いクライアントを切り離す
     touches:
@@ -99,6 +108,7 @@ requirements:
       <コマンドの配列の式> は、-- より右のコマンドの各語を <引用したもの> にして「, 」でつなぎ、「@(」と「)」で囲んだもの（コマンドが無ければ @()）とする。
       このとき、FEAT-0004 のシェルの選び方と、標準入力が端末で標準出力が端末でないときの警告は行わない。そのほかの進め方は REQ-0006-06 と同じとする。
       コンテナに pwsh.exe が無いときは、終了コード 127 の文は出さず、exec を子のプロセスとして動かしたエンジンの CLI の終了コード（値はエンジンによる）で、koya 自身は何も出さずに終わる（FEAT-0004 の REQ-0004-33）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。pwsh -File に引数で渡すと、- で始まる引数や -- が PowerShell の引数として解釈されてしまうため、スクリプトの中に文字列として埋め込む
     touches:
@@ -112,6 +122,7 @@ requirements:
       (3) コマンドが無ければ、コマンドを pwsh.exe -NoLogo にする。コマンドがあり、その最初の語が、拡張子が .exe のアプリケーションとして見つからなければ、
       各語を単一引用符で囲み（中の '・‘・’・‚・‛ は 2 つ重ねる）空白でつないだものを「& 」と「; exit $LASTEXITCODE」で挟んだ文を、UTF-16LE にして Base64 にし、コマンドを「pwsh.exe -NoLogo -NoProfile -EncodedCommand <それ>」にする。
       (4) 「psmux [-f C:\ProgramData\koya\tmux.conf] new-session -A -D -s <名前> -- <コマンド…>」を動かし、その終了コードで終わる
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。psmux はコマンドを .exe として直接起動するため、npm の claude（claude.cmd・claude.ps1）などは PowerShell 7 を通して起動する
     touches:
@@ -123,6 +134,7 @@ requirements:
       ヘルプを求めたとき（-h・-help・--h・--help）は koya attach の使い方（AC-0006-17 の文）を標準出力に出して終了コード 0 で終わり、
       読めないときは「<flag パッケージのエラーの文>」、空行、koya attach の使い方を、この順でつないだ文をエラーの文にして終わらなければならない。
       位置引数が 3 個以上なら、koya attach の使い方の文そのものをエラーの文にして終わらなければならない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。使い方の文は旧版のまま --linux を挙げない
     touches:
@@ -140,6 +152,7 @@ requirements:
       (5) コンテナの名前（FEAT-0004 の REQ-0004-13 の規則で、作業ディレクトリとプロファイルから決まるもの）で container inspect を出し、失敗した（無い）か、状態が running でなければ、エラー「このディレクトリに起動中の <プロファイル> のコンテナはありません（koya ls で確認できます）」。
       使い捨ての隔離環境（使い捨ての名前のもの。FEAT-0005 の REQ-0005-01）は見ない。
       (6) 端末から使っていなければ（koya の標準入力と標準出力のどちらかが端末でなければ）、エラー「koya attach は端末から実行してください（ssh なら -t を付けてください）」
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -157,6 +170,7 @@ requirements:
       exec が失敗したら（tmux が無い、セッションが無い、を含む）一覧は 0 個とする。
       成功したら、出力の前後の空白を Go の strings.TrimSpace で取って改行（\n）で分け、各行の前後の空白を strings.TrimSpace で取ってから最初のタブで名前とつながっている数の文字列に分け、タブが無い行と名前が空の行は飛ばす。
       各セッションは、つながっている数の文字列がちょうど 0（1 文字の 0）でなければ「つながっている」とする（00・空なども、つながっているとする）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）
     touches:
@@ -172,11 +186,16 @@ requirements:
       つなぐスクリプトは、コンテナの中で、セッションのソフト（tmux・psmux）が無ければ REQ-0006-07 の (1)・REQ-0006-09 の (1) と同じ文を出して終了コード 127 で終わり、
       「has-session -t =<名前>」が失敗すれば標準エラーに「koya: セッション <名前> はありません」を出して終了コード 1 で終わり、
       あれば「attach-session -d -t =<名前>」でつなぎ、ほかの tmux・psmux のクライアントを切り離さなければならない（設定ファイル -f は attach-session にだけ付け、has-session には付けない）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。exec は手元の端末が切れてもクライアントが残るため、つなぎ直すたびに古いクライアントを片付ける
     touches:
       context: environment
       elements: [INV-0016, INV-0017, POL-0005]
+# 受入基準の共通の前提：koya のコマンドを動かす受入基準では、given・when に別の値を書いていない限り、本物のエンジン・設定・データに触れないように、次のとおりとする。
+# 環境変数 KOYA_RUNTIME は空、XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ
+# （Windows では APPDATA・LOCALAPPDATA・USERPROFILE も、macOS では HOME も一時ディレクトリ）。「AC-… と同じ偽の podman」と書いて引き継ぐものにも当てはまる。引き継ぐ元の受入基準が別の値を書いているときは、その値も引き継ぐ。
+# given に「設定ファイルを置く」とあるときは、その一時ディレクトリの XDG_CONFIG_HOME の下に置く。
 acceptance:
   - id: AC-0006-01
     requirement: REQ-0006-01
@@ -191,6 +210,8 @@ acceptance:
     requirement: REQ-0006-01
     given: >-
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、claude と base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は無い。koya の標準入力と標準出力は擬似端末（pty）である
+      目印 koya.home の image inspect は空を返す。環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --session --no-gpu --no-pkg-cache claude を実行する
     then: >-
@@ -208,6 +229,8 @@ acceptance:
     requirement: REQ-0006-02
     given: >-
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は起動中で、コンテナに入る exec は成功する
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --session=false --no-session --no-gpu --no-pkg-cache base -- true を実行する
     then: >-
@@ -217,6 +240,8 @@ acceptance:
     given: >-
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済みで、
       目印 koya.session の image inspect は「true」と改行を返し、目印 koya.home の image inspect は空を返す。常駐の隔離環境は起動中で、目印 koya.hash は空である。koya の標準入力と標準出力は擬似端末（pty）である
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --no-gpu --no-pkg-cache base を実行する
     then: >-
@@ -226,6 +251,8 @@ acceptance:
     requirement: REQ-0006-03
     given: >-
       AC-0006-05 と同じ偽の podman がある
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       (1) koya run --no-session --no-gpu --no-pkg-cache base、(2) koya run --session=false --no-gpu --no-pkg-cache base、(3) koya の標準出力をパイプにして koya run --no-gpu --no-pkg-cache base、
       (4) 常駐の隔離環境の目印 koya.hash を今のハッシュと違う old にして（古いコンテナにして）koya run --no-gpu --no-pkg-cache base を、それぞれ実行する
@@ -236,6 +263,8 @@ acceptance:
     requirement: REQ-0006-03
     given: >-
       AC-0006-05 と同じ偽の podman で、目印 koya.session の image inspect が、(1) 「True」、(2) 「<no value>」、(3) 失敗（終了コード 1）、を返す
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       それぞれで koya run --no-gpu --no-pkg-cache base を実行する
     then: >-
@@ -244,6 +273,8 @@ acceptance:
     requirement: REQ-0006-04
     given: >-
       作業ディレクトリはホームでも最上位でもない。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は無い。koya の標準入力と標準出力はパイプである
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --session --no-gpu --no-pkg-cache base を実行する。また、koya run --session --rm --no-gpu --no-pkg-cache base を実行する
     then: >-
@@ -254,6 +285,8 @@ acceptance:
     requirement: REQ-0006-04
     given: >-
       AC-0006-05 と同じ偽の podman（目印 koya.session は true）で、koya の標準入力と標準出力はパイプである
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --no-gpu --no-pkg-cache base -- true を実行する
     then: >-
@@ -273,6 +306,8 @@ acceptance:
     given: >-
       作業ディレクトリ /tmp/x/proj（ホームでも最上位でもない）。PATH に偽の podman があり、base のイメージは今の内容のハッシュでビルド済み、常駐の隔離環境は無く、run・exec は成功する。
       koya の標準入力と標準出力は擬似端末（pty）で、TERM は xterm である
+      環境変数 XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリである（本物の設定・永続ホーム・キャッシュに触れない）
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya run --session=dev --no-gpu --no-pkg-cache base -- npm run dev を実行する
     then: >-
@@ -390,6 +425,7 @@ acceptance:
     requirement: REQ-0006-13
     given: >-
       作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、常駐の隔離環境 <コンテナの名前>（プロファイル base）は起動中である。koya の標準入力と標準出力は擬似端末（pty）で、TERM は xterm である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach base work を実行する
     then: |
@@ -432,6 +468,7 @@ acceptance:
     given: >-
       作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、常駐の隔離環境（プロファイル base）は起動中である。koya の標準入力と標準出力は擬似端末（pty）である。
       セッションの一覧の exec（exec <コンテナの名前> sh -c …）は、(1) 「  main<タブ>1  」と改行、空行、「bad」と改行 を出して成功する、(2) 「a<タブ>0」「b<タブ>1」の 2 行を出して成功する、(3) 終了コード 1 で終わる
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       それぞれで koya attach base を実行する
     then: >-
@@ -443,6 +480,7 @@ acceptance:
     requirement: REQ-0006-11
     given: >-
       作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、プロファイル base の常駐の隔離環境の container inspect は、(1) 失敗する、(2) 状態 exited を返す。koya の標準入力と標準出力はパイプである
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       それぞれで koya attach base を実行する
     then: >-
@@ -451,6 +489,7 @@ acceptance:
     requirement: REQ-0006-11
     given: >-
       作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、常駐の隔離環境（プロファイル base）は起動中である。koya の標準入力はパイプ、標準出力は擬似端末（pty）である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach base を実行する
     then: >-
@@ -459,6 +498,7 @@ acceptance:
     requirement: REQ-0006-11
     given: >-
       作業ディレクトリ /tmp/x/proj に、1 行目が「# comment」、2 行目が「  web  」の .koya ファイルがある。環境変数 KOYA_PROFILE は python である。PATH に偽の podman があり、container inspect は失敗する
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach を実行する。また、koya attach node を実行する
     then: >-
@@ -468,6 +508,7 @@ acceptance:
     requirement: REQ-0006-11
     given: >-
       作業ディレクトリはホームディレクトリそのものである。PATH に偽の podman があり、container inspect は失敗する
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach base を実行する。また、koya attach --win --linux を実行する
     then: >-
@@ -496,6 +537,7 @@ acceptance:
     requirement: REQ-0006-10
     given: >-
       作業ディレクトリ /tmp/x/proj。PATH に偽の podman があり、常駐の隔離環境（プロファイル base）は起動中で、セッションの一覧の exec は「main<タブ>0」を出して成功する。koya の標準入力と標準出力は擬似端末（pty）である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach --linux base を実行する
     then: >-
@@ -504,6 +546,7 @@ acceptance:
     requirement: REQ-0006-12
     given: >-
       AC-0006-22 と同じ偽の podman で、セッションの一覧の exec は、何も出さずに（空白と改行だけを出して）成功する
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach base を実行する
     then: >-
@@ -512,6 +555,7 @@ acceptance:
     requirement: REQ-0006-12
     given: >-
       作業ディレクトリ /tmp/x/proj。PATH に、受け取った引数を記録する偽の podman があり、常駐の隔離環境（プロファイル base）は起動中である。koya の標準入力と標準出力は擬似端末（pty）である
+      環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
     when: >-
       koya attach base my.sess を実行する
     then: >-

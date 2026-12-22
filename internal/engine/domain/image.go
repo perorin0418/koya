@@ -34,7 +34,7 @@ func (b BuildSpec) Args(dir string) []string {
 	return append(args, dir)
 }
 
-// ProfileDefaults は、プロファイルが決める既定の元になるイメージの目印 koya.home・koya.session の値（image-labels）。
+// ProfileDefaults は、プロファイルが決める既定の元になるイメージの目印 koya.home・koya.session の値（image-label-strings）。
 // 値は POL-0317 の読み方で読んだもの（無い・読めないときは空）。「使う」かはプロファイルが決める（profile の INV-0115）。
 type ProfileDefaults struct {
 	Home    string

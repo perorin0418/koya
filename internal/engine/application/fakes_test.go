@@ -82,6 +82,7 @@ type fakeServices struct {
 	stateErr map[string]error
 	startErr error
 	stopErr  error
+	stuck    bool // 止めるよう頼まれても状態を変えない
 	log      []string
 }
 
@@ -109,7 +110,7 @@ func (f *fakeServices) Start(name string) error {
 }
 func (f *fakeServices) Stop(name string) error {
 	f.log = append(f.log, "stop "+name)
-	if f.stopErr == nil {
+	if f.stopErr == nil && !f.stuck {
 		f.states[name] = []uint32{domain.ServiceStopped}
 	}
 	return f.stopErr

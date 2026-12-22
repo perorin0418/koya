@@ -373,3 +373,21 @@ func TestAC_0007_33_AttachedMark(t *testing.T) {
 	}
 	eqv(t, h.stdout.String(), "PROFILE  STATUS   SESSIONS    NAME\nclaude   running  a,b*,c*,d*  koya-claude-w-12345678\n")
 }
+
+// AC-0007-34-ONLY-NAMED: koya rm <プロファイル> は、書かなかったプロファイルのコンテナに触れない。
+func TestAC_0007_34_RmOnlyNamed(t *testing.T) {
+	h := newHarness(t)
+	h.containers(row("koya-a-w-1", "a", h.wd, "exited"), row("koya-b-w-1", "b", h.wd, "exited"))
+	if err := h.svc.Remove(TargetOptions{Profiles: []string{"a"}}); err != nil {
+		t.Fatal(err)
+	}
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	if !h.fe.has("rm -f koya-a-w-1") {
+		t.Errorf("a が消されていない: %q", h.fe.joined())
+	}
+	for _, l := range h.fe.joined() {
+		if strings.Contains(l, "koya-b-w-1") {
+			t.Errorf("書いていない b に触れている: %q", l)
+		}
+	}
+}

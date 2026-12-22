@@ -1,6 +1,6 @@
 # タグ v* を push すると、リリースのスクリプト（scripts/build-release.sh）で配布物と
 # checksums.txt を作り、GitHub Releases に置く。配布物の名前と中身はスクリプトが決める。
-# タグの形で公開のしかたを分ける（spec/field.yaml の視野外の項目）：
+# タグの形で公開のしかたを分ける（spec/decisions/ADR-0004.md）：
 #   v<数>.<数>.<数>          … 公開して最新のリリース（self-update が見る releases/latest）にする
 #   v<数>.<数>.<数>-<何か>   … プレリリースにする（releases/latest にならない）
 #   それ以外                 … 何も作らずに失敗する

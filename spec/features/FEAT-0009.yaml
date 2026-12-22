@@ -2,11 +2,13 @@ format: sdh/feature@1
 id: FEAT-0009
 title: DooD（koya run --dood。ホストのエンジンをコンテナの中から使う）
 purpose: 隔離環境の中からコンテナを使う開発（イメージのビルドやテスト）をできるようにする（人が決めた：2026-12-18）
+stories: [STORY-0001-ISOLATED-ENV]
 requirements:
   - id: REQ-0009-01
     ears: >-
       koya run で --dood と --win を両方付けたとき、システムは、エラー「--dood は --win（Windows コンテナ）では使えません」で終わらなければならない（エンジンには何も出さない）。
       確かめる順は、koya run のオプションの組み合わせの検査（environment の POL-0015 の (6)。全体の順と文言の一覧は FEAT-0004 の REQ-0004-03）とする
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。DooD は Linux コンテナだけで使える
     touches:
@@ -24,11 +26,13 @@ requirements:
       コンテナを作るときは、--dood を付けたことを、作成時の設定の文字列 koya.opts に dood として記録する（文字列の作り方は FEAT-0004）。
       既存のコンテナに入るときは、--dood を付けたことを、今回の設定から作る koya.opts に dood として含め、既存のコンテナの koya.opts との比較（environment の INV-0019。警告は FEAT-0004）に使う（記録はしない）。
       DooD の引数は、Linux コンテナの作成の引数の末尾（GPU の引数のさらに右。engine の POL-0303 の (12)）に置く
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。既存のコンテナは作成時の設定に従うので、ソケットは作るときだけ探す
     touches:
       context: environment
       elements: [POL-0007, POL-0003, INV-0019]
+      flows: [FLOW-0008]
   - id: REQ-0009-03
     ears: >-
       エンジンの種類が podman のときにソケットを探すとき、システムは、次の順に進めなければならない。
@@ -38,11 +42,13 @@ requirements:
       (4) Exists がちょうど true でなければ、エラー「podman の API のソケット（<パス>）がありません。<有効にするコマンド> で有効にしてください」で終わる。
       <有効にするコマンド> は、rootless なら systemctl --user enable --now podman.socket、rootful なら sudo systemctl enable --now podman.socket。
       (5) そうでなければ、そのパスをソケットにする
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。podman machine（macOS・Windows）でも、エンジンが動く VM の中のパスが返るので、そのままマウント元にできる
     touches:
       context: engine
       elements: [POL-0307]
+      flows: [FLOW-0008]
   - id: REQ-0009-04
     ears: >-
       エンジンの種類が docker のときにソケットを探すとき、システムは、次のとおりソケットを決めなければならない。
@@ -53,13 +59,16 @@ requirements:
       (3) つなぎ先が unix:// で始まらなければ、エラー「--dood はソケットでつなぐデーモンでだけ使えます（今のつなぎ先: <つなぎ先>）」で終わる。
       (4) unix:// を除いたパスに /.docker/desktop/ が含まれていれば（Linux の Docker Desktop）、/var/run/docker.sock をソケットにする。
       (5) それ以外は、unix:// を除いたパスをソケットにする
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。Linux 以外（Docker Desktop・Rancher Desktop など）と Linux の Docker Desktop では、デーモンは VM の中にあり、/var/run/docker.sock を指定すると VM の中のソケットがマウントされる。
       tcp:// などのリモートのデーモンは使えない
       人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。
+      （AI の補足：--dood を付けた nerdctl では、このほかに、INV-0003 の一覧にある nerdctl の置き場所もマウントし、CNI のプラグインと nerdctl 本体は読み取り専用、ほかは書ける）
     touches:
       context: engine
       elements: [POL-0307]
+      flows: [FLOW-0008]
   - id: REQ-0009-05
     ears: >-
       エンジンの種類が podman か docker のときにソケットが決まったら、システムは、ソケットを開くための補助グループが要るかを次のとおり決めなければならない。
@@ -71,10 +80,12 @@ requirements:
       <理由> は、実行が失敗していればその失敗の文（FEAT-0001 の REQ-0001-10 の (1)。整数にできたかどうかは問わない）、実行が成功して整数にできなければ strconv.Atoi のエラーの文
       （strconv.Atoi: parsing <値>: invalid syntax、範囲を超えれば strconv.Atoi: parsing <値>: value out of range。<値> は、前後の空白を除いた出力を FEAT-0001 の REQ-0001-03 と同じ strconv.Quote の規則で二重引用符で囲んだもの。例：strconv.Atoi: parsing "abc": invalid syntax）。
       GID が負の整数（例：-5）になったときは、警告を出さず、補助グループも付けない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ソケットはエンジンが動くマシン（VM のこともある）にあるので、ホストで stat せず、コンテナにマウントして所有グループを調べる。
       rootless の podman では、ソケットの所有者がホストのユーザー自身（--userns=keep-id で同じ UID）なので補助グループは要らない
       人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。
+      （AI の補足：--dood を付けた nerdctl では、このほかに、INV-0003 の一覧にある nerdctl の置き場所もマウントし、CNI のプラグインと nerdctl 本体は読み取り専用、ほかは書ける）
     touches:
       context: engine
       elements: [POL-0307, POL-0301]
@@ -88,10 +99,12 @@ requirements:
       (3) 種類が podman なら -e CONTAINER_HOST=unix://<コンテナ内のソケット>。
       (4) 補助グループの GID（REQ-0009-05）が 0 以上の整数なら --group-add <GID>（10 進の数字）。
       (5) 条件なしに --security-opt label=disable
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。podman のソケットは docker 互換の API も話すので、DOCKER_HOST も向けておく（docker の CLI でも使える）。
       SELinux が有効かどうかは判定せず、常にラベルによる隔離を外す
       人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。
+      （AI の補足：--dood を付けた nerdctl では、このほかに、INV-0003 の一覧にある nerdctl の置き場所もマウントし、CNI のプラグインと nerdctl 本体は読み取り専用、ほかは書ける）
     touches:
       context: engine
       elements: [POL-0307, POL-0303]
@@ -106,12 +119,14 @@ requirements:
       (4) address・namespace・snapshotter・data-root・cni-path・cni-netconfpath の順に、既定値が無いか空のものを探し、あれば、最初に見つかったもので、エラー「nerdctl の --<名前> の値が分かりません（nerdctl --help に既定値がありません）」で終わる。
       (5) address の既定値の先頭に unix:// があれば 1 回だけ除き、除いたものが / で始まらなければ、エラー「--dood はソケットでつなぐ containerd でだけ使えます（今のつなぎ先: <address の既定値（unix:// を除く前）>）」で終わる。
       除いたものをソケットにする
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。rootless の containerd のソケットは rootlesskit の名前空間の中にあり、外のコンテナからは入れない。
       アドレス・名前空間などを --help の既定値から取るのは、環境変数・nerdctl.toml を反映した値が出るため（Rancher Desktop は環境変数でアドレスを決めている）
     touches:
       context: engine
       elements: [POL-0308]
+      flows: [FLOW-0008]
   - id: REQ-0009-08
     ears: >-
       REQ-0009-07 を終えたら、システムは、スナップショッターのデータの置き場所を次のとおり決めなければならない。
@@ -120,11 +135,13 @@ requirements:
       <JSON のエラーの文> は旧版の Go の encoding/json の文とする。型が合わないときの文は旧版の型の名前を使った json: cannot unmarshal <JSON の値の種類> into Go value of type <型> で固定する。<型> は、全体が配列でないときは []container.plugin、配列の要素がオブジェクトでないとき（[5]・["x"] など）は container.plugin とし、新版で型の名前が変わっても、この文に合わせる（AC-0009-13）。
       (3) JSON のキー（type・id・exports）は大文字・小文字を区別せずに当てる（Go の encoding/json の規則。exports の中の root は区別する）。配列の要素を前から見て、type がちょうど io.containerd.snapshotter.v1 で、id が snapshotter の既定値と同じで、exports の root が空でない最初の要素の root を、スナップショッターのデータの置き場所にする。
       無ければ、エラー「containerd のスナップショッター <snapshotter の既定値> のデータの置き場所が分かりません」で終わる
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。イメージのユーザーを調べるときなどに、nerdctl はスナップショットをクライアントの側でマウントするので、その置き場所を同じパスで渡す
     touches:
       context: engine
       elements: [POL-0308]
+      flows: [FLOW-0008]
   - id: REQ-0009-09
     ears: >-
       REQ-0009-08 を終えたら、システムは、エンジンが動くマシンの nerdctl 本体のパスを次のとおり決めなければならない。
@@ -136,12 +153,14 @@ requirements:
       フックの種類の名前（createRuntime）は大文字・小文字を区別し、path のキーは区別しない。
       (5) createRuntime のフックを前から見て、path が / で始まる最初のものを本体のパスにする。無ければ、エラー「nerdctl の本体の場所が分かりません（コンテナに nerdctl のフックがありません）」で終わる（postStop などほかの種類のフックは見ない）。
       (2) で ID が決まったときは、(3)〜(5) の成否によらず、終わるときに必ず rm -f <ID> を、終わったかだけを見る形で実行する（失敗しても無視する）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。コンテナのネットワークは、nerdctl 自身を OCI のフックとして呼んで作り、フックはエンジンが動くマシンで、コンテナの中の nerdctl のパスのまま実行されるので、そのマシンの nerdctl 本体を同じパスにマウントする。
       Rancher Desktop の nerdctl はスクリプトで、本体は別の場所にある
     touches:
       context: engine
       elements: [POL-0308]
+      flows: [FLOW-0008]
   - id: REQ-0009-10
     ears: >-
       エンジンの種類が nerdctl のとき、システムは、補助グループを付けず（警告も無い）、コンテナの中のソケットの場所をソケットと同じパスにし、作成の引数に次の順に足さなければならない。
@@ -151,14 +170,17 @@ requirements:
       (2) --privileged。
       (3) -e CONTAINERD_ADDRESS=<ソケット>、-e CONTAINERD_NAMESPACE=<namespace の既定値>、-e CONTAINERD_SNAPSHOTTER=<snapshotter の既定値>、-e CNI_PATH=<cni-path の既定値>、-e NETCONFPATH=<cni-netconfpath の既定値>（この順。<前置き> は付けない）。
       --security-opt label=disable は付けない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。nerdctl はクライアントの側でも OCI のフック・CNI・スナップショットの一時マウント・/run/containerd/fifo の FIFO を使うので、エンジンが動くマシンと同じパスで渡す。
       スナップショットをクライアントの側でマウントするので特権で動かす（ソケットに触れる時点でホストの root と同じことができる）。
       Windows の nerdctl（Rancher Desktop）は / で始まるパスを C:\ のパスとみなすので、// にして VM のパスとして渡す
       人が決めた（2026-12-18）：権限を広げる設定は旧版どおりに残す。ホストのファイルで隔離環境から書けるのは、作業ディレクトリと、永続ホーム・パッケージのキャッシュ（置き場所は設定ファイルで決める）と、利用者が -v で書いたものだけ（environment の INV-0003）。GPU は、既定（auto）では今のユーザーが開けるデバイスが見つかったときだけ渡し、開けないデバイスを渡すのは、利用者が --gpu（設定の gpu = on）を付けたときだけ（警告する。environment の POL-0006）。ホストのエンジンに届くのは、利用者が --dood を付けたときだけで、そのときはコンテナの中の root がホストの root と同じことをできる（利用者がそれを承知で付ける）。
+      （AI の補足：--dood を付けた nerdctl では、このほかに、INV-0003 の一覧にある nerdctl の置き場所もマウントし、CNI のプラグインと nerdctl 本体は読み取り専用、ほかは書ける）
     touches:
       context: engine
       elements: [POL-0308]
+      flows: [FLOW-0008]
   - id: REQ-0009-11
     ears: >-
       エンジンの種類が nerdctl で --dood のコンテナを作るとき、システムは、Linux コンテナの作成の手順の (4)（DooD のための用意。時点は FEAT-0004 の REQ-0004-23 で決める）で、
@@ -175,6 +197,7 @@ requirements:
       単一引用符で囲むときは、値の中の ' を '\'' に置き換える。
       実行が失敗したら、エラーにせず、標準エラーに「koya: 警告: コンテナに nerdctl のスクリプトを置けませんでした: <エラーの文>」と改行を出して続けなければならない。
       本体のパスがちょうど /usr/local/bin/nerdctl なら、何もしない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。ソケットとデータは root のものなので、root でなければ sudo で root になる。sudo は環境変数を消すので、スクリプトの中で設定し直す。
       データの置き場所には環境変数が無いので --data-root で渡す（フックにも引き継がれる）。本体がスクリプトと同じ場所にあるときは、本体をそのまま使う（root で動かす前提）
@@ -188,6 +211,7 @@ requirements:
       (1) nerdctl（engine の POL-0308）：exec <コンテナの名前> sh -c "command -v iptables"。無いときに案内するパッケージは iptables-nft。
       (2) podman・docker（engine の POL-0307）：exec <コンテナの名前> sh -c "command -v docker || command -v podman || command -v podman-remote"。無いときに案内するパッケージは、種類が podman なら podman-remote、docker なら docker-cli。
       確かめた結果（ある・無い）と案内するパッケージは、DooD の結果（DoodResult）として隔離環境に差し出す（engine の POL-0317）
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。クライアントはイメージに入れない。nerdctl はエンジンが動くマシンのものをマウントしてあるが、-p のポートの公開には、クライアントの側に iptables が要る
     touches:
@@ -197,16 +221,21 @@ requirements:
   - id: REQ-0009-13
     ears: >-
       --dood でソケットを探してコンテナを作ったとき、システムは、常駐のコンテナでは FEAT-0004 の REQ-0004-23 の (6)、使い捨てのコンテナでは FEAT-0005 の REQ-0005-05 の (1) の時点で、エンジンに REQ-0009-12 の確かめをさせ、
-      DooD の結果で「無い」となったら、次の文と改行を標準エラーに出さなければならない。どちらの文にするかは、エンジンの種類（エンジンの性質）で選ぶ。
+      DooD の結果で「無い」となったら、次の文と改行を標準エラーに出さなければならない。どちらの文にするかは、DooD の結果に入っているエンジンの種類（エンジンの性質の種類と同じ値）で選ぶ。
       (1) 種類が nerdctl のとき：AC-0009-18 の文（「koya: コンテナ内の nerdctl で -p（ポートの公開）を使うには iptables が要ります。sudo dnf install -y iptables-nft などで入れてください（プロファイルの Dockerfile に書いておくと、作り直しても残ります）」）。
       (2) それ以外のとき：「koya: コンテナに docker・podman のコマンドがありません。sudo dnf install -y <案内するパッケージ> などで入れてください（プロファイルの Dockerfile に書いておくと、作り直しても残ります）」。
       既存のコンテナに入るとき（ソケットを探さなかったとき）は、確かめさせず、文も出さない
+    basis: [{ kind: decision, ref: ADR-0001 }]
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。クライアントはイメージに入れないので、無ければ入れ方を知らせる
     touches:
       context: environment
       elements: [POL-0007]
       flows: [FLOW-0008]
+# 受入基準の共通の前提：koya のコマンドを動かす受入基準では、given・when に別の値を書いていない限り、本物のエンジン・設定・データに触れないように、次のとおりとする。
+# 環境変数 KOYA_RUNTIME は空、XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ
+# （Windows では APPDATA・LOCALAPPDATA・USERPROFILE も、macOS では HOME も一時ディレクトリ）。「AC-… と同じ偽の podman」と書いて引き継ぐものにも当てはまる。引き継ぐ元の受入基準が別の値を書いているときは、その値も引き継ぐ。
+# given に「設定ファイルを置く」とあるときは、その一時ディレクトリの XDG_CONFIG_HOME の下に置く。
 acceptance:
   - id: AC-0009-01
     requirement: REQ-0009-01

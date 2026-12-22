@@ -12,6 +12,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          check-latest: true
       # 受入基準の中には、本物の podman があることを前提にするもの（AC-0004-47 など）があるので、必ず入れる
       - name: install podman
         run: |
@@ -36,6 +37,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          check-latest: true
       - name: go vet
         run: go vet ./...
       - name: go test

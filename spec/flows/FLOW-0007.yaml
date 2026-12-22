@@ -4,15 +4,18 @@ title: Windows のベースイメージの分離方式を、ビルドとコン�
 carries: WindowsBase
 steps:
   - context: profile
-    produces: WindowsBase        # ホストのビルド番号から決めたタグと分離方式（E2E-0011）
+    produces: WindowsBase        # ホストのビルド番号（エンジンが差し出す。REL-0006 の注釈）から決めたタグと分離方式（E2E-0011）
   - context: environment
-    via: REL-0003                # コンテナの作成に使う分離方式を受け取る（ビルドの経路は REL-0002 で、プロファイルからエンジンへ直接渡す）
+    via: REL-0003                # タグと分離方式を受け取り、分離方式をコンテナの作成の要求（ContainerSpec）に入れる（koya build のビルドの経路は REL-0002 で、プロファイルからエンジンへ直接渡す。koya run では、受け取ったタグと分離方式を変えずに TargetSettings に組んでプロファイルへ戻し、プロファイルがビルドに使う）
   - context: engine
-    via: REL-0001                # コンテナの作成の --isolation に渡す
+    via: REL-0001                # コンテナの作成の --isolation に渡す。デーモンを使える状態にするとき（engine の INV-0310）は、隔離環境がプロファイルの型のままエンジンの型に移して渡す（エンジンは決まっているかだけを確かめ、値は使わない）
 end_to_end:
   - id: E2E-0021
     statement: >-
-      Windows コンテナで、1 回の koya の実行の中では、イメージのビルド（REL-0002）に渡す --isolation <分離方式> と、コンテナの作成（REL-0001）に渡す --isolation <分離方式> は、同じ値（E2E-0011 で決めたもの）にする
+      Windows コンテナで、1 回の koya の実行の中では、イメージのビルド（REL-0002）に渡す --isolation <分離方式> と、コンテナの作成（REL-0001）に渡す --isolation <分離方式> は、同じ値（E2E-0011 で決めたもの）にする。koya run で、隔離環境が受け取った値を TargetSettings に組んでプロファイルへ戻すときも、タグ（ビルドの引数 BASE_TAG）と分離方式を変えない
     tolerance: 0
     rationale: >-
       人が決めた：旧版とまったく同じ仕様にする（ADR-0001）。
+      AI が補った理由：プロセス分離では、ホストとイメージのビルド番号が合う必要があり、ビルドと作成で分離方式が違うと、ビルドだけ通って、作ったイメージでコンテナを作れない（またはその逆の）食い違いを、利用者に見せないため。
+      ビルドに渡す側（koya build の REL-0002 の経路）も、この流れの段には無い。
+      koya run で TargetSettings に組んでプロファイルへ戻す経路は、関係（隔離環境からプロファイルへ）が無いので流れの段にできない。この 2 つは、受入基準のテスト（koya build のビルドの --isolation と、koya run で、ビルドと作成の両方に同じ --isolation が渡ること）で確かめる。

@@ -1,0 +1,81 @@
+format: sdh/panel@1
+bundle: strategy
+story: STORY-0001-ISOLATED-ENV
+delegation: "2026-12-21T15:52:26Z"
+round: 1
+result: approved
+at: "2026-12-22T01:35:23Z"
+tool_version: 0.9.5
+files:
+    - path: spec/flows/FLOW-0001.yaml
+      blob: 5b574fb3c433ca442102577f3a1ae66ed40b1e73
+    - path: spec/flows/FLOW-0002.yaml
+      blob: 507c8d9ad4c807ce3fcbb5b32425b749da90aaf5
+    - path: spec/flows/FLOW-0003.yaml
+      blob: 1e579c99a0d358ff7effdcb644bb144a36bb4780
+    - path: spec/flows/FLOW-0004.yaml
+      blob: 03bc84788bf81bffe9d9828b1927517fc1cfe230
+    - path: spec/flows/FLOW-0006.yaml
+      blob: a04bcad0bfa8cb059b8dc15f54ecad003e9c09b9
+    - path: spec/flows/FLOW-0007.yaml
+      blob: d4f4aa25cbd1e14a4b2fe78c8fa82a2f36a80812
+    - path: spec/flows/FLOW-0008.yaml
+      blob: 21a87ec4833c367c6bc876f331492960cfc48296
+    - path: spec/flows/FLOW-0009.yaml
+      blob: f35915a63cdacf190684884d838d97aedd00fb72
+    - path: spec/flows/FLOW-0010.yaml
+      blob: 5017c9ab6306a2e718c2aeeb098339b5b0cc8e6b
+    - path: spec/flows/FLOW-0011.yaml
+      blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
+    - path: spec/strategic/context-map.yaml
+      blob: 1547d3ea572680e14cdb20d96a2e0f02139c7dc9
+    - path: spec/strategic/glossary.yaml
+      blob: f090b2ed35ab74152e5bbde2404e790d43728741
+votes:
+    - panelist: advocate-1
+      stance: advocate
+      vote: approve
+      reason: 今回の差分は、仕様の説明を実際のコードの呼び出しに合わせただけで、ストーリーの want（プロファイルからコマンド一つで起動して入る）の振る舞いも、so_that「ホストのファイルや設定を壊されない」の約束の範囲（questions の答えと context-map の background）も変えていません。E2E-0004 の \\?\UNC\ の扱いは ParseUNC と、DooD の結果に種類が入ることは DoodResult の Kind と、それぞれ一致します。エンジンのコードで ContainerTarget が出るのは型の定義と作成の要求の項目だけなので、REL-0002 から外したことにも食い違いは見つかりません。sdh check のエラーは 0 件と知らされており、次の工程へ進めてよいと判断します。
+      concerns:
+          - engine の POL-0317（ビルド番号）と POL-0307・POL-0308（DooD の結果の種類）には、まだこの直しが入っていません。context-map は POL-0317 をビルド番号の根拠として参照しているので、戦術設計の確かめの前に必ずそろえてください。
+          - 4 回目に挙げた、environment の INV-0003 の理由の「--net」を「--net（none を除く）」にする直しも、同じときに済んでいるかを確かめてください（今回は見直していません）。
+          - 判断票 S6:term-対象 の前の対処の理由は「16 語は」のままで、問いの 17 語と合っていません。エンジンの側の「対象」の意味も今回変わったので、下の items の理由で記録し直してください。
+          - 5 回目の sdh check の出力そのものは渡されておらず、エラー 0 件は依頼文の記載によります。コードとの突き合わせは上に挙げた点だけで、注釈に足した入口の振り分けや設定ディレクトリの受け渡しは確かめていません。
+    - panelist: advocate-2
+      stance: advocate
+      vote: approve
+      reason: 差分は仕様の説明をコードの実際の呼び出しに合わせたもので、ストーリーの want「プロファイルからコマンド一つで起動して入りたい」の振る舞いも、so_that「ホストのファイルや設定を壊されない」の約束の範囲（questions の答え）も変えていません。REL-0002 から ContainerTarget を外したこと、DooD の結果にエンジンの種類が入ること、\\?\UNC\ で始まるパスを共有フォルダーとして読むことは、internal/ のコードと一致しました。sdh check のエラーは 0 件（知らせによる）で、次の工程へ進めてよいと判断します。
+      concerns:
+          - engine の POL-0317 には、ホストのビルド番号を差し出すことがまだ書かれておらず、REL-0006 の注釈の参照先が一時的に空いています。フックの順序による既知の残りなので止めませんが、この合議の後に POL-0307・POL-0308 と一緒に直し、model の確かめ直しで一致を見てください。
+          - 用語集の「作成の要求の対象は読まない」はコードのとおりですが（internal/engine の ContainerSpec の Target を読む箇所は見つかりませんでした）、使われない値を REL-0001 で運び続けることになります。害は無いので、残す理由を戦術設計に 1 文書くか、後で外すかを決めるとよいです。
+          - 4 回目に挙げた environment の INV-0003 の「--net（none を除く）」が直ったかは、今回は確かめていません。model の確かめ直しで background と一致することを見てください。
+          - 判断票 S6:term-対象 の前の理由は「16 語」で、「エンジンでは使うエンジンの選び分け」とも書いています。今回の定義の直し（選ぶのは呼び出す側）と合わなくなったので、下の理由で記録し直してください。
+          - 今回の票では sdh check の出力そのものは渡されておらず、エラー 0 件は知らせの文によります。コードとの突き合わせは主な点だけで、注釈の全部は確かめていません。
+    - panelist: neutral-1
+      stance: neutral
+      vote: approve
+      reason: 差分は、ストーリーの want（プロファイルからコマンド一つで起動して入る）と so_that（ホストのファイルや設定を壊されない）の約束を変えず、説明をコードの実際の呼び出しに合わせたもの。ContainerTarget を REL-0002 から外したこと、\\?\UNC\ の扱い、DooD の結果に入るエンジンの種類、ビルド番号の受け渡しを internal/ のコードと突き合わせ、一致していた。sdh check は（渡された説明では）エラー 0 件で、4 回目に挙げた --net none のずれも environment の INV-0003 で直っているので、次へ進めてよい。
+      concerns:
+          - engine の POL-0317（ビルド番号）・POL-0307・POL-0308（DooD の結果の種類）には、まだこの直しが入っていない。戦略設計の注釈が POL-0317 を参照しているので、戦術設計を通す前に必ず直すこと。
+          - context-map の background は「Windows コンテナの既定のプロセス分離」を既知の共有とするが、environment の INV-0003 は、環境変数 KOYA_WIN_ISOLATION でプロセス分離を選んだときも含めている。例外の閉じた一覧にこの環境変数は無いので約束の内という結論は同じだが、次に background を直すときに INV-0003 の言い方に合わせるとよい。
+          - 判断票 S6 の前の対処の理由は「16 語は」のままで、問いの 17 語と合わない。今回の理由で 17 語に直して記録すること。
+          - 4 回目に確かめるよう挙げた E2E-0021 のテストは、koya run の側は internal/environment/application/run_test.go の AC-0011-42-SAME-ISOLATION にあることを見た（実行の結果は見ていない）。koya build の側のテストは見ていない。
+          - 今回は sdh check の出力そのものは渡されておらず、エラー 0 件は説明の記載によっている。
+    - panelist: skeptic-1
+      stance: skeptic
+      vote: approve
+      reason: 今回の差分は説明をコードの実際の呼び出しに合わせたもので、ストーリーの want「コマンド一つで起動して入る」の振る舞いも、so_that「ホストのファイルや設定を壊されない」の約束の範囲（人の答えを写した context-map の background）も変えていない。主な直し（対象を REL-0002 で運ばない、DooD の結果に種類が入る、既定と目印を 1 つずつ渡す、\\?\UNC\ のパスを読める）は、コードと一致することを確かめた。エラーも 0 件とのことで、止める問題は無い。
+      concerns:
+          - engine の POL-0317（ビルド番号）・POL-0307・POL-0308（DooD の結果の種類）と、environment の INV-0003 の --net（none を除く）は、戦略設計とまだそろっていない。context-map の新しい注釈は、ビルド番号の根拠として POL-0317 を既に指しているので、この合議の後、model の確かめ直しの前に必ず直すこと。
+          - REL-0002 の注釈は、プロファイルがエンジンに頼む操作を「イメージの一覧・削除・掃除」と書くが、コードでは --no-cache のときの外部のイメージの取り直し（internal/profile/application/images.go の PullImage）と、イメージの目印の読み戻しも頼んでいる。REL-0001 の注釈は今回頼む操作を細かく書いたので、次に触るときに REL-0002 も同じ細かさにそろえるとよい。振る舞いに関わらないので止めない。
+          - 作成の要求の対象（ContainerTarget）は、隔離環境が値を入れて渡すが、エンジンは読まないと用語集に明記された。コードどおりで害は無いが、使われない値を REL-0001 で運び続けていることは覚えておくこと。
+          - 判断票 S6:term-対象 の前の対処の理由は「16 語」のままで、「対象」の例も「エンジンでは使うエンジンの選び分け」と、今回直した定義（選ぶのは呼び出す側）とずれている。下の items の理由で記録し直すこと。
+          - sdh check のエラー 0 件は依頼文の記載によるもので、今回の check の出力そのものは見ていない。
+    - panelist: skeptic-2
+      stance: skeptic
+      vote: approve
+      reason: 差分は説明をコードの呼び出しに合わせた直しで、ストーリーの「コマンド一つで起動して入る」振る舞いも、「ホストを壊されない」の境目（人の 4・5 つ目の答え）も変えていない。REL-0002 から対象を外したこと、ビルド番号・設定ディレクトリ・入口の振り分け、DooD の結果に種類が入ること、\\?\UNC\ のパスを読めることは、presentation.go・service.go・main.go・dood.go・paths.go と一致し、止める問題は無い。
+      concerns:
+          - engine の POL-0317（ビルド番号）と POL-0307・POL-0308（DooD の結果の種類）には、まだこの直しが入っていない。context-map の REL-0006 の注釈は、ビルド番号の根拠として POL-0317 を指しているので、戦術設計の確かめの前に必ず直すこと。フックの順番のためと知らされているので止めない。
+          - 4 回目の後に直すとされた environment の INV-0003 の「--net（none を除く）」は、今回の資料では触れられていない。直したかは今回確かめていないので、戦術設計の確かめの前に確認すること。
+          - 作成の要求の対象（ContainerSpec の Target）は、エンジンが読まないと用語集に明記されたが、REL-0001 では運び続ける。実態の説明としては正しいので止めないが、読まない値だと戦術設計でも分かるようにしておくと、次の工程で誤って使われない。

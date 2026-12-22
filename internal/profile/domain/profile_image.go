@@ -37,7 +37,7 @@ func (b BuildSpec) PullTargets() []string {
 	return ExternalImages(b.Files["Dockerfile"], b.BuildArgs)
 }
 
-// BuildDecision はイメージを用意するときに、ビルドするかを決める（POL-0101 の (3)・(4)）。
+// BuildDecision はイメージを用意するときに、ビルドするかを決める（POL-0101・REQ-0003-08 の (3)・(4)）。
 // labelHash はイメージの目印 koya.hash を読むもの（--no-cache でなく、強制でもないときだけ呼ぶ）。
 func BuildDecision(noCache, rebuiltThisRun, force bool, want ContentHash, labelHash func() ContentHash) bool {
 	if noCache {

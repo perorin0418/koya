@@ -12,6 +12,7 @@ import (
 	engapp "github.com/perorin0418/koya/internal/engine/application"
 	engdomain "github.com/perorin0418/koya/internal/engine/domain"
 	"github.com/perorin0418/koya/internal/environment/domain"
+	profdomain "github.com/perorin0418/koya/internal/profile/domain"
 )
 
 // koya run の受入基準（FEAT-0004）。共通の前提は newHarness（AC-0004-01）。
@@ -890,4 +891,128 @@ func TestREQ_0004_09_WinUserName(t *testing.T) {
 			t.Errorf("ユーザー %s のホームではありません: %q", want.Home, fe.joined())
 		}
 	}
+}
+
+// AC-0004-66-DEFAULT-MOUNTS: オプションを付けない koya run の、作成の引数の全体。ホストのものをつなぐのは、作業ディレクトリとパッケージのキャッシュだけ
+// （environment の INV-0003 の、約束の内でつなぐもの）。GPU が見つかれば、デバイスと SELinux のラベルの無効化だけが増える。
+func TestAC_0004_66_DefaultMounts(t *testing.T) {
+	want := func(h *harness, opts string, home, gpu []string) []string {
+		out := []string{
+			"run", "--init", "-d", "--name", h.name("base"), "--entrypoint", "sleep",
+			"--label", "koya.managed=true",
+			"--label", "koya.profile=base",
+			"--label", "koya.workdir=" + h.wd,
+			"--label", "koya.hash=" + h.hashOf("base"),
+			"--label", "koya.opts=" + opts,
+			"--hostname", "koya-base",
+			"-e", "KOYA_PROFILE=base",
+			"-e", "HOME=" + h.home,
+			"-e", "USER=me",
+			"-e", "LOGNAME=me",
+		}
+		out = append(out, home...)
+		out = append(out,
+			"-v", h.wd+":"+h.wd+":z",
+			"-w", h.wd,
+			"-v", h.cache+"/koya/pkg-cache/base:/var/cache/koya:z",
+			"-e", "XDG_CACHE_HOME=/var/cache/koya",
+			"-e", "npm_config_cache=/var/cache/koya/npm",
+			"-e", "GOMODCACHE=/var/cache/koya/go-mod",
+			"-e", "UV_LINK_MODE=copy",
+			"--user", "1000:1000",
+		)
+		out = append(out, gpu...)
+		return append(out, "localhost/koya/base:latest", "infinity")
+	}
+	h := newHarness(t)
+	pkg := "pkg-cache=" + h.cache + "/koya/pkg-cache/base"
+	h.mustRun(opts("base", "true"))
+	logActual(t, "(a) GPU が無いときの run の引数", h.fe.runArgs())
+	eqs(t, h.fe.runArgs(), want(h, pkg, nil, nil))
+
+	h = newHarness(t)
+	pkg = "pkg-cache=" + h.cache + "/koya/pkg-cache/base"
+	h.gpu = func() (*domain.GpuDetection, error) {
+		return &domain.GpuDetection{Devices: []string{"/dev/dri"}, GIDs: []int{105}}, nil
+	}
+	h.mustRun(opts("base", "true"))
+	logActual(t, "(b) GPU があるときの run の引数", h.fe.runArgs())
+	eqs(t, h.fe.runArgs(), want(h, pkg+";gpu", nil, []string{"--device", "/dev/dri", "--group-add", "105", "--security-opt", "label=disable"}))
+
+	// 受入基準のほかに確かめるもの：プロファイルの既定で永続ホームを使うとき（同梱の claude がこれに当たる）は、永続ホームの -v が 1 つ増えるだけ。
+	h = newHarness(t)
+	pkg = "pkg-cache=" + h.cache + "/koya/pkg-cache/base"
+	h.onArg(`{{index .Config.Labels "koya.home"}}`, reply{out: "true\n"})
+	h.mustRun(opts("base", "true"))
+	home := h.data + "/koya/home/base"
+	logActual(t, "プロファイルの既定で永続ホームを使うときの run の引数", h.fe.runArgs())
+	eqs(t, h.fe.runArgs(), want(h, "home="+home+";"+pkg, []string{"-v", home + ":" + h.home + ":z"}, nil))
+}
+
+// AC-0011-42-SAME-ISOLATION: koya run --win で、イメージのビルドとコンテナの作成に、決めた分離方式とタグが変わらずに届く（FLOW-0007 の E2E-0021）。
+func TestAC_0011_42_SameIsolation(t *testing.T) {
+	for _, base := range []profdomain.WindowsBase{{Tag: "ltsc2022", Isolation: "process"}, {Tag: "ltsc2019", Isolation: "hyperv"}} {
+		h, _ := windowsHarness(t, `C:\work\proj`)
+		fe := winTargetEngineFor(h, base, false)
+		o := opts("base", "true")
+		o.Win = true
+		h.mustRun(o)
+		pipe := engdomain.WindowsEnginePrefix()
+		build := fe.find(append(append([]string(nil), pipe...), "build")...)
+		run := fe.find(append(append([]string(nil), pipe...), "run")...)
+		if len(build) != 1 || len(run) != 1 {
+			t.Fatalf("build %d 回、run %d 回: %q", len(build), len(run), fe.joined())
+		}
+		logActual(t, "build の引数", build[0])
+		logActual(t, "run の引数", run[0])
+		if !contains(build[0], "--isolation", base.Isolation) || !contains(build[0], "--build-arg", "BASE_TAG="+base.Tag) {
+			t.Errorf("ビルドに %+v が届いていない: %q", base, build[0])
+		}
+		if !contains(run[0], "--isolation", base.Isolation) {
+			t.Errorf("作成に %s が届いていない: %q", base.Isolation, run[0])
+		}
+	}
+}
+
+// AC-0004-44（koya run の処理の全体）: podman の run の失敗では、作り直さず、共有フォルダーを使わないので後始末もしない。
+func TestAC_0004_44_NoCleanupWithoutShare(t *testing.T) {
+	h := newHarness(t)
+	h.onPrefix("run", reply{stderr: "tini missing", code: 1})
+	expectErr(t, h.run(noGPU(opts("base", "true"))), "podman run: tini missing")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
+	if len(h.fe.find("run")) != 1 || h.fe.has("rm") || h.fe.has("volume") || h.fe.has("exec") {
+		t.Errorf("%q", h.fe.joined())
+	}
+}
+
+// AC-0004-65（koya run --win の処理の全体）: 置き場所が空でもエラーにならず、キャッシュのディレクトリを作らず、koya.opts に pkg-cache= が入らない。
+func TestAC_0004_65_WinRunWithoutPkgCache(t *testing.T) {
+	h, m := windowsHarness(t, `C:\work\proj`)
+	if err := os.MkdirAll(filepath.Join(h.env["APPDATA"], "koya"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(h.env["APPDATA"], "koya", "config"), []byte("pkg-cache.linux.dir =\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fe := winTargetEngine(h)
+	o := opts("base", "true")
+	o.Win = true
+	h.mustRun(o)
+	run := fe.find(append(append([]string(nil), engdomain.WindowsEnginePrefix()...), "run")...)
+	if len(run) != 1 {
+		t.Fatalf("%q", fe.joined())
+	}
+	logActual(t, "run の引数", run[0])
+	logActual(t, "作ったディレクトリ", m.made)
+	if strings.Contains(strings.Join(run[0], " "), "pkg-cache") || strings.Contains(strings.Join(m.made, " "), "pkg-cache") {
+		t.Errorf("キャッシュを使っている: %q %q", run[0], m.made)
+	}
+}
+
+// AC-0004-56 の 4 つ目（koya run の処理の全体）: 今のユーザーを得られないときのエラー。
+func TestAC_0004_56_AccountError(t *testing.T) {
+	h := newHarness(t)
+	h.svc.Account = func() (domain.HostAccount, error) { return domain.HostAccount{}, errors.New("boom") }
+	expectErr(t, h.run(noGPU(opts("base", "true"))), "ユーザー情報を取得できません: boom")
+	logActual(t, "エンジンの呼び出し", h.fe.joined())
 }

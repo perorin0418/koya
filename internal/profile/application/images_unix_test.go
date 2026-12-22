@@ -36,9 +36,12 @@ func TestAC_0003_06_BuildContextFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	var seen []string
-	var dir string
+	var dir, dirMode string
 	f := &fakeEngine{handle: inspectFails, onBuild: func(d string) {
 		dir = d
+		if info, err := os.Stat(d); err == nil {
+			dirMode = info.Mode().String()
+		}
 		_ = filepath.WalkDir(d, func(path string, e os.DirEntry, err error) error {
 			if err != nil || path == d {
 				return err
@@ -66,6 +69,10 @@ func TestAC_0003_06_BuildContextFiles(t *testing.T) {
 	}
 	if !strings.HasPrefix(filepath.Base(dir), "koya-build-") {
 		t.Errorf("dir %q", dir)
+	}
+	t.Logf("実際: 一時ディレクトリそのものの権限=%s", dirMode)
+	if dirMode != "drwx------" {
+		t.Errorf("一時ディレクトリの権限 %q", dirMode)
 	}
 	if _, err := os.Stat(dir); !os.IsNotExist(err) {
 		t.Errorf("一時ディレクトリが残っている: %v", err)

@@ -375,7 +375,9 @@ func TestAC_0011_25_InstallVariants(t *testing.T) {
 	}
 	t.Logf("実際: (b) 実行したもの=%s サービスの操作=%s", actualQ(f.execs), actualQ(f.svc.log))
 	t.Logf("実際: (b) 標準エラー=%s", actualQ(f.stderr.String()))
-	if !contains(f.svc.log, "stop koya-docker") || len(f.execs) != 2 ||
+	t.Logf("実際: (b) 取得元=%s", actualQ(f.fetched))
+	stopped := strings.Index(strings.Join(f.svc.log, "\n")+"\n", "stop koya-docker\nstate koya-docker\n")
+	if len(f.fetched) != 1 || stopped < 0 || len(f.execs) != 2 ||
 		!reflect.DeepEqual(f.execs[0], []string{"sc.exe", "delete", "koya-docker"}) || !strings.HasSuffix(f.execs[1][0], "dockerd.exe") ||
 		!strings.Contains(f.stderr.String(), "koya: サービス koya-docker の登録を外しました\n") {
 		t.Errorf("(b) execs=%q log=%q stderr=%q", f.execs, f.svc.log, f.stderr.String())
@@ -655,7 +657,8 @@ func TestAC_0011_33_StatusVariants(t *testing.T) {
 	lines := strings.Split(f.d.Status(baseFor), "\n")
 	t.Logf("実際: (a) 標準出力の行=%s", actualQ(lines))
 	if lines[1] != "ホストのビルド: 14393（この Windows（ビルド 14393）に合うベースイメージが分かりません。KOYA_WIN_BASE_TAG と KOYA_WIN_ISOLATION で指定してください）" ||
-		lines[2] != "コンテナー機能: 無効" || lines[3] != "サービス koya-docker: 未登録" || lines[4] != `実行ファイル: C:\Program Files\koya\docker-29.9.3` {
+		lines[2] != "コンテナー機能: 無効" || lines[3] != "サービス koya-docker: 未登録" || lines[4] != `実行ファイル: C:\Program Files\koya\docker-29.9.3` ||
+		lines[5] != `データ: C:\ProgramData\koya\docker` {
 		t.Errorf("(a) %q", lines)
 	}
 	f = newDaemonFixture(t)
@@ -683,5 +686,50 @@ func TestAC_0011_10_ContainersFeature(t *testing.T) {
 	t.Logf("実際: エラー=%v", errFeature)
 	if err := errFeature; err != domain.ErrNoContainersFeature {
 		t.Errorf("%v", err)
+	}
+}
+
+// 古いサービスの登録を外せないとき（REQ-0011-10 の (7)・REQ-0011-13 の (a)）は、そのエラーで終わり、
+// 入れるときは dockerd.exe で登録し直さず、外すときは実行ファイルのフォルダーを消さない。
+func TestRemoveOldServiceFailures(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		set  func(f *daemonFixture)
+		want string
+	}{
+		{"止める依頼の失敗", func(f *daemonFixture) { f.svc.stopErr = errors.New("denied") }, "サービス koya-docker を止められません: denied"},
+		{"60 秒の期限切れ", func(f *daemonFixture) { f.svc.stuck = true }, "サービス koya-docker の状態が変わりません（状態: 4）"},
+		{"sc.exe delete の失敗", func(f *daemonFixture) {
+			f.d.CombinedOutput = func(name string, args ...string) ([]byte, error) {
+				f.execs = append(f.execs, append([]string{name}, args...))
+				return []byte("out"), errors.New("exit status 5")
+			}
+		}, "サービス koya-docker の登録を外せません: exit status 5\nout"},
+	} {
+		for _, op := range []string{"_install", "_uninstall"} {
+			f := installFixture(t)
+			f.svc.missing["koya-docker"] = false
+			f.svc.states["koya-docker"] = []uint32{4}
+			c.set(f)
+			var err error
+			if op == "_install" {
+				err = f.d.Install(`DOM\taro`)
+			} else {
+				f.fs.write(t, f.d.Paths.Dockerd(), "x")
+				err = f.d.Uninstall()
+			}
+			t.Logf("実際: %s %s: エラー=%v 実行したもの=%s", op, c.name, err, actualQ(f.execs))
+			if err == nil || err.Error() != c.want {
+				t.Errorf("%s %s: %v", op, c.name, err)
+			}
+			for _, x := range f.execs {
+				if strings.HasSuffix(x[0], "dockerd.exe") {
+					t.Errorf("%s %s: 登録し直した: %q", op, c.name, x)
+				}
+			}
+			if _, err := f.fs.Stat(f.d.Paths.Dockerd()); err != nil {
+				t.Errorf("%s %s: 実行ファイルのフォルダーが消えた: %v", op, c.name, err)
+			}
+		}
 	}
 }
