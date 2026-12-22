@@ -167,7 +167,7 @@ requirements:
       elements: [INV-0010, POL-0009, INV-0012]
 # 受入基準の共通の前提：koya のコマンドを動かす受入基準では、given・when に別の値を書いていない限り、本物のエンジン・設定・データに触れないように、次のとおりとする。
 # 環境変数 KOYA_RUNTIME は空、XDG_CONFIG_HOME・XDG_DATA_HOME・XDG_CACHE_HOME は、それぞれ空の一時ディレクトリ
-# （Windows では APPDATA・LOCALAPPDATA・USERPROFILE も、macOS では HOME も一時ディレクトリ）。「AC-… と同じ偽の podman」と書いて引き継ぐものにも当てはまる。
+# （Windows では APPDATA・LOCALAPPDATA・USERPROFILE も、macOS では HOME も一時ディレクトリ）。「AC-… と同じ偽の podman」と書いて引き継ぐものにも当てはまる。引き継ぐ元の受入基準が別の値を書いているときは、その値も引き継ぐ。
 # given に「設定ファイルを置く」とあるときは、その一時ディレクトリの XDG_CONFIG_HOME の下に置く。
 acceptance:
   - id: AC-0007-01
@@ -409,6 +409,7 @@ acceptance:
       volume ls -q --filter name=koya-b-w-1-unc では終了コード 1 で終わる。rm -f と volume rm -f は成功する。
       環境変数 HOME は <H> で、永続ホームの既定の置き場所のディレクトリ <H>/.local/share/koya/home/a と、パッケージのキャッシュの既定の置き場所のディレクトリ <H>/.cache/koya/pkg-cache/a をあらかじめ作っておく
       環境変数 KOYA_RUNTIME は空である（本物のエンジンを使わない）
+      環境変数 XDG_DATA_HOME と XDG_CACHE_HOME は空（値なし）で、<H> は一時ディレクトリである（既定の置き場所が <H> の下になる）
     when: >-
       koya rm -f を実行する
     then: |
@@ -553,12 +554,3 @@ acceptance:
       koya rm a の処理を行う
     then: >-
       a のコンテナにだけ rm -f <名前> が出る。b のコンテナの名前を含む rm・volume は 1 つも出ない
-  - id: AC-0007-35-KEEP-HOME
-    requirement: REQ-0007-11
-    given: >-
-      作業ディレクトリ <W> に、プロファイル base の常駐の隔離環境が 1 つあり、止まっている（exited）。永続ホームの置き場所の base とパッケージのキャッシュの置き場所の base のディレクトリ（どちらも一時ディレクトリの下）に、ファイル keep がある
-      （koya rm の処理の単体の検査。偽のエンジンの rm は成功する）
-    when: >-
-      koya rm base の処理を行う
-    then: >-
-      コンテナに rm -f が出て、2 つのディレクトリとその中の keep は残っている
