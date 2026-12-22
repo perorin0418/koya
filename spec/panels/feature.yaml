@@ -1,0 +1,113 @@
+format: sdh/panel@1
+bundle: feature
+story: STORY-0001-ISOLATED-ENV
+delegation: "2026-12-21T15:52:26Z"
+round: 1
+result: approved
+at: "2026-12-22T01:14:05Z"
+tool_version: 0.9.4
+files:
+    - path: spec/contexts/engine/model.yaml
+      blob: 939925a2438c53a511f66e2e2b20b71e702198b0
+    - path: spec/contexts/environment/model.yaml
+      blob: ce4be6234b9ac16fe144e64929d89503b9b0a26d
+    - path: spec/contexts/profile/model.yaml
+      blob: 40d1399b606a46471080798c34c210aaffad2e46
+    - path: spec/contexts/update/model.yaml
+      blob: 796f25c19d7378aa7a40291f205206738a432358
+    - path: spec/features/FEAT-0001.yaml
+      blob: a897d7d78a79f556f540c24c69e7cb32b838d8f7
+    - path: spec/features/FEAT-0002.yaml
+      blob: 928c587fb81d838eb0cea63f62fa1c61e6547f1e
+    - path: spec/features/FEAT-0003.yaml
+      blob: b4882b38233aa1229f0f2d3d6b7a4e31be6045c9
+    - path: spec/features/FEAT-0004.yaml
+      blob: 25289f2b74708954c02fcbf113e6223bb0736fb0
+    - path: spec/features/FEAT-0005.yaml
+      blob: dc1fe792accbb211df7a2a99087aa1296b4a7b25
+    - path: spec/features/FEAT-0006.yaml
+      blob: a2da20b335b52debab33e1cebe33ec4e49bb095b
+    - path: spec/features/FEAT-0007.yaml
+      blob: 3051358603f2e3ad9dfd26f9513d369f1f6d585d
+    - path: spec/features/FEAT-0008.yaml
+      blob: 3d68196eb36a7d58c20ae2c6144bc242de18846a
+    - path: spec/features/FEAT-0009.yaml
+      blob: 808ef3dad8a2780484fbcd0ea9354ce7d65323d1
+    - path: spec/features/FEAT-0010.yaml
+      blob: 7e795b4fa6cafffda52c7ed708a929da09e287f1
+    - path: spec/features/FEAT-0011.yaml
+      blob: 73aae3ea7efd6aa31ebff2b2da8c54d8d86be72e
+    - path: spec/features/FEAT-0012.yaml
+      blob: d487960d65206b03cb9a182c640fa018aa29a46a
+    - path: spec/features/FEAT-0013.yaml
+      blob: 2703df5515b3ddff110eb14377d18da038042f40
+    - path: spec/flows/FLOW-0001.yaml
+      blob: 6d8357de1154b636478288161604dd099011c55f
+    - path: spec/flows/FLOW-0002.yaml
+      blob: 507c8d9ad4c807ce3fcbb5b32425b749da90aaf5
+    - path: spec/flows/FLOW-0003.yaml
+      blob: 1e579c99a0d358ff7effdcb644bb144a36bb4780
+    - path: spec/flows/FLOW-0004.yaml
+      blob: 03bc84788bf81bffe9d9828b1927517fc1cfe230
+    - path: spec/flows/FLOW-0006.yaml
+      blob: efc78ce12510bf40f80c9e0a67f7ded43277a725
+    - path: spec/flows/FLOW-0007.yaml
+      blob: 86e4486ba018b57516768e57e2f17ad188f77594
+    - path: spec/flows/FLOW-0008.yaml
+      blob: e97a58614a17a688c04e83cabafa8b17ff008069
+    - path: spec/flows/FLOW-0009.yaml
+      blob: f35915a63cdacf190684884d838d97aedd00fb72
+    - path: spec/flows/FLOW-0010.yaml
+      blob: 5017c9ab6306a2e718c2aeeb098339b5b0cc8e6b
+    - path: spec/flows/FLOW-0011.yaml
+      blob: 9543f40370c638b9a564de20a51f68ba472f1ef8
+votes:
+    - panelist: advocate-1
+      stance: advocate
+      vote: approve
+      reason: ストーリーの「今いるディレクトリをマウントした隔離環境を、プロファイルからコマンド一つで起動して入りたい」は FEAT-0003・0004 の要求で実現に向かい、「ホストのファイルや設定を壊されない」は、INV-0003 の境目と、オプション無しの run の引数全体を固定する AC-0004-66 で確かめられる形になっている。読んだ差分に、人の答え（約束の範囲・閉じた例外の一覧・--win も約束の内・振る舞いは旧版のまま）との食い違いは無く、sdh check のエラーも 0 件なので、次の工程へ進めてよい。
+      concerns:
+          - 見た範囲：ストーリー、差分の主な所（FEAT-0001・0002・0004 と、ほかの機能仕様の変わった行）、足した受入基準、要る所の本文。約 7,700 行の全文は読んでいない。sdh check は渡された結果を読んだだけで、自分では動かしていない。
+          - 足した受入基準 5 件（AC-0004-66・AC-0007-34・AC-0010-22・AC-0011-42・AC-0011-43）と、確かめを足した AC-0003-06・AC-0005-13 は、テストをこれから書く。実装と検証の工程で、必ずテストとつなぎ、合格を確かめること。
+          - 'spec/reviews/feature.yaml の記録は round: 1・指摘なしで、呼び出し元の説明の「5 回で指摘なし」という回数は、このファイルからは確かめられない。指摘なしという結果は合っている。'
+          - AC-0004-66 が引数の全体を固定するのは base だけ。ストーリーの中心である claude（既定で永続ホームを使う）は、目印 koya.home が true のときの AC と Dockerfile の目印の AC に分かれて確かめられている。止める理由ではないが、実装の工程で claude の既定のマウントも同じ形で確かめると、約束がより確かになる。
+          - sdh check の未観測 19 件と仮定 1 件の中身は、渡された出力に無く、見ていない。SIGNOFF-STALE の 3 件は、やり直しに伴う警告と受け取った。
+    - panelist: advocate-2
+      stance: advocate
+      vote: approve
+      reason: ストーリーの「コマンド一つで起動して入りたい」は FEAT-0004・0005・0006 で、「ホストのファイルや設定を壊されない」は environment の INV-0003 と新しい AC-0004-66（オプション無しでつなぐものを引数の全体で固定）で確かめられる形になっている。差分は旧版の振る舞いを変えず、約束の境目についての人の答え（既定でつなぐものは約束の内、--dood・-v・--home・--gpu などは例外）とも食い違わない。sdh check はエラー 0 件で、足りないのは次の実装の工程で書くテストだけなので、進めてよい。
+      concerns:
+          - '依頼文は AI レビューを「5 回で指摘なし」としているが、spec/reviews/feature.yaml に残る記録は round: 1（指摘 0 件）だけ。5 回分の経過と「5 回目は人が選んだ」は、このファイルでは確かめられなかった。最後の 1 回だけが残る作りなのか確かめ、違うなら記録か説明を直してほしい（結論は変えない）'
+          - 同じ記録の tool_version は 0.9.4 で、依頼文とストーリーの答えは 0.9.3。どちらの版で確かめたかをそろえて書いてほしい
+          - 受入基準は 427 件から 432 件に増えた。足した 5 件（AC-0004-66・AC-0007-34・AC-0010-22・AC-0011-42・AC-0011-43）と、確かめを足した AC-0003-06・AC-0005-13 の分は、テストが未作成。実装の工程で必ず書き、受領証で合格を確かめること。特に AC-0004-66 は約束の要
+          - AC-0004-66 が引数の全体を固定するのは base だけ。ストーリーの中心の使い方の koya run claude（プロファイルの既定で永続ホームをつなぐ）は、この受入基準には含まれない。実装の工程で、永続ホームが既定で有効な場合も同じ形で確かめると、約束の守りが強くなる（必須ではない）
+          - 戦術設計の 2 回目の確かめが並行している。モデルが変わったら、INV-0003 などを参照する機能仕様への影響を見直すこと。SIGNOFF-STALE の警告 3 件は、やり直しの途中なので進めてよい
+    - panelist: neutral-1
+      stance: neutral
+      vote: approve
+      reason: ストーリーの「今いるディレクトリをマウントした隔離環境をコマンド一つで起動して入る」は FEAT-0001〜0013 で要求から受入基準までつながっており、「ホストのファイルや設定を壊されない」は AC-0004-66 が既定の koya run の作成の引数の全体を固定して支えている（REQ-0004-18・21・34、REQ-0008-08、INV-0003 と突き合わせて食い違いは無かった）。差分は確かめの強化、用語の整理、流れの宛先の追加が主で、旧版の振る舞いを変えるものは見当たらず、人の答え（約束の境目・振る舞いは旧版のまま）とも合い、sdh check のエラーも 0 件なので、次の工程へ進めてよい。
+      concerns:
+          - 足した受入基準 5 件（AC-0004-66・AC-0007-34・AC-0010-22・AC-0011-42・AC-0011-43）は、リポジトリの中を ID で検索しても機能仕様にしか出てこず、テストはまだ無い。AC-0003-06・AC-0005-13 に足した確かめも、テストに入っているかは見ていない。実装の工程で必ず書き、もし今のコードと合わなければ、コードを変えずに仕様の側を見直すこと。
+          - AC-0004-66 が引数の全体を固定するのはプロファイル base だけ。ストーリーの中心の koya run claude では、プロファイルの既定で永続ホームもつながる（約束の内の既知の共有）が、その引数の全体を固定する受入基準は見つからなかった。REQ-0004-18 の (4) と REQ-0004-10 で振る舞いは決まっているので反対の理由にはしないが、テストを書くときに koya.home=true の場合も足すとよい。
+          - Windows コンテナも約束の内と人が答えたが、足した AC-0011-42・43 が見るのは分離方式とタグだけで、つなぐものが既定の範囲だけかは、AC-0004-66 のようには固定していない。振る舞いは REQ-0011-15 と INV-0003 で決まっているので、進めるのは妨げない。
+          - '渡された説明では AI レビューは 5 回で指摘なしだが、spec/reviews/feature.yaml の記録は round: 1 で、指摘なしの結果だけが残っている。回数の経緯はこのファイルからは確かめられなかった。'
+          - SIGNOFF-STALE の警告 3 件はやり直しによる失効で、進めてよい。ただし戦術設計の 2 回目の確かめが並行しているので、model に直しが入ったら、AC-0004-66 が引く INV-0003 など、機能仕様から指す要素とのずれを確かめ直すこと。
+          - 差分は約 2,700 行のうち主な部分（FEAT-0001〜0003、0004 と 0006 の一部、0005、0008〜0011 の大半、削除行の全部）を読んだ。FEAT-0007 の大半、FEAT-0012・0013 の追加行と、本文の全体は読んでいない。
+    - panelist: skeptic-1
+      stance: skeptic
+      vote: approve
+      reason: ストーリーの「コマンド一つで起動して入る」は FEAT-0004、「ホストを壊されない」は環境の INV-0003 と AC-0004-66（オプション無しでつなぐものが作業ディレクトリとキャッシュだけ。GPU があるときだけデバイスが加わる）で確かめられる形になり、questions の答え（例外の閉じた一覧・既知の共有・Windows も約束の内・振る舞いは旧版のまま）との食い違いは、読んだ範囲（差分と関係する本文）では見つからない。足した受入基準は要求の文と合い、AC-0004-66 の引数の並びは今のコード（internal/engine/domain/container.go）とも合うので、止めるほどの問題は無い。
+      concerns:
+          - 止める理由ではない：AC-0004-66 はプロファイル base だけを固定している。ストーリーの中心の koya run claude（既定で永続ホームも使う）の引数の全体は、1 つの受入基準では固定されていない。目印 koya.home が true のときのマウントを確かめる受入基準（FEAT-0004 の 741〜746 行）と、claude の目印を確かめる受入基準（FEAT-0003 の 847 行）の組み合わせで補えている。実装の工程で AC-0004-66 のテストに「koya.home が true なら永続ホームの -v が 1 つ増えるだけ」の場合を足すとよい。
+          - 止める理由ではない：足した 5 件（AC-0004-66・AC-0007-34・AC-0010-22・AC-0011-42・AC-0011-43）と、確かめを足した AC-0003-06・AC-0005-13 の追加分は、テストがこの後の工程になる。実装と検証の合議までに、テストの合格を受領証で示すこと。
+          - sdh check はエラー 0 件だが、結果は条件付きの合格で、未観測 19 件・仮定 1 件が残る。渡された check の出力には中身が無く、私は確かめていない。検証の工程で中身を示すこと。
+    - panelist: skeptic-2
+      stance: skeptic
+      vote: approve
+      reason: ストーリーの「今いるディレクトリをマウントした隔離環境をコマンド一つで起動」と「ホストのファイルや設定を壊されない」に照らし、差分を先に読んでコード（internal/environment/application/run.go・containers.go、internal/engine/domain/container.go、internal/profile/presentation/presentation.go）で裏を取った。足した受入基準 5 件（AC-0004-66・AC-0007-34・AC-0010-22・AC-0011-42・AC-0011-43）は今のコードの振る舞いと食い違わず、人の答え（約束の境目・例外の一覧・--win も約束の内）とも合い、止めるほどの問題は見つからなかった。テストは動かしていない。
+      concerns:
+          - R6 の前の理由「受入基準 427 件のテストがすべて合格」は今の数と合わない。機能仕様の id を数えると要求 182 件・受入基準 432 件で、足した 5 件のテストはまだ無い。AC-0003-06（一時ディレクトリの権限 0700）と AC-0005-13（起動の失敗のあとの rm -f）に足した確かめも、テストはこの後。理由を直してから認めること。直さずに残すと、未検証のものを合格と記録することになる。
+          - 実装と検証の工程では、上の 5 件と、AC-0003-06・AC-0005-13 に足した確かめのテストがそろったことを必ず見ること。
+          - AC-0004-66 が引数の全体を固定するのは base だけ。ストーリーの中心の koya run claude（既定で永続ホームもつなぐ）は、目印 koya.home が true のときの永続ホームのマウントの受入基準と、オプションを付けた引数の並びの受入基準に分かれて確かめられている。「既定でつなぐものがほかに無い」ことを claude の形でも 1 件で固定すると、より確か（止める理由にはしない）。
+          - 「共通の前提」は YAML のコメントなので、sdh の出力には出ないおそれがある（未確認）。テストを書く人は機能仕様のファイルそのものを読むこと。
+          - 権限を広げる要求の rationale の「書けるのは…だけ」は、--dood を付けた nerdctl には当てはまらない。REQ-0009-04・05・06・10 には AI の補足が付いたが、FEAT-0003・0004・0008 の同じ文には付いていない。--dood は約束の外の例外なので、止める理由にはしない。
